@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>움직이는 부족 지도</title>
+<meta name="claude:search" content="러프한 검은 선으로 그린 움직이는 중세 지도와 유닛 도감. 지도를 손가락으로 확대하고 사람을 눌러 따라가며 관찰한다. 도감에는 유닛 41종, 모자와 옷이 다른 여섯 나라와 그 성, 건물 12종이 움직이는 그림으로 있고, 나라를 바꾸면 도감 전체가 갈아입는다. 귀여운 옛날 지도 느낌의 방치형 게임 콘셉트 북.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Gothic+A1:wght@400;600&display=swap">
+<link rel="stylesheet" href="style.css"></head><body>
+<header><h1>움직이는 부족 지도</h1><p>벌리면 확대, 끌면 이동, 사람을 누르면 따라갑니다. 고깔을 쓴 사람이 우리 부족입니다.</p></header>
+<div id="stage"><canvas id="map" tabindex="0" role="img" aria-label="선으로 그린 중세 부족 지도. 마을, 밭, 성 공사장, 제사터, 전쟁터에서 사람들이 움직인다"></canvas>
+<div class="zoom"><button id="zin" aria-label="확대">+</button><button id="zout" aria-label="축소">−</button><button id="play">멈춤</button></div>
+<div class="who" id="who" hidden aria-live="polite"></div></div>
+<div class="row go" id="go"></div>
+
+<section class="band" id="codex"><div class="in">
+<h2>부족에 필요한 유닛 41종</h2>
+<p>나라를 고르면 모두 그 나라 옷으로 갈아입습니다. 굵은 줄은 게임 규칙 제안, 작은 글씨는 문헌 근거입니다.</p>
+<div class="row" id="nat" style="margin-top:18px"></div><div class="row" id="filt" style="margin-top:12px"></div>
+<div id="cats"></div></div></section>
+
+<section class="band dark"><div class="in">
+<h2>여섯 나라, 모자만 봐도 안다</h2>
+<p>작게 줄여도 구분되도록 모자 하나, 옷 무늬 하나, 성 모양 하나씩만 다르게 했습니다.</p>
+<div class="na" id="nations"></div></div></section>
+
+<section class="band"><div class="in">
+<h2>건물 도감</h2>
+<p>우리 성은 네 단계로 자랍니다. 단계가 오를 때마다 지도에서 선이 하나씩 늘어납니다.</p>
+<canvas id="grow" style="height:210px;margin-top:14px" role="img" aria-label="천막과 울타리, 흙언덕 나무탑, 돌탑, 성의 네 단계"></canvas>
+<div class="stg"><b>천막과 울타리</b><b>언덕 위 나무탑</b><b>돌탑</b><b>고깔 성</b></div>
+<div class="units bl" id="blds"></div></div></section>
+
+<section class="band dark"><div class="in">
+<h2>문헌에서 바로 가져올 사건 여섯</h2>
+<p>지어낸 이벤트보다 기록에 남은 풍습이 더 이상하고 재미있습니다.</p>
+<div class="sc" id="scenes"></div></div></section>
+
+<section class="band"><div class="in">
+<h2>계절마다 다른 일을 한다</h2>
+<p>중세 달력에는 달마다 정해진 농사 그림이 있었습니다. 이 순서만 따라도 지도가 일 년 내내 바뀝니다.</p>
+<div class="yr" id="year"></div>
+</div></section>
+<section class="band dark"><div class="in build">
+<canvas id="made"></canvas>
+<div><h2>모자와 옷은 나라, 도구와 동작은 직업</h2><p>몸통은 하나만 그립니다. 네 가지를 갈아 끼우면 새 유닛이 됩니다.</p>
+<div id="parts"></div><div class="row" style="margin-top:14px"><button id="rand">아무나 만들기</button></div></div>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>그림 규칙</h2>
+<ul><li>흰 종이에 검은 펜 하나. 빨강은 불과 깃발에만 씁니다.</li><li>얼굴은 눈 하나. 표정 대신 팔과 몸짓으로 보여줍니다.</li><li>선은 세 장을 번갈아 보여줘 가만히 있어도 떨립니다. 움직임은 초당 12장입니다.</li><li>멀리서는 고깔 모양 점, 가까이 가면 사람. 확대가 곧 재미입니다.</li></ul>
+<h2 style="margin-top:44px">근거와 한계</h2>
+<ul>
+<li>여섯 나라는 실제 민족이 아니라 중세 복식에서 모양만 따온 창작입니다.</li>
+<li>참고한 문헌은 시대와 지역이 섞여 있습니다. 게르마니아는 98년 로마인이 쓴 고대 기록이고, 헤임스크링글라는 13세기에 쓴 북유럽 왕들의 이야기입니다. 한 부족의 고증이 아니라 재료로 쓰세요.</li>
+<li>내용은 검색으로 찾은 번역과 해설로 확인했고, 원문 전체를 대조하지는 못했습니다. ‘설계상 추가’는 확인한 문헌 없이 게임에 필요해서 넣은 유닛입니다.</li>
+<li>인신공양 기록은 외부인이 전해 들은 이야기라 사실 여부에 논란이 있습니다. 등급 심의에도 걸리므로 제물은 가축으로 두기를 권합니다.</li>
+</ul>
+<p class="src" style="margin-top:16px" id="srcs"></p>
+</div></section>
+<script src="js/1-line.js"></script>
+<script src="js/2-people.js"></script>
+<script src="js/3-units.js"></script>
+<script src="js/4-buildings.js"></script>
+<script src="js/5-map.js"></script>
+<script src="js/6-codex.js"></script>
+<script src="js/7-loop.js"></script></body></html>
