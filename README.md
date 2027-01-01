@@ -40,6 +40,7 @@
 - 설명: [docs/SYSTEMS.md](docs/SYSTEMS.md) (11장: 전쟁의 끝, 폐허와 새 나라, 돈의 쓰임, 새 가르침, 살림 밑천)
 - GPT 0.6.0 검토와 게임이 받아 줄 것: [docs/REVIEW_0.6.0.md](docs/REVIEW_0.6.0.md)
 - GPT 0.8.0 검토와 전쟁의 계책: [docs/REVIEW_0.8.0.md](docs/REVIEW_0.8.0.md)
+- 줌인하면 보이는 장면과 조짐, GPT에게 부탁한 것: [docs/SCENES.md](docs/SCENES.md)
 - 방치형 재미 설계: [docs/IDLE_DESIGN.md](docs/IDLE_DESIGN.md)
 - 필요한 그림 목록: [docs/GRAPHICS_REQUEST.md](docs/GRAPHICS_REQUEST.md)
 - 함께 일하는 규칙: [HANDOFF.md](HANDOFF.md)
