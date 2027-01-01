@@ -38,7 +38,7 @@ small{color:var(--dim)}
 <body>
 <main>
 <h1>영주들의 연대기</h1>
-<p class="lead">그림 없이 규칙만 돌려 보는 화면입니다. 영주들은 스스로 판단해 농사짓고, 장사하고, 혼인하고, 싸웁니다. 같은 씨앗 번호는 언제나 같은 역사를 만듭니다.</p>
+<p class="lead">그림 없이 규칙만 돌려 보는 화면입니다. 영주들은 스스로 판단해 농사짓고, 장사하고, 혼인하고, 싸웁니다. 이기면 조공을 받거나, 봉신으로 삼거나, 합병하거나, 불태웁니다. 망한 땅에서는 새 나라가 섭니다. 같은 씨앗 번호는 언제나 같은 역사를 만듭니다.</p>
 <div class="bar">
   <label>세계 <select id="world"><option value="seven">일곱 마을 (GPT v0.3.0과 같은 지도)</option><option value="feudal">여섯 나라와 자유 도시</option></select></label>
   <label>씨앗 <input id="seed" type="number" value="7" min="1"></label>
@@ -53,6 +53,9 @@ small{color:var(--dim)}
 <div id="pray"></div>
 <h2>지금의 나라들</h2>
 <div class="wrap"><table id="lords"></table></div>
+<h2>땅과 살림</h2>
+<p class="lead">땅마다 먹여 살릴 수 있는 사람 수가 다릅니다. 밭, 짐승, 물고기, 숲, 그리고 특산물을 팔아 사 오는 곡식을 더한 값입니다. 길이 막히면 장사 몫이 끊깁니다. 살림 밑천은 게임 화면에 붙였을 때 주민 상한으로 쓰는 값이라, 이 화면의 사는 사람 수와는 셈법이 조금 다릅니다.</p>
+<div class="wrap"><table id="provs"></table></div>
 <h2>연대기 <small>(최근 사건이 위)</small></h2>
 <ul id="log"></ul>
 </main>
@@ -77,6 +80,11 @@ function draw() {
     const f = SIM.faults(l.v).map(x => SIM.FAULT[x].split(' (')[0]).join(', '), war = st.wars.filter(w => !w.over && SIM.warSide(st, w, l)).map(w => `${st.lords[w.a].nm}↔${st.lords[w.d].nm}`).join(', ');
     return `<tr><td><b>${esc(SIM.nm(l))}</b><br><small>${l.age}살 · ${l.gen}대째${l.regent ? ' · 섭정' : ''}${l.excom ? ' · 파문' : ''}</small></td><td>${Object.entries(l.v).map(([k, v]) => VN[k] + ' ' + v).join(' · ')}${f ? `<br><small>약점: ${esc(f)}</small>` : ''}</td><td>${SIM.realmProv(st, l).map(p => esc(p.n)).join(', ')}</td><td>${SIM.vassals(st, l).map(v => esc(v.nm)).join(', ') || '-'}</td><td class="n">${Math.round(l.tre)}</td><td class="n">기사 ${l.kn + (l.army ? l.army.kn : 0)}<br>무장병 ${l.maa + (l.army ? l.army.maa : 0)}${l.ha + (l.army ? l.army.ha : 0) ? '<br>기마궁수 ' + (l.ha + (l.army ? l.army.ha : 0)) : ''}</td><td>${war ? '전쟁: ' + esc(war) : '평화'}</td></tr>`;
   }).join('');
+  const WK = { minster: '큰 성당', grove: '큰 신전', hall: '궁전', road: '돌다리와 큰길' }, V = SIM.view(st);
+  $('provs').innerHTML = '<tr><th>땅</th><th>주인</th><th>사는 사람</th><th>살림 밑천</th><th>밭 · 짐승 · 물고기 · 숲 · 장사</th><th>지금</th></tr>' + V.villages.map(v => { const l = st.lords[v.owner], L = v.living, note = [v.waste ? `폐허 ${v.wasteYears}년째` : '', v.held ? '수비대 주둔' : '', v.work ? `${WK[v.work.kind]} 공사 ${v.work.pct}%` : '', ...v.great.map(k => WK[k]), v.creed ? `${v.creed.name} ${v.creed.share}%` : '', v.plague ? '역병' : ''].filter(Boolean).join(' · ');
+    return `<tr><td><b>${esc(v.name)}</b></td><td>${esc(l.nm)}</td><td class="n">${Math.round(L.people * st.scale)}</td><td class="n">${Math.round(L.cap * st.scale)}</td><td class="n">${Object.values(L.by).map(x => Math.round(x * st.scale)).join(' · ')}</td><td>${esc(note) || '-'}</td></tr>`; }).join('') +
+    (V.exiles.length ? `<tr><td colspan="6"><small>떠도는 옛 주인: ${V.exiles.map(e => esc(e.name) + ' (' + esc(st.prov[e.home].n) + ', ' + e.years + '년째)').join(', ')}</small></td></tr>` : '') +
+    (V.loans.length ? `<tr><td colspan="6"><small>빚: ${V.loans.map(x => esc(st.lords[x.to].nm) + '이(가) ' + esc(st.lords[x.from].nm) + '에게 ' + x.left + '닢').join(', ')}</small></td></tr>` : '');
 }
 function run(years) {
   const all = $('all').checked, out = [];

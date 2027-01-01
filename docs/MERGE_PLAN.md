@@ -116,6 +116,10 @@ const r = SIM.resolve(st, warId, { win: 'attacker' });   // r.text: "쇠울 광�
 
 씨앗 12개 × 300년, 두 세계 모두 오류 없음.
 
+## 6-1. 0.6.0 검토와 그 뒤 (2027-01-01)
+
+`codex/phase1-seven` 0.6.0을 돌려 본 결과와 엔진이 바뀐 것, 게임이 받아 줘야 할 네 가지(`fx` 적용, `attack/defense` 넘기기, `living.cap`을 주민 상한으로, 검사 한 줄)는 [REVIEW_0.6.0.md](REVIEW_0.6.0.md)에 있다. 규칙 설명은 [SYSTEMS.md](SYSTEMS.md) 11장, 방치형 재미를 어떻게 녹일지는 [IDLE_DESIGN.md](IDLE_DESIGN.md).
+
 ## 7. 다음
 
 | 누가 | 무엇 |

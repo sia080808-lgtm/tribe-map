@@ -145,10 +145,11 @@ Object.assign(D.CULTURE, {
             names: ['정', '쐐기', '돌쩌귀', '주춧돌', '먹줄', '돌망치', '디딤돌', '숫돌', '머릿돌', '돌담'] },
 });
 const SEVEN = {
+  even: true,                    // 일곱 마을은 기질이 고르다: 야심과 약탈 성향은 마을이 아니라 그 대의 우두머리가 정한다
   intro: '연대기가 시작된다. 일곱 마을, 길 열두 갈래, 우두머리 일곱.',
   // x,y는 game/js/atlas.js의 towns 좌표(1672x941) 그대로
   prov: [
-    P(0, '여울목', 768, 481,  'river',    0, { fort: 1, cleared: 74, arable: 170, wood: 25, sheep: 50, pigs: 60, horses: 6, bu: 30, cl: 8, granary: 1, mill: 1, market: 1, shrine: 1 }),
+    P(0, '여울목', 768, 481,  'river',    0, { fort: 1, cleared: 66, arable: 170, wood: 25, sheep: 50, pigs: 60, horses: 6, bu: 30, cl: 8, granary: 1, mill: 1, market: 1, shrine: 1 }),
     P(1, '쇠울',   288, 323,  'mountain', 1, { fort: 2, cleared: 52, arable: 75, wood: 50, past: 260, sheep: 150, bu: 22, iron: 1 }),
     P(2, '바람벌', 875, 220,  'steppe',   2, { cleared: 18, arable: 60, wood: 2, past: 1000, sheep: 480, pigs: 0, horses: 210, bu: 5 }),
     P(3, '솔고개', 1384, 285, 'forest',   3, { fort: 1, cleared: 66, arable: 110, wood: 95, pigs: 220, horses: 6, bu: 12, shrine: 1 }),

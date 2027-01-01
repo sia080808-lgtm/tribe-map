@@ -37,7 +37,7 @@ const makeLord = (st, d) => {
     pol: { lab: SIM.clamp(Math.round(1 + (10 - v.in) / 4.5), 0, 3), tax: +(0.05 + (10 - v.in) * 0.011).toFixed(3), mill: 1, just: v.eom >= 7 ? 2 : 1, toll: d.cul == 'hood' ? .12 : .05, seize: false },
     legit: 62, piety: C.faith == 'church' ? 55 : 40, pres: 20, vig: C.vig, loy: 62, wex: 0,
     op: {}, intel: {}, grudge: {}, claims: {}, cd: {}, tech: Object.fromEntries(C.tech.map(t => [t, 1])),
-    amb: SIM.clamp(C.ambition * .45 + .1 + SIM.rnd(st) * .5, .05, .95), raidy: SIM.clamp(C.raid * .6 + SIM.rnd(st) * .35 - .05, 0, .95), faith: null, forced: null,
+    amb: SIM.clamp((st.even ? .45 : C.ambition) * .25 + .2 + SIM.rnd(st) * .5, .05, .95), raidy: SIM.clamp((st.even ? .3 : C.raid) * .4 + SIM.rnd(st) * .45 - .05, 0, .95),     // 나라의 기질보다 그 대의 사람이 더 크게 작용한다 faith: null, forced: null,
     army: null, excom: 0, regent: 0, oracle: null, capt: null, exLiege: null, inc: 0, upk: 0 };
 };
 SIM.makeLord = makeLord;
@@ -59,7 +59,7 @@ const makeProv = (st, d) => {
 
 SIM.create = (seed = 1, world = 'feudal') => {
   const Wd = D.WORLDS[world] || D.WORLDS.feudal;
-  const st = { seed, world, rs: seed | 0, t: 0, year: 1, m: 2, wx: { type: 'normal', mast: 1 }, prov: [], lords: [], edges: [], wars: [], tr: {}, log: [], stat: {}, nextWar: 1, houses: Wd.lords.length, faith: 20, prayers: [], nextPray: 1, nextEv: 1, ext: false, scale: 20, exiles: [], loans: [], faiths: {}, nextFaith: 1, hegemon: null, leagueAt: 0, leagueWar: 0 };
+  const st = { seed, world, even: !!Wd.even, rs: seed | 0, t: 0, year: 1, m: 2, wx: { type: 'normal', mast: 1 }, prov: [], lords: [], edges: [], wars: [], tr: {}, log: [], stat: {}, nextWar: 1, houses: Wd.lords.length, faith: 20, prayers: [], nextPray: 1, nextEv: 1, ext: false, scale: 20, exiles: [], loans: [], faiths: {}, nextFaith: 1, hegemon: null, leagueAt: 0, leagueWar: 0 };
   st.edges = Wd.edges.map(([a, b, type], id) => ({ id, a, b, type, flow: 0 }));
   // 씨앗마다 형편이 다르다: 어느 판에서는 풍년이 이어진 뒤에, 어느 판에서는 돌림병이 지나간 뒤에 시작한다
   const luck = Wd.prov.map(() => .6 + SIM.rnd(st) * .8), arms = Wd.lords.map(() => .6 + SIM.rnd(st) * .8);

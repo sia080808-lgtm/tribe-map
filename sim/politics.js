@@ -65,11 +65,14 @@ SIM.succeed = (st, l, cause) => {
   } else if (C.succ == 'elect') { l.v = SIM.virt(st, { ji: 5, sin: 2, in: 2, yong: 9, eom: 6 }); l.age = 26 + Math.floor(rnd(st) * 12); l.legit = 42; l.gen++; l.heir = null; }
   else if (C.succ == 'order') { l.v = SIM.virt(st, { ji: 6, sin: 7, in: 4, yong: 6, eom: 9 }); l.age = 38 + Math.floor(rnd(st) * 14); l.legit = 62; l.gen++; l.heir = null; }
   else if (C.succ == 'tanistry') {
-    let best = null; for (let i = 0; i < 3; i++) { const v = SIM.virt(st, oldV, 2.5); if (!best || v.ji + v.yong > best.ji + best.yong) best = v; }
+    let best = null; for (let i = 0; i < (st.even ? 1 : 3); i++) { const v = SIM.virt(st, oldV, 2.5); if (!best || v.ji + v.yong > best.ji + best.yong) best = v; }
     l.v = best; l.age = 24 + Math.floor(rnd(st) * 14); l.legit = 55; l.gen++; l.heir = null;
     const vs = SIM.vassals(st, l); if (vs.length && rnd(st) < .4) { const v = vs[Math.floor(rnd(st) * vs.length)]; v.liege = null; SIM.grudge(st, v, l.id, 30); v.claims[l.id] = 1; note = ` ${v.nm}은(는) 새 ${C.title}을(를) 인정하지 않고 갈라섰다.`; }
   } else { l.v = SIM.virt(st, { ji: 8, sin: 6, in: 5, yong: 3, eom: 6 }); l.age = 40 + Math.floor(rnd(st) * 15); l.legit = 58; l.gen++; l.heir = null; }
   l.nm = SIM.newName(st, l.cul); l.capt = null; l.excom = 0; l.memo = []; l.forced = null;
+  // 뽑아서 잇는 나라는 어린 주인이 없는 대신 자리를 두고 다툰다 (타니스트리와 선출의 값)
+  if ((C.succ == 'tanistry' || C.succ == 'elect') && rnd(st) < .45) { l.legit = clamp(l.legit - 15, 0, 100); l.wex += 25; l.cd.war = st.t + 72; l.pres = clamp(l.pres - 10, 0, 100); const c = Math.round(l.tre * .2); l.tre -= c; st.prov[l.seat].unrest = clamp(st.prov[l.seat].unrest + 12, 0, 100);
+    note += ` 자리를 두고 집안이 둘로 갈라져 다투었다. 새 ${C.title}이(가) 이겼으나 나라가 지쳤다.`; l.dispute = { c, t: st.t }; }
   for (const v of SIM.vassals(st, l)) tr(st, v.id, l.id).hostage = 0;                 // 볼모는 죽은 주군과의 약속이었다
   l.pol.lab = clamp(Math.round(1 + (10 - l.v.in) / 4.5), 0, 3); l.pol.tax = +(0.05 + (10 - l.v.in) * 0.011).toFixed(3); l.pol.just = l.v.eom >= 7 ? 2 : 1;
   if (C.succ != 'primo' && C.succ != 'partition') l.vig = clamp(l.vig + 3, 0, 100); else l.vig = clamp(l.vig - (C.nomad ? 2 : 5), 20, 100);   // 이븐 할둔: 대를 이을수록 결속이 풀린다
@@ -77,8 +80,9 @@ SIM.succeed = (st, l, cause) => {
     const T = tr(st, l.id, o.id); if (T.ally && !T.marriage) T.ally = 0; if (T.marriage) T.marriage = Math.max(0, T.marriage - 1) || undefined;
     l.op[o.id] = (l.op[o.id] + SIM.baseOp(st, l, o)) / 2; o.op[l.id] = (o.op[l.id] + SIM.baseOp(st, o, l)) / 2; l.grudge[o.id] *= .5; o.grudge[l.id] *= .6; l.intel[o.id] = .3;
   }
-  l.amb = clamp(C.ambition * .45 + .1 + rnd(st) * .5, .05, .95); l.raidy = clamp(C.raid * .6 + rnd(st) * .35 - .05, 0, .95); l.debtCB = null;
-  log(st, 'succ', `${D.CULTURE[l.cul].n} ${C.title} ${old}이(가) ${cause} 죽었다. ${law}: 새 ${C.title}은(는) ${l.nm}.${note}`, { lords: [l.id], big: 1 });
+  l.amb = clamp((st.even ? .45 : C.ambition) * .25 + .2 + rnd(st) * .5, .05, .95); l.raidy = clamp((st.even ? .3 : C.raid) * .4 + rnd(st) * .45 - .05, 0, .95); l.debtCB = null;
+  const dfx = st.ext && l.dispute && l.dispute.t == st.t ? { fx: [{ k: 'gold', n: Math.max(1, Math.round(l.dispute.c / 10)), from: l.seat, to: -1 }, { k: 'order', at: l.seat, n: -12 }] } : {};
+  log(st, 'succ', `${D.CULTURE[l.cul].n} ${C.title} ${old}이(가) ${cause} 죽었다. ${law}: 새 ${C.title}은(는) ${l.nm}.${note}`, { lords: [l.id], big: 1, ...dfx });
   SIM.afterSuccession(st, l);
 };
 
@@ -333,7 +337,7 @@ const balance = st => {
 };
 // 큰 나라는 주인이 죽을 때 갈라진다. 힘으로 꿇린 봉신과 마음이 뜬 봉신은 새 주군을 인정하지 않는다
 SIM.afterSuccession = (st, l) => {
-  const vs = SIM.vassals(st, l); if (!vs.length) return; const shaky = l.regent > 0 || l.gen == 1 || l.legit < 45, gone = [];
+  const vs = SIM.vassals(st, l); if (!vs.length) return; const shaky = l.regent > 0 || l.gen == 1 || l.legit < 45 || (l.dispute && l.dispute.t == st.t), gone = [];
   for (const v of vs) { const pr = (v.forced == l.id ? .45 : 0) + clamp((55 - v.op[l.id]) / 60, 0, .4) + (shaky ? .25 : 0) + (vs.length > 2 ? .1 : 0) - l.v.eom * .02;
     if (rnd(st) < pr) { v.liege = null; v.forced = null; v.exLiege = null; tr(st, v.id, l.id).hostage = 0; tr(st, v.id, l.id).truce = st.t + 36; SIM.grudge(st, l, v.id, 15); gone.push(v); } }
   if (gone.length) log(st, 'rebel', `${gone.map(v => nm(v)).join(', ')}이(가) 새 주군 ${l.nm}을(를) 인정하지 않고 홀로 섰다. 맹세는 죽은 이와 한 것이었다.`, { lords: [gone[0].id, l.id], big: 1 });
