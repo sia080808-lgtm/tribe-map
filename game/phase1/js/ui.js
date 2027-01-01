@@ -36,7 +36,7 @@ function hud(){
  let detail=focus>=0?s.people.find(p=>p.id===focus):null;
  let war=conflict(chosen)?.war;
  let latest=world.news.find(o=>o.kind!=='교역'&&clock()-o.t<7)||world.news[0];
- let msg=detail?detail.name+' · '+jobs[detail.job]+'　'+(detail.mission?villages[world.roads[detail.route].war?.b??partner(world.roads[detail.route],chosen)]+' 방면':detail.phase===2?'돌아오는 길':detail.phase===1?'일하는 중':'이동 중'):performance.now()<flashUntil?flash:view?(latest?.text||'수레는 교역, 고리는 동맹을 뜻합니다.'):s.raid?villages[s.raid.from]+' 침공　수비 '+defense()+' / 공격 '+s.raid.size:war?(war.a===chosen?villages[war.b]+' 원정 중':villages[war.a]+' 군대가 다가오고 있다.'):s.log[0]?.text;
+ let msg=detail?detail.name+' · '+jobs[detail.job]+'　'+(detail.mission?villages[world.roads[detail.route].war?.b??partner(world.roads[detail.route],chosen)]+' 방면':detail.phase===2?'돌아오는 길':detail.phase===1?'일하는 중':'이동 중'):performance.now()<flashUntil?flash:view?(latest?.text||'수레나 군대를 누르면 목적지로 이동합니다.'):s.raid?villages[s.raid.from]+' 침공　수비 '+defense()+' / 공격 '+s.raid.size:war?(war.a===chosen?villages[war.b]+' 원정 중':villages[war.a]+' 군대가 다가오고 있다.'):s.log[0]?.text;
  if(!$('latest'))$('event').innerHTML=button('latest','');$('latest').textContent=msg
 }
 function row(a,b,act=''){return '<'+(act?'button data-do="'+act+'"':'div')+' class=row><span>'+a+'</span><span>'+b+'</span></'+(act?'button':'div')+'>'}
@@ -49,7 +49,7 @@ function openPane(k,extra=''){
  }else if(k==='network'){
  name='대륙 소식';
  t='<small>교역 '+world.trades+'회 · 동맹 체결 '+world.pacts+'회 · 전투 종료 '+world.fights+'회</small>';
- t+='<p>'+esc(SIM.WX[st.wx.type].n)+' · 수레나 군대를 누르면 목적지로 이동합니다. 고리는 동맹을 뜻합니다. 두 마을 사이에 길이 없으면 깃발 옆에 표시합니다.</p>';
+ t+='<p>'+esc(SIM.WX[st.wx.type].n)+' · 수레나 군대를 누르면 목적지로 이동합니다.</p>';
  for(const e of world.pending)t+=row(e.route.map(i=>villages[i]).join(' → '),'출정 준비　›','enter'+e.target);
  for(const r of world.roads.filter(r=>r.war||r.trip)){
   const z=r.war||r.trip,heading=(z.route||[z.a,z.b]).map(i=>villages[i]).join(' → ');
@@ -140,7 +140,7 @@ function wire(){
  window.onresize=resize;window.onpagehide=save;document.onvisibilitychange=()=>{save();now=performance.now()};window.onkeydown=e=>{if(e.key==='Escape'){if(panelName)hide();else if(!view)setView(true)}}
 }
 function loop(t){
- let elapsed=Math.min(.25,(t-now)/1000);if(elapsed<.039){requestAnimationFrame(loop);return}
+ let elapsed=Math.min(.25,(t-now)/1000);if(elapsed<(view?.029:.039)){requestAnimationFrame(loop);return}
  now=t;let prev=s.t;
  if(!paused&&!panelName&&!document.hidden){
  acc+=elapsed*speed;while(acc>=.1){worldTick();acc-=.1}

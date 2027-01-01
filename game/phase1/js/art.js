@@ -93,7 +93,6 @@ function makeGround(){
  for(let i=0;i<116;i++){let x=fr()*1580,y=fr()*676+114;if(x>500&&x<1100&&y>240&&y<712||x>1140&&x<1300)continue;
  if(fr()>.8)tuft(x,y,.5+fr()*.47);else for(let i=0;i<4;i++)dot(x+fr()*18,y+fr()*6,.7+fr()*.5)}
  for(let p of [[266,322],[332,275],[291,302],[206,333],[1435,777],[1495,732]])local(...p,.56+fr()*.51,()=>path('M-24 0L-14 -17L0 -20L15 -4L12 0Z M-12 -16L-4 -3L-8 0M8 -2L14 -12L23 -14L34 -1Z',1.6,paper));
- c.setLineDash([1,8]);for(let d of ['M18 563Q119 557 208 514T456 532Q620 500 784 464T1105 522L1170 522','M1281 519Q1455 526 1590 463','M780 465Q627 418 510 345T291 327','M775 455Q904 416 939 348T987 217','M804 472Q848 601 780 701T683 801'])path(d,2,'','#877e71');c.setLineDash([]);
  water();terrain(chosen);surface=a;c=ctx
 }
 function villager(p){
@@ -121,8 +120,8 @@ function villager(p){
  })
 }
 // Feet are the pivot. The dark party faces the defenders across the bridge.
-function troop(x,y,enemy,hit,i){
- const t=s.t*9+i*1.6,step=sin(t),push=hit?Math.max(0,step)*6:0;
+function troop(x,y,enemy,hit,i,phase=(s.t+acc)*9){
+ const t=phase+i*1.6,step=sin(t),push=hit?Math.max(0,step)*6:0;
  local(x,y,1,()=>{
   if(enemy)c.scale(-1,1);
   const coat=enemy?ink:paper,trim=enemy?paper:ink;

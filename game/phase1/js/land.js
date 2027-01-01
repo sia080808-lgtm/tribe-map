@@ -16,9 +16,6 @@ function drawLand(){
  }
  c.drawImage(atlasPaper,0,0,aw,ah);
  for(const [i,x,y] of [[0,768,373],[1,252,270],[2,870,164],[3,1467,226],[4,1207,592],[5,454,687],[6,196,459]]){
-  // Distant allies have no shared road. Put matching ring marks on their standards.
-  const far=world.bonds.some(b=>involved(b,i)&&!world.roads.some(r=>involved(r,b.a)&&involved(r,b.b)));
-  if(far)ringMark(x-17,y-17,.84);
   local(x,y,.86,()=>{
    line([0,0,.4,-33],2);dot(0,-34,2);
    const wave=sin(clock()*3+i)*3;
@@ -36,7 +33,6 @@ function grove(x,y,rx,ry,n,z=1){
 }
 function waterline(d,width){
  path(d,width+3,'','#5c5349');path(d,width,'','#f3f3eb');
- c.setLineDash([13,12,3,20]);path(d,1.1,'','#8e8c7e');c.setLineDash([]);
 }
 function strip(x,y,z){
  local(x,y,z,()=>{
@@ -59,7 +55,6 @@ function landscape(){
  }
  const shore='M1692 421Q1616 457 1590 445T1506 467Q1486 489 1457 486C1375 483 1398 576 1306 592Q1244 602 1243 673Q1242 730 1281 720T1262 759Q1213 769 1206 787Q1196 841 1326 863T1440 958';
  path(shore+'H1700Z',2,'#f6f5ee');
- local(-9,-7,1,()=>{c.setLineDash([27,10,9,11]);path(shore,1.25);c.setLineDash([])});
  for(let i=0;i<72;i++){
   const x=1250+fr()*408,y=460+fr()*450;
   if(x+(y-500)*.6>1475&&x>1304)local(x,y,.6+fr()*.5,()=>path('M-12 1q4 1 8 -2q5 3 13 0',1.45,'','#706e63'));

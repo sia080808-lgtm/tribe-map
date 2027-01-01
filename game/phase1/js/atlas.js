@@ -1,30 +1,20 @@
 const towns=[[768,481,772,603],[288,323,297,408],[875,220,873,295],[1384,285,1393,367],[1166,696,1115,802],[457,729,478,824],[216,523,213,620]];
 const ways=[
  [[695,444],[600,423],[547,363],[447,355],[362,334]],
- [[793,396],[792,366],[729,333],[737,251],[781,237]],
- [[920,499],[998,474],[1098,382],[1189,364],[1281,317]],
- [[934,518],[987,567],[1072,562],[1138,614],[1145,676]],
+ [[729,422],[667,386],[695,328],[713,263],[779,241]],
+ [[885,508],[947,511],[1022,450],[1071,348],[1169,342],[1281,317]],
+ [[913,510],[987,567],[1072,562],[1138,614],[1145,676]],
  [[717,562],[693,618],[614,689],[507,707]],
- [[663,518],[537,544],[467,492],[366,504],[241,520]],
- [[341,305],[426,301],[517,279],[579,230],[687,200],[781,222]],
- [[946,213],[1045,215],[1164,255],[1281,294]],
- [[1351,326],[1333,407],[1267,464],[1206,525],[1178,670]],
+ [[635,526],[537,555],[449,537],[349,543],[276,549]],
+ [[372,329],[426,301],[517,279],[579,230],[687,200],[781,222]],
+ [[993,208],[1045,215],[1164,255],[1281,294]],
+ [[1351,326],[1333,407],[1267,464],[1206,525],[1154,643]],
  [[1087,714],[974,744],[867,710],[728,726],[598,764],[519,735]],
- [[402,732],[321,700],[302,635],[282,575],[222,544]],
- [[222,482],[252,448],[213,405],[207,370],[246,344]]
+ [[363,710],[332,671],[321,615],[282,575],[222,544]],
+ [[169,462],[126,427],[136,383],[165,359],[211,342]]
 ];
-const centers=ways.map(pts=>{
- let m=[];for(let i=0;i<pts.length-1;i++){
- let a=pts[Math.max(i-1,0)],b=pts[i],d=pts[i+1],e=pts[Math.min(i+2,pts.length-1)];
- for(let j=0;j<18;j++){let t=j/18;m.push(b.map((p,k)=>p+.5*((-a[k]+d[k])*t+(2*a[k]-5*p+4*d[k]-e[k])*t*t+(-a[k]+3*p-3*d[k]+e[k])*t*t*t)))}}
- m.push(pts.at(-1));let samples=[],acc=0;for(let i=1;i<m.length;i++){let u=m[i-1],v=m[i],d=Math.hypot(u[0]-v[0],u[1]-v[1]);while(acc<d){samples.push([u[0]+(v[0]-u[0])*acc/d,u[1]+(v[1]-u[1])*acc/d]);acc+=1}acc-=d}
- return samples
-});
 function badge(x,y,w,h,f){
  c.beginPath();c.moveTo(x-w/2,y-h/2+1);c.lineTo(x-4,y-h/2-.5);c.lineTo(x+w/2,y-h/2);c.lineTo(x+w/2-1,y+h/2-1);c.lineTo(x+9,y+h/2+.5);c.lineTo(x-w/2,y+h/2);c.closePath();c.fillStyle=f;c.fill()
-}
-function cart(x,y,dir){
- c.save();c.translate(x,y);c.scale(dir,1);c.fillStyle=paper;c.strokeStyle=ink;c.lineWidth=1.7;c.beginPath();c.moveTo(-13,-3);c.lineTo(-11,-12);c.quadraticCurveTo(-2,-25,8,-12);c.lineTo(10,-3);c.closePath();c.fill();c.stroke();line([-14,-7,10,-7,15,-3,20,-3]);for(let a of [-8,6]){dot(a,0,4.6);dot(a,0,2.5,paper)}c.restore()
 }
 const aw=1672,ah=941;
 let trans=null,groundId=-1,atlasMode=0;
@@ -57,7 +47,7 @@ function atlasRender(progress=0){
  let p=progress,z=1+p*p*3.65,[x,y]=towns[chosen];
  c=ctx;c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle=paper;c.fillRect(0,0,w,h);
  c.translate(w/2,h/2);c.scale(sc*W/aw*z,sc*H/ah*z);c.translate(-(aw/2+(x-aw/2)*p),-(ah/2+(y-ah/2)*p));
- c.lineCap=c.lineJoin='round';drawLand();drawRoutes();
+ c.lineCap=c.lineJoin='round';drawLand();drawTravelers();
  if(!bare&&p<.67)for(let i=0;i<7;i++)mapLabel(i);
 }
 function setView(map,i=chosen,animate=true){
@@ -80,7 +70,7 @@ function render(){
 function spotTap(x,y){
  if(panelName)return hide();
  let [u,v]=worldPoint(x,y),hot=world.roads.find(r=>{
- return (r.trip||r.war)&&dist([u,v],journeyPoint(r))<37
+ return (r.trip||r.war)&&touchesJourney(r,u,v)
  });
  if(hot)return setView(false,(hot.trip||hot.war).b);
  let i=townAt(u,v,true);if(i>=0)setView(false,i)
@@ -117,53 +107,94 @@ function gestures(){
  canvas.onpointercancel=e=>{pts.delete(e.pointerId);drag=null;pinch=null};
  let wheelAt=-300;canvas.onwheel=e=>{e.preventDefault();if(!panelName&&performance.now()-wheelAt>130){wheelAt=performance.now();magnify(e.deltaY<0,xy(e))}}
 }
-// Use the same curve for the drawing and the touch target, including intermediate towns.
-function journeyPoint(r,offset=0){
- const z=r.war||r.trip,roads=z.roads||[r.id],route=z.route||[z.a,z.b];
- const f=limit((clock()-z.at)/((z.arrive||z.end)-z.at),0,1);
- const pos=limit(.09+f*(roads.length-.2)+offset,0,roads.length-.001);
- const i=Math.floor(pos),q=centers[roads[i]],along=pos-i;
- const point=t=>q[Math.round((world.roads[roads[i]].a===route[i]?t:1-t)*(q.length-1))];
- if(i>0&&along<.1||i<roads.length-1&&along>.9){
-   const k=along<.1?i:i+1,other=centers[roads[k]],prev=centers[roads[k-1]];
-   const a=prev[world.roads[roads[k-1]].b===route[k]?prev.length-1:0];
-   const b=other[world.roads[roads[k]].a===route[k]?0:other.length-1];
-   const amount=(pos-k+.1)*5;
-   return a.map((v,j)=>v+(b[j]-v)*amount);
+// Cache geometry by trip, outside the save. Interpolate by distance across the
+// entire itinerary so a change of road never snaps the column to a new position.
+const journeys=new WeakMap();
+function itinerary(r){
+ const z=r.war||r.trip;
+ if(journeys.has(z))return journeys.get(z);
+ const points=[];
+ for(const [j,id] of (z.roads||[r.id]).entries()){
+  const forward=world.roads[id].a===(z.route?.[j]??z.a);
+  const leg=forward?ways[id]:ways[id].slice().reverse();
+  for(const p of leg)if(!points.length||dist(points.at(-1),p)>1)points.push(p);
  }
- return point(along);
-}
-function ringMark(x,y,z=1){
- local(x,y,z,()=>{
-  badge(0,0,35,22,paper);c.rotate(-.65);
-  for(const k of [-6,6]){
-   c.beginPath();c.ellipse(k,0,8,4.8,0,0,2*Math.PI);c.strokeStyle=ink;c.lineWidth=2;c.stroke()
+ const track=[points[0]],lengths=[0];
+ for(let i=0;i<points.length-1;i++){
+  const a=points[i-1]||points[i],b=points[i],d=points[i+1],e=points[i+2]||d;
+  for(let j=1;j<=24;j++){
+   const t=j/24;
+   const p=b.map((v,k)=>v+.5*((d[k]-a[k])*t+(2*a[k]-5*v+4*d[k]-e[k])*t*t+
+     (3*v-3*d[k]+e[k]-a[k])*t*t*t));
+   lengths.push(lengths.at(-1)+dist(track.at(-1),p));track.push(p);
   }
+ }
+ const total=lengths.at(-1);
+ function at(s){
+  s=limit(s,0,total);
+  let lo=0,hi=lengths.length-1;
+  while(hi-lo>1){
+   const i=(lo+hi)>>1;
+   if(lengths[i]<s)lo=i;else hi=i;
+  }
+  const t=(s-lengths[lo])/(lengths[hi]-lengths[lo]||1);
+  return track[lo].map((v,k)=>v+(track[hi][k]-v)*t);
+ }
+ const path={at,total};
+ journeys.set(z,path);
+ return path;
+}
+function progressOn(r){
+ const z=r.war||r.trip;
+ const f=limit((clock()+acc-z.at)/((z.arrive??z.end)-z.at),0,1);
+ const travel=f-.32*Math.sin(2*Math.PI*f)/(2*Math.PI);
+ const inset=r.war?27:5;
+ return inset+travel*(itinerary(r).total-2*inset);
+}
+function journeyPoint(r){return itinerary(r).at(progressOn(r))}
+function travelers(r){
+ const {at}=itinerary(r),s=progressOn(r);
+ const ahead=at(s+28),behind=at(s-28);
+ const dx=ahead[0]-behind[0],dy=ahead[1]-behind[1];
+ const dir=Math.abs(dx)>5?Math.sign(dx):Math.sign(towns[(r.war||r.trip).b][0]-towns[(r.war||r.trip).a][0])||1;
+ const [x,y]=at(s);
+ if(!r.war)return [{x,y,dir,s}];
+ if(clock()>=r.war.arrive)return [{x:x-18,y},{x:x+18,y}];
+ // Stagger spearmen sideways on steep legs so the silhouettes remain distinct.
+ const spread=dy/56;
+ return [0,1,2].map(i=>{
+  const offset=(1-i)*25,[u,v]=at(s+offset);
+  return {x:u+(i===1?-11:9)*spread,y:v-(i===1?3:0),dir,s,i};
+ }).sort((a,b)=>a.y-b.y);
+}
+function touchesJourney(r,u,v){
+ return travelers(r).some(({x,y})=>Math.hypot(u-x,v-y+(r.war?17:9))<37);
+}
+function drawCart({x,y,dir,s}){
+ local(x,y,1.44,()=>{
+  c.scale(dir,1);
+  c.save();c.translate(0,.62*sin(s*.31));c.rotate(.028*sin(s*.19));
+  path('M-13 -3L-11 -12Q-2 -25 8 -12L10 -3Z',1.8,paper);
+  path('M-14 -7L10 -7L15 -3L20 -3M-5 -16Q-1 -14 -2 -8',1.55);
+  c.restore();
+  for(const a of [-8,6])local(a,0,1,()=>{
+   dot(0,0,4.8);dot(0,0,3.15,paper);c.rotate(s/6.91);
+   line([-3,0,3,0],1);line([0,-3,0,3],1);
+  });
  })
 }
-function drawRoutes(){
- for(const r of world.roads){
-  const q=centers[r.id],fight=world.roads.some(edge=>edge.war?.roads.includes(r.id));
-  c.beginPath();for(const [x,y] of q)c.lineTo(x,y);
-  c.strokeStyle=paper;c.lineWidth=6;c.stroke();
-  c.lineWidth=fight?3:r.trip?2.7:2.1;
-  c.strokeStyle=fight?'#923d29':r.trip?ink:r.ally?'#745d41':'#968974';
-  c.setLineDash(fight?[7,6]:r.trip?[4,7]:r.ally?[]:[1,9]);c.stroke();c.setLineDash([]);
-  const [mx,my]=q[q.length>>1];
-  if(r.ally&&!fight)ringMark(mx,my);
- }
+function drawTravelers(){
  for(const r of world.roads){
   if(!r.trip&&!r.war)continue;
-  const [x,y]=journeyPoint(r),dir=journeyPoint(r,.025)[0]<x?-1:1;
-  if(r.trip)local(x,y,1.43,()=>cart(0,0,dir));
+  const units=travelers(r);
+  if(r.trip)drawCart(units[0]);
   else if(clock()<r.war.arrive){
-   for(let k=2;k>=0;k--){
-    const [u,v]=journeyPoint(r,-k*.075);
-    local(u,v+k*5,.92,()=>{c.scale(dir,1);troop(0,0,false,false,k)})
-   }
+   for(const {x,y,dir,s,i} of units)local(x,y,.88,()=>{
+    c.scale(dir,1);troop(0,0,false,false,i,s*.27);
+   });
   }else{
-    badge(x,y-17,73,43,paper);troop(x-18,y,false,true,0);troop(x+18,y,true,true,1);
-    if(sin(clock()*10)>0)local(x,y,1,()=>path('M0 -42l1 -10M-6 -40l-6 -6M6 -39l7 -6',2.4))
+   units.forEach(({x,y},i)=>troop(x,y,!!i,true,i));
+   if(sin((clock()+acc)*10)>0)local(...journeyPoint(r),1,()=>path('M0 -42l1 -10M-6 -40l-6 -6M6 -39l7 -6',2.4))
   }
  }
 }
