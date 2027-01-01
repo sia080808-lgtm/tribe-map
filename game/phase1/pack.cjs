@@ -1,0 +1,22 @@
+// The comparison build remains in ../. This entry builds the independent phase-one app.
+const fs = require('node:fs');
+const path = require('node:path');
+const read = f => fs.readFileSync(path.resolve(__dirname, f), 'utf8');
+const engine = ['data','core','economy','politics','war','ai','view'];
+const sources = [
+  ...engine.map(name => '../../sim/' + name + '.js'),
+  'js/life.js','js/realm.js','js/diplomacy.js',
+  '../js/region.js','js/atlas.js','js/art.js','js/land.js','../js/icons.js','js/ui.js'
+];
+if (require.main === module) {
+  const html = read('../page.tpl')
+    .replace('FONTDATA', fs.readFileSync(path.join(__dirname,'../assets/type.woff')).toString('base64'))
+    .replace('CREST', () => read('../crest.txt'))
+    .replace('CODE', () => sources.map(read).join('\n;\n'))
+    .replace('</style>', () => read('screen.css') + '</style>');
+  if (process.argv.includes('--check')) {
+    require('node:assert/strict').equal(html === read('index.html'), true, 'Rebuild with node pack.cjs');
+    console.log('OK: integrated index.html');
+  } else fs.writeFileSync(path.join(__dirname,'index.html'), html);
+}
+module.exports = { sources, read };

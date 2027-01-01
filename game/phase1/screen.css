@@ -1,0 +1,9 @@
+#latest{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-height:0;line-height:1.45;padding:0 .45em;overflow-wrap:anywhere}
+#event button:before,#event button:after{display:none}
+#pane .row{gap:1.1em}
+#pane .row span:last-child{text-align:right}
+@media(max-height:565px),(max-width:565px){
+ #pane{width:min(52%,30em);font-size:max(14px,1.12em)}
+ #event{bottom:4%;max-width:35%}
+ #tools button,#tempo button,#stats button{min-height:34px;min-width:30px}
+}
