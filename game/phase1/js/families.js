@@ -234,7 +234,7 @@ function seasonsOfLife(v,f){
    }
   }
   for(const p of [...v.people]){
-   if(p.mission||ageOf(p,v.t)<p.lifespan)continue;
+   if(p.rescue||p.mission||ageOf(p,v.t)<p.lifespan)continue;
    leaveResident(v,p,'별세');v.deaths++;
    if(count(v)<6||v.people.filter(q=>ageOf(q,v.t)>=18).length<4){
     const helper=person();add(helper.name+' · 빈 일자리를 찾아 이사 왔다.','이주')

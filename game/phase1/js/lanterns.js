@@ -51,6 +51,14 @@ function twilight(map,visible){
   if(visible(...d.hall,130,200))for(const pt of hallLights[i])candle(...offset(d.hall,...pt),i===4?67:35,6,10);
   if(visible(...d.shrine,35,90))candle(...offset(d.shrine,0,-53),25,4,7);
   for(const p of s.people)if(p.job===8&&visible(p.x,p.y,70,80)&&!p.station&&!(s.raid&&dist([p.x,p.y],d.gate)<102))candle(interpolate(p).x+11*(p.phase===1?estate().out[0]||estate().out[1]:p.dir||1),interpolate(p).y-18,28+2*sin(t*4+p.id),4,6);
+  for(const f of Object.values(s.damage||{}))if(!f.out){
+   const [x,y]=site(f.key);
+   if(visible(x,y,150,180)){
+    const q=1-.66*f.water/f.need;
+    candle(x,y-54,(116+9*sin(15*t))*q,7,15);
+    candle(x-15,y-42,(74+11*cos(9*t))*q,5,9)
+   }
+  }
   if(s.b.fence)for(const a of [d.walls[0][0],d.walls.at(-1).at(-1)])candle(...offset(a,0,s.b.wall?-23:-13),25,4,6);
   if(event?.i===chosen&&t-event.t<=6){
    const [x,y]=event.pt;

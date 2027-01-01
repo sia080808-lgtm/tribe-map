@@ -27,7 +27,7 @@ function atlasRender(progress=0){
  let p=progress,z=1+p*p*3.65,[x,y]=towns[chosen];
  c=ctx;c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle=paper;c.fillRect(0,0,w,h);
  c.translate(w/2,h/2);c.scale(sc*W/aw*z,sc*H/ah*z);c.translate(-(aw/2+(x-aw/2)*p),-(ah/2+(y-ah/2)*p));
- c.lineCap=c.lineJoin='round';drawLand();drawTravelers();
+ c.lineCap=c.lineJoin='round';drawLand();atlasStock(clock()+acc);drawTravelers();
  for(const agent of world.politics.agents)if(clock()<agent.arrive)inkAgent(agent,...agentPoint(agent),1.12);
  twilight(true);
  if(!bare&&p<.22){for(let i=0;i<7;i++)mapLabel(i);drawSpotMarks()}
@@ -59,6 +59,7 @@ function spotTap(x,y){
  let [u,v]=worldPoint(x,y),hot=world.roads.find(r=>{
  return (r.trip||r.war)&&touchesJourney(r,u,v)
  });
+ if(hot?.trip?.ambush&&V(hot.trip.b).incident)return followRaid(hot.trip.b);
  if(hot)return setView(false,(hot.trip||hot.war).b);
  for(const z of world.politics.agents)if(clock()<z.arrive){
   const [ax,ay]=agentPoint(z);
@@ -182,7 +183,12 @@ function drawTravelers(){
  for(const r of world.roads){
   if(!r.trip&&!r.war)continue;
   const units=travelers(r);
-  if(r.trip||units.length===1)drawCart(units[0]);
+  if(r.trip||units.length===1){
+   drawCart(units[0]);
+   if(r.trip?.ambush){
+    const p=units[0];inkAgent({kind:'strike',id:2},p.x-p.dir*31,p.y+8,p.dir,1.08);
+   }
+  }
   else if(clock()<r.war.arrive){
    for(const {x,y,dir,s,i} of units)local(x,y,.88,()=>{
     c.scale(dir,1);troop(0,0,false,false,i,s*.27,armsOf(r.war.a));

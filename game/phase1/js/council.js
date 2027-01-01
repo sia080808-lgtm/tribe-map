@@ -79,7 +79,7 @@ function shiftBenches(v){
  const i=v.i,q=v.council,l=leader(i),n=count(v),sales=v.exported-q.lastTrade;
  q.lastTrade=v.exported;
  const base=estatesOfPower[i][4],links=q.links;
- const economy=[v.food>2*n?7:0,Math.min(16,sales*(i===4?5:3))+(v.b.market?4:0),q.drill+(conflict(i)?13:0)+watchmen(v)];
+ const economy=[v.food>2*n?7:0,Math.min(16,sales*(i===4?5:3))+(working(v,'market')?4:0),q.drill+(conflict(i)?13:0)+watchmen(v)];
  const strain=[(v.food<n||v.feud>clock()?13:0)+(v.hunger?8:0),sales?0:6,conflict(i)||q.alarm>st.t?8:0];
  for(let k=0;k<3;k++){
   const patron=links.filter(x=>x.party===k).length;
@@ -91,7 +91,7 @@ function shiftBenches(v){
 function councilVote(v){
  const i=v.i,q=v.council,l=leader(i),n=count(v);
  const urgent=conflict(i)||q.alarm>st.t;
- const scores={bread:v.food<n*1.65?13:1,fair:2+(v.b.market?2:0),watch:urgent?12:1,
+ const scores={bread:v.food<n*1.65?13:1,fair:2+(working(v,'market')?2:0),watch:urgent?12:1,
   levy:q.drill<4?4:1,tax:v.gold<7?16:0,court:v.order<62||v.feud>clock()||q.cases.length?11:1};
  scores[estatesOfPower[i][5]]+=3;
  const preference=['bread','fair',urgent?'watch':'levy'];
@@ -128,7 +128,7 @@ function garrison(v){
  q.guards=v.gold>=5?desired:0;
  if(q.guards)v.gold-=1;
  q.pay=q.guards?1:0;
- if(v.food>count(v)*1.4&&v.gold>8&&q.drill<9&&(levy||v.b.forge||danger||rollCourt()<.4)){
+ if(v.food>count(v)*1.4&&v.gold>8&&q.drill<9&&(levy||working(v,'forge')||danger||rollCourt()<.4)){
   v.gold-=2;v.food-=2;q.pay+=2;
   const iron=i===1&&stock(v,1)>0;
   if(iron)change(v,1,-1);

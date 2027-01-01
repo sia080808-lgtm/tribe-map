@@ -27,6 +27,7 @@ function roomDuty(v,p,t){
 function atTable(a){return a==='eat'||a==='talk'||a==='rest'}
 function familyLine(f,t){
  const {group,people,awake,voice}=f;
+ if(s.damage?.[f.key])return s.damage[f.key].out?'지붕을 고치는 동안 성에서 지내요.':'불이 나서 식구들이 성으로 피하고 있어요.';
  if(s.abandoned[f.key])return '오래 비어 지붕이 내려앉았어요.';
  if(!group.length)return '새 식구를 기다리는 빈집이에요.';
  if(!people.length){
@@ -83,7 +84,8 @@ function councilScene(t){
 }
 function roomLife(key,t){
  const group=occupants(s,key);
- const people=group.filter(p=>indoors(s,p)).map(p=>({p,slot:group.indexOf(p),act:homeAct(s,p,t)}));
+ if(key==='hall')group.push(...s.people.filter(p=>s.damage?.[p.house]&&returned(p)));
+ const people=group.filter(p=>!s.damage?.[key]&&indoors(s,p)).map(p=>({p,slot:group.indexOf(p),act:homeAct(s,p,t)}));
  const awake=people.filter(a=>atTable(a.act));
  const voice=awake.length>=2&&awake.some(a=>a.act==='talk')?awake[Math.floor(t/2.15)%awake.length]:null;
  const f={key,group,people,awake,voice,asleep:people.length>0&&people.every(a=>a.act==='sleep')};
@@ -308,7 +310,7 @@ function roomMemberArt(){
 }
 function updateRoomList(el,life,t){
  const l=leader(chosen);
- const signature=[s.styles.wave,s.lodging,s.abandoned[life.key],...life.group.map(p=>p.uid+'/'+p.id+'/'+ageOf(p)),holder(chosen),l.gen,l.seat,Math.floor(l.age),Math.floor(l.heir?.age)].join('|');
+ const signature=[s.styles.wave,s.lodging,s.abandoned[life.key],!!s.damage?.[life.key],...life.group.map(p=>p.uid+'/'+p.id+'/'+ageOf(p)),holder(chosen),l.gen,l.seat,Math.floor(l.age),Math.floor(l.heir?.age)].join('|');
  if(el.members!==signature){
   // Do not replace an active touch target just as a birth or departure occurs.
   if(director.held.size&&el.members)return;

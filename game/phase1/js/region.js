@@ -109,9 +109,7 @@ function meadow(){
   for(const h of [6,16])line([a,b-h,u,v-h],1.6);
   for(let j=0;j<=n;j++){const x=a+(u-a)*j/n,y=b+(v-b)*j/n;line([x,y+1,x-1,y-23],2.3)}
  }
- for(const [x,y,z,flip] of [[164,401,1,-1],[247,387,.88,1],[280,478,1.08,1],[157,484,.85,-1],[1406,646,1,1],[1473,619,.74,-1]]){
-  local(x,y,z,()=>{c.scale(flip,1);horse(0,0,1)})
- }
+
  
 }
 function mine(){

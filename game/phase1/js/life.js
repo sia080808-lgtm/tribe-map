@@ -45,7 +45,7 @@ function walkTo(p,pt){
 }
 function around(pt,w,h){return offset(pt,(random()-.5)*w,(random()-.5)*h)}
 function assign(p){
- if(p.mission||nightShift(p))return;
+ if(p.rescue||p.mission||nightShift(p))return;
  const d=estate(),fields=d.fields;let j=9,i=p.id,pt=around(d.square,84,39),f=season(),b=s.b,n=pop(),risk=s.food<n*1.6;
  p.phase=0;p.task='';p.job=-1;
  if(p.child>s.t){j=11;pt=ageOf(p)<5?doorOf(s,p):around(d.square,127,52)}
@@ -57,7 +57,7 @@ function assign(p){
  else if(f===2&&s.crops>0&&num(0)<Math.ceil(n*.38)){j=0}
  else if(num(3)<(risk||f===3?Math.ceil(n*.28):Math.max(1,Math.floor(n*.12)))){j=3;pt=around(d.hunt,117,48)}
  else if(s.build&&num(4)<Math.min(3,Math.ceil(n/6))){j=4;p.task=s.build.key;pt=[s.build.x+random()*60-30,s.build.y+15]}
- else if(b.book&&num(6)<1){j=6;pt=offset(d.book,9,22)}
+ else if(working(s,'book')&&num(6)<1){j=6;pt=offset(d.book,9,22)}
  else if([1,2,4,5].includes(s.i)&&num(14)<1&&stock(s,s.i)<18){j=14;pt=d.work.slice()}
  else if(num(1)<Math.ceil(n*.13)&&(s.wood<35||s.wood<s.stone)){j=1;pt=around(d.wood,93,49)}
  else if(num(2)<Math.ceil(n*.11)&&s.stone<40){j=2;pt=around(d.ore,88,43)}
@@ -74,7 +74,7 @@ function complete(p){
  p.work++;
  if(j===0){
  if(f<2)s.crops+=(s.i===0?5:3)+Number(know(1))+(boost==='rain'?2:0);
- if(f===2){let w=Math.min(s.crops,9);s.crops-=w;let amount=Math.ceil(w*s.factor*(b.mill?1.28:1));s.harvest+=amount;s.food+=amount}
+ if(f===2){let w=Math.min(s.crops,9);s.crops-=w;let amount=Math.ceil(w*s.factor*(working(s,'mill')?1.28:1));s.harvest+=amount;s.food+=amount}
  }
  if(j===1)s.wood+=(know(4)?4:3)+(s.i===3?2:0);
  if(j===2)s.stone+=(know(0)?3:2)+(s.i===6?2:0);
@@ -85,9 +85,9 @@ function complete(p){
  if(z.done>=z.need){b[z.key]=1;delete s.abandoned[z.key];delete s.emptySince[z.key];s.build=null;s.order+=4;let title=buildings[z.key][0];add(title+' 완공'+(z.key[0]==='h'?' · 이제 '+cap()+'명까지 살 수 있다.':' · '+effects[z.key]),'건축')}
  }
  if(j===14)change(s,s.i,2);
- if(j===6){learn(know(5)?2:1);p.notes=(p.notes||0)+1}
+ if(j===6&&working(s,"book")){learn(know(5)?2:1);p.notes=(p.notes||0)+1}
  if(j===12)s.wood++;
- s.food=Math.min(s.food,Math.max(pop()*3,b.barn?155:62));s.wood=Math.min(s.wood,70);s.stone=Math.min(s.stone,65);s.order=limit(s.order,0,100);
+ s.food=Math.min(s.food,Math.max(pop()*3,working(s,'barn')?155:62));s.wood=Math.min(s.wood,70);s.stone=Math.min(s.stone,65);s.order=limit(s.order,0,100);
  assign(p)
 }
 const effects={barn:'곡식을 155까지 보관한다.',book:'서기가 경험을 글로 남긴다.',market:'상인이 이웃 마을에 가죽과 곡식을 판다.',mill:'가을 수확량이 늘어난다.',fence:'마을 입구에 경비가 선다.',wall:'돌벽이 침입을 막는다.',tower:'망루에서 적을 일찍 발견한다.',forge:'수비대가 철로 만든 무기를 든다.'};
@@ -118,16 +118,16 @@ function defense(raid=s.raid){
  const b=s.b,plan=raid?.plan;
  const walls=plan?.walls===0?0:(b.fence?2:0)+(b.wall?5:0)+(b.tower?2:0);
  const guards=s.people.filter(p=>p.job===8&&dist([p.x,p.y],estate().gate)<108).length;
- return Math.max(0,drillBonus(s)+(raid?.extra||0)+guards+walls+(plan?.def||0)+(b.forge?3:0)+(s.until>s.t&&s.bless==='shield'?9:0));
+ return Math.max(0,drillBonus(s)+(raid?.extra||0)+guards+walls+(plan?.def||0)+(working(s,'forge')?3:0)+(s.until>s.t&&s.bless==='shield'?9:0));
 }
 function turn(){
  let f=season(),n=pop(),b=s.b;s.gold+=Math.floor(n/5);if(b.wall&&f===0)s.gold=Math.max(0,s.gold-8);learn(1);
  if(stock(s,5)>0&&s.order<95){change(s,5,-1);s.order=Math.min(100,s.order+8)}
  let salt=stock(s,4)>0;if(salt)change(s,4,-1);
- if(s.b.market&&s.hides>=4){s.hides-=4;s.sold+=2;s.gold+=2}
+ if(working(s,'market')&&s.hides>=4){s.hides-=4;s.sold+=2;s.gold+=2}
  let cost=Math.max(1,Math.ceil(n*(f===0?1.45:1))-(salt?3:0)),missing=Math.max(0,cost-s.food);
  s.food=Math.max(0,s.food-cost);if(f===1&&s.food>n*2)s.food-=Math.ceil((s.food-2*n)*.25);s.order+=missing?-19:2;
- if(missing){s.hunger++;add('끼니가 모자라 사냥꾼을 더 보낸다.','흉년');if(s.hunger>=2&&pop()>6&&s.people.some(q=>!q.mission)){let p=s.people.findLast(q=>!q.mission);leaveResident(s,p,"이주");add(p.name+' 주민이 먹을 것을 찾아 떠났다.','이주')}}
+ if(missing){s.hunger++;add('끼니가 모자라 사냥꾼을 더 보낸다.','흉년');if(s.hunger>=2&&pop()>6&&s.people.some(q=>!q.mission&&!q.rescue)){let p=s.people.findLast(q=>!q.mission&&!q.rescue);leaveResident(s,p,"이주");add(p.name+' 주민이 먹을 것을 찾아 떠났다.','이주')}}
  else s.hunger=0;
  if(f===0){
  let lack=Math.max(0,Math.ceil(n/3)-s.wood);s.wood=Math.max(0,s.wood-Math.ceil(n/3));s.order-=lack*3;
@@ -147,7 +147,7 @@ function turn(){
  for(let p of s.people.slice(-6))if(p.child<=s.t&&num(10)<2)assign(p);
  }
  if((f===1||f===3)&&!s.raid)rite();
- if(b.book){let rec=s.log.find(o=>o.t>s.t-24&&['인구','기술','습격','방어','건축','갈등','흉년','응답','추모','야간'].includes(o.kind))||s.log[0];s.records.unshift([s.t,rec.text]);s.records.length=Math.min(100,s.records.length)}
+ if(working(s,'book')){let rec=s.log.find(o=>o.t>s.t-24&&['인구','기술','습격','방어','건축','갈등','흉년','응답','추모','야간'].includes(o.kind))||s.log[0];s.records.unshift([s.t,rec.text]);s.records.length=Math.min(100,s.records.length)}
  s.order=limit(s.order,0,100);
 }
 function tick(){
@@ -160,7 +160,7 @@ function tick(){
  const daytime=dayTime(s.t);
  if(!curfew(s.t)&&Math.floor(s.t*10)%10===0)plan();
  for(let p of s.people){
- if(p.station||watchTick(p,daytime))continue;
+ if(p.rescue||p.station||watchTick(p,daytime))continue;
  if(p.phase===1){
  if(s.t<p.until&&!(p.job===10&&!s.feud)&&!(p.job===8&&!s.raid&&p.until>s.t+7))continue;
  if([0,1,2,3,5].includes(p.job)){p.phase=2;walkTo(p,p.job===5?offset(estate().market,0,20):offset(s.b.barn?estate().barn:estate().square,random()*46-23,s.b.barn?20:0))}

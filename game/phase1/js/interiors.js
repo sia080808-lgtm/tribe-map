@@ -100,7 +100,7 @@ function localTrade(x,y,i){
  })
 }
 function indoors(v,p){
- if(p.mission||p.station)return false;
+ if(p.rescue||p.mission||p.station)return false;
  return returned(p)||p.job===11&&ageOf(p,v.t)<5||p.job===9&&p.phase===1&&dist([p.x,p.y],doorOf(v,p))<54
 }
 function housePlate(key,t,life){
@@ -138,7 +138,16 @@ function housePlate(key,t,life){
  roomWindow(loft?333:299,146,false);
  hearthDrawing(363,206,t,!!here.length&&!life.asleep);
  hangingShield(217,eave+3,chosen,t);
- drawHousehold(life,t,loft);
+ const f=s.damage?.[key];
+ if(!f)drawHousehold(life,t,loft);
+ else if(f.out){
+  for(let j=0;j<5;j++)line([60+j*70,206,64+j*70,145],2.8);
+  line([61,153,340,204,64,203,346,152],2.35);
+  if(f.builder&&t>=f.ready)emergencyFigure({...kin(s,f.builder),x:156,y:204},t,'hammer',t*1.27%1,1)
+ }else{
+  for(let j=0;j<5;j++)smallFlame(85+j*60,201,1.7-f.water*.34,t+j);
+  for(let j=0;j<4;j++)smoke(103+60*j,153)
+ }
  for(const x of [20,417])tuft(x,207,1.3)
 }
 function hallPlate(t,life){

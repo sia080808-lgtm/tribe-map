@@ -49,7 +49,7 @@ function sleeping(p){
  return hour>=bed&&hour<36
 }
 function doorOf(v,p){
- const d=estates[v.i],base=p.house==='hall'?d.hall:d.sites[p.house];
+ const d=estates[v.i],base=p.house==='hall'||v.damage?.[p.house]?d.hall:d.sites[p.house];
  return offset(base,v.i===3?-22:-16,16)
 }
 function wakeAt(p){
@@ -109,7 +109,7 @@ function nightEvent(){
   else{v.food-=5;calm(v,-4);q.alarm=st.t+5;nightNotice(v,'도난','밤사이 밀 다섯 자루가 사라졌다. 경계 강화',v.b.barn?d.barn:d.hall)}
  }else if(luck<.54&&v.wood>=3){
   if(guarded){v.wood--;nightNotice(v,'불씨','경비병이 지붕에 튄 불씨를 껐다. 목재 −1',d.homes[0])}
-  else{v.wood-=3;calm(v,-4);nightNotice(v,'화재','부엌 불이 번져 땔감을 잃었다. 목재 −3',d.homes[0])}
+  else{v.wood-=3;calm(v,-4);if(!v.damage?.h1)beginRaid({kind:'kitchen',a:-1,b:v.i,key:'h1'});nightNotice(v,'화재','부엌 불이 번져 땔감을 잃었다. 목재 −3',d.homes[0])}
  }else if(luck<.8&&v.gold>=2&&v.food<count(v)*2.5){
   v.gold-=2;v.food+=7;nightNotice(v,'야시장','늦게 도착한 행상에게 밀을 샀다. 금화 −2 · 식량 +7',d.gate)
  }else if(v.i===5&&stock(v,5)>0){

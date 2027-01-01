@@ -92,9 +92,12 @@ function localRender(factor){
   const [x,y]=site(k);
   if(!visible(x,y-56,100,101))continue;
   layer(y,()=>{
-   if(k==='mill')blade(x,y);
+   const damage=s.damage?.[k];
+   if(damage?.out&&damage.work<.84){local(x,y,1,fallenFrame);return}
+   if(k==='mill'&&damage)local(x,y,1,fallenFrame);
+   else if(k==='mill')blade(x,y);
    else build(k);
-   if(k[0]==='h'&&!s.abandoned[k]&&occupants(s,k).length&&(season()===3||k==='h1'||k==='h3'))smoke(x+12,y-(chosen===5?59:chosen===3?54:52));
+   if(!damage&&k[0]==='h'&&!s.abandoned[k]&&occupants(s,k).length&&(season()===3||k==='h1'||k==='h3'))smoke(x+12,y-(chosen===5?59:chosen===3?54:52));
    if(k==='tower')flag(...offset(d.tower,0,-95),s.t,.77)
   })
  }
@@ -104,7 +107,7 @@ function localRender(factor){
  if(visible(...d.hunt,130,80))for(let i=0;i<3;i++)layer(d.hunt[1],()=>deer(d.hunt[0]-55+i*50+sin(s.t*.32+i)*17,d.hunt[1]+i%2*24,.63+i*.08));
  if(!curfew(s.t))for(let i=0;i<4;i++){const x=(s.t*12+i*37+272)%1550,y=122+sin(s.t*.7+i)*13+i*4;if(visible(x,y,14,13))local(x,y,.85,()=>{let v=sin(s.t*3+i)*4;path('M-12 '+(v-3)+'Q-5 -7 0 0Q4 -6 12 '+(v-4),1.7)})}
  if(visible(...d.hall,175,180)&&part?.beat.who!=='lord'&&!darkAt(s.t)&&leader(chosen).seat===chosen)layer(d.hall[1]+27,()=>local(...stewardPosition(d),1.05,()=>lordFigure(armsOf(chosen),s.t)));
- visitors(layer,visible);
+ visitors(layer,visible);incidentArt(d,layer,visible);
  // One fight per town. Use the original gate duel only when its location matches.
  const gateDuel=part?.beat.k==='melee'&&part.beat.at==='gate'&&part.ph==='fight';
  const retreat=part?.ph==='end'&&part.beat.k==='rout'&&routs.get(chosen)?.plan?.gate==='main'&&routs.get(chosen).plan.walls;

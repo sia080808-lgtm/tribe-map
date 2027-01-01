@@ -170,3 +170,10 @@
 #main.tiny #pane.visiting h2{font-size:1.08em}
 #main #pane.visiting #roomPlate{max-height:calc(100vh - 11em)}
 @media (orientation:portrait){#main #pane.visiting #roomPlate{max-height:calc(100vw - 11em)}}
+#main #event.quietTown{visibility:hidden}
+#main #doors{position:absolute;bottom:0;left:34%;right:27%;height:var(--bar);display:flex;justify-content:center;align-items:stretch}
+#main #doors button{font-size:1.03em;font-weight:600;padding:0 .85em}
+#main #doors #watchRaid{color:var(--red)}
+#main.narrow #doors button{padding:0 .5em}
+#main.tiny #doors button{min-width:3.9em}
+#main.tiny #doors svg{display:none}

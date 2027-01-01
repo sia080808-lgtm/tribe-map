@@ -102,7 +102,7 @@ const {pathToFileURL}=require('node:url'),{resolve}=require('node:path');
    for(let j=0;j<600;j++){
     animateTick();directorUpdate(30000+j*100/3);
     const part=currentScene();
-    if(part&&shots.at(-1)?.[1]!==part.ph){shots.push([chosen,part.ph]);render()}
+    if(part&&!(part.action&&shots.at(-1)?.[1]==='terms')&&shots.at(-1)?.[1]!==part.ph){shots.push([chosen,part.ph]);render()}
    }
    paused=true;return shots
   })()`);

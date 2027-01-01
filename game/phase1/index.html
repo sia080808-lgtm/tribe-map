@@ -216,6 +216,13 @@ small{font-size:.82em;color:#695e51;line-height:1.65}
 #main.tiny #pane.visiting h2{font-size:1.08em}
 #main #pane.visiting #roomPlate{max-height:calc(100vh - 11em)}
 @media (orientation:portrait){#main #pane.visiting #roomPlate{max-height:calc(100vw - 11em)}}
+#main #event.quietTown{visibility:hidden}
+#main #doors{position:absolute;bottom:0;left:34%;right:27%;height:var(--bar);display:flex;justify-content:center;align-items:stretch}
+#main #doors button{font-size:1.03em;font-weight:600;padding:0 .85em}
+#main #doors #watchRaid{color:var(--red)}
+#main.narrow #doors button{padding:0 .5em}
+#main.tiny #doors button{min-width:3.9em}
+#main.tiny #doors svg{display:none}
 </style><main id=main><canvas id=land></canvas><div id=hud><button id=crest title="게임 방법"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="20"/><path d="M16 16l32 32M48 16L16 48M32 1L37 27L60 32L37 37L32 63L27 37L4 32L27 27Z" fill="#fcf7ef"/><path d="M32 1L32 32L27 27Z M60 32L32 32L37 27Z M32 63V32L37 37Z M4 32H32L27 37Z" fill="currentColor"/><circle cx="32" cy="32" r="2.6" fill="#fcf7ef"/></svg><div><span class="regionName"></span><strong>웨일스 변경</strong></div></button>
 
 <div id=date></div><div id=stats></div><div id=tools></div><div id=event></div><div id=tempo></div>
@@ -2318,7 +2325,7 @@ function walkTo(p,pt){
 }
 function around(pt,w,h){return offset(pt,(random()-.5)*w,(random()-.5)*h)}
 function assign(p){
- if(p.mission||nightShift(p))return;
+ if(p.rescue||p.mission||nightShift(p))return;
  const d=estate(),fields=d.fields;let j=9,i=p.id,pt=around(d.square,84,39),f=season(),b=s.b,n=pop(),risk=s.food<n*1.6;
  p.phase=0;p.task='';p.job=-1;
  if(p.child>s.t){j=11;pt=ageOf(p)<5?doorOf(s,p):around(d.square,127,52)}
@@ -2330,7 +2337,7 @@ function assign(p){
  else if(f===2&&s.crops>0&&num(0)<Math.ceil(n*.38)){j=0}
  else if(num(3)<(risk||f===3?Math.ceil(n*.28):Math.max(1,Math.floor(n*.12)))){j=3;pt=around(d.hunt,117,48)}
  else if(s.build&&num(4)<Math.min(3,Math.ceil(n/6))){j=4;p.task=s.build.key;pt=[s.build.x+random()*60-30,s.build.y+15]}
- else if(b.book&&num(6)<1){j=6;pt=offset(d.book,9,22)}
+ else if(working(s,'book')&&num(6)<1){j=6;pt=offset(d.book,9,22)}
  else if([1,2,4,5].includes(s.i)&&num(14)<1&&stock(s,s.i)<18){j=14;pt=d.work.slice()}
  else if(num(1)<Math.ceil(n*.13)&&(s.wood<35||s.wood<s.stone)){j=1;pt=around(d.wood,93,49)}
  else if(num(2)<Math.ceil(n*.11)&&s.stone<40){j=2;pt=around(d.ore,88,43)}
@@ -2347,7 +2354,7 @@ function complete(p){
  p.work++;
  if(j===0){
  if(f<2)s.crops+=(s.i===0?5:3)+Number(know(1))+(boost==='rain'?2:0);
- if(f===2){let w=Math.min(s.crops,9);s.crops-=w;let amount=Math.ceil(w*s.factor*(b.mill?1.28:1));s.harvest+=amount;s.food+=amount}
+ if(f===2){let w=Math.min(s.crops,9);s.crops-=w;let amount=Math.ceil(w*s.factor*(working(s,'mill')?1.28:1));s.harvest+=amount;s.food+=amount}
  }
  if(j===1)s.wood+=(know(4)?4:3)+(s.i===3?2:0);
  if(j===2)s.stone+=(know(0)?3:2)+(s.i===6?2:0);
@@ -2358,9 +2365,9 @@ function complete(p){
  if(z.done>=z.need){b[z.key]=1;delete s.abandoned[z.key];delete s.emptySince[z.key];s.build=null;s.order+=4;let title=buildings[z.key][0];add(title+' 완공'+(z.key[0]==='h'?' · 이제 '+cap()+'명까지 살 수 있다.':' · '+effects[z.key]),'건축')}
  }
  if(j===14)change(s,s.i,2);
- if(j===6){learn(know(5)?2:1);p.notes=(p.notes||0)+1}
+ if(j===6&&working(s,"book")){learn(know(5)?2:1);p.notes=(p.notes||0)+1}
  if(j===12)s.wood++;
- s.food=Math.min(s.food,Math.max(pop()*3,b.barn?155:62));s.wood=Math.min(s.wood,70);s.stone=Math.min(s.stone,65);s.order=limit(s.order,0,100);
+ s.food=Math.min(s.food,Math.max(pop()*3,working(s,'barn')?155:62));s.wood=Math.min(s.wood,70);s.stone=Math.min(s.stone,65);s.order=limit(s.order,0,100);
  assign(p)
 }
 const effects={barn:'곡식을 155까지 보관한다.',book:'서기가 경험을 글로 남긴다.',market:'상인이 이웃 마을에 가죽과 곡식을 판다.',mill:'가을 수확량이 늘어난다.',fence:'마을 입구에 경비가 선다.',wall:'돌벽이 침입을 막는다.',tower:'망루에서 적을 일찍 발견한다.',forge:'수비대가 철로 만든 무기를 든다.'};
@@ -2391,16 +2398,16 @@ function defense(raid=s.raid){
  const b=s.b,plan=raid?.plan;
  const walls=plan?.walls===0?0:(b.fence?2:0)+(b.wall?5:0)+(b.tower?2:0);
  const guards=s.people.filter(p=>p.job===8&&dist([p.x,p.y],estate().gate)<108).length;
- return Math.max(0,drillBonus(s)+(raid?.extra||0)+guards+walls+(plan?.def||0)+(b.forge?3:0)+(s.until>s.t&&s.bless==='shield'?9:0));
+ return Math.max(0,drillBonus(s)+(raid?.extra||0)+guards+walls+(plan?.def||0)+(working(s,'forge')?3:0)+(s.until>s.t&&s.bless==='shield'?9:0));
 }
 function turn(){
  let f=season(),n=pop(),b=s.b;s.gold+=Math.floor(n/5);if(b.wall&&f===0)s.gold=Math.max(0,s.gold-8);learn(1);
  if(stock(s,5)>0&&s.order<95){change(s,5,-1);s.order=Math.min(100,s.order+8)}
  let salt=stock(s,4)>0;if(salt)change(s,4,-1);
- if(s.b.market&&s.hides>=4){s.hides-=4;s.sold+=2;s.gold+=2}
+ if(working(s,'market')&&s.hides>=4){s.hides-=4;s.sold+=2;s.gold+=2}
  let cost=Math.max(1,Math.ceil(n*(f===0?1.45:1))-(salt?3:0)),missing=Math.max(0,cost-s.food);
  s.food=Math.max(0,s.food-cost);if(f===1&&s.food>n*2)s.food-=Math.ceil((s.food-2*n)*.25);s.order+=missing?-19:2;
- if(missing){s.hunger++;add('끼니가 모자라 사냥꾼을 더 보낸다.','흉년');if(s.hunger>=2&&pop()>6&&s.people.some(q=>!q.mission)){let p=s.people.findLast(q=>!q.mission);leaveResident(s,p,"이주");add(p.name+' 주민이 먹을 것을 찾아 떠났다.','이주')}}
+ if(missing){s.hunger++;add('끼니가 모자라 사냥꾼을 더 보낸다.','흉년');if(s.hunger>=2&&pop()>6&&s.people.some(q=>!q.mission&&!q.rescue)){let p=s.people.findLast(q=>!q.mission&&!q.rescue);leaveResident(s,p,"이주");add(p.name+' 주민이 먹을 것을 찾아 떠났다.','이주')}}
  else s.hunger=0;
  if(f===0){
  let lack=Math.max(0,Math.ceil(n/3)-s.wood);s.wood=Math.max(0,s.wood-Math.ceil(n/3));s.order-=lack*3;
@@ -2420,7 +2427,7 @@ function turn(){
  for(let p of s.people.slice(-6))if(p.child<=s.t&&num(10)<2)assign(p);
  }
  if((f===1||f===3)&&!s.raid)rite();
- if(b.book){let rec=s.log.find(o=>o.t>s.t-24&&['인구','기술','습격','방어','건축','갈등','흉년','응답','추모','야간'].includes(o.kind))||s.log[0];s.records.unshift([s.t,rec.text]);s.records.length=Math.min(100,s.records.length)}
+ if(working(s,'book')){let rec=s.log.find(o=>o.t>s.t-24&&['인구','기술','습격','방어','건축','갈등','흉년','응답','추모','야간'].includes(o.kind))||s.log[0];s.records.unshift([s.t,rec.text]);s.records.length=Math.min(100,s.records.length)}
  s.order=limit(s.order,0,100);
 }
 function tick(){
@@ -2433,7 +2440,7 @@ function tick(){
  const daytime=dayTime(s.t);
  if(!curfew(s.t)&&Math.floor(s.t*10)%10===0)plan();
  for(let p of s.people){
- if(p.station||watchTick(p,daytime))continue;
+ if(p.rescue||p.station||watchTick(p,daytime))continue;
  if(p.phase===1){
  if(s.t<p.until&&!(p.job===10&&!s.feud)&&!(p.job===8&&!s.raid&&p.until>s.t+7))continue;
  if([0,1,2,3,5].includes(p.job)){p.phase=2;walkTo(p,p.job===5?offset(estate().market,0,20):offset(s.b.barn?estate().barn:estate().square,random()*46-23,s.b.barn?20:0))}
@@ -2484,7 +2491,7 @@ const involved=(r,i)=>r.a===i||r.b===i,partner=(r,i)=>r.a===i?r.b:r.a;
 const conflict=i=>world.roads.find(r=>r.war&&involved(r.war,i));
 const allies=i=>world.bonds.filter(r=>involved(r,i)).map(r=>partner(r,i));
 const price=[3,4,4,3,3,3,3,2],bundle=[7,2,2,6,3,3,6,3];
-const freePeople=v=>v.people.filter(p=>p.child<=v.t&&!p.mission&&![7,10].includes(p.job));
+const freePeople=v=>v.people.filter(p=>p.child<=v.t&&!p.mission&&!p.rescue&&![7,10].includes(p.job));
 function surplus(v,g){
  let keep=g===0?Math.ceil(count(v)*(activeLaw(v,"bread")?2.4:1.85)):g===3||g===6?4:g===7?1:0;
  return stock(v,g)-keep>=bundle[g]
@@ -2493,7 +2500,7 @@ function demand(v,g){
  let q=stock(v,g),n=count(v);
  if(!g)return q<1.5*n?15:q<n*2.8?8:q<n*4?3:0;
  if(g===3||g===6)return q<8?8:q<24?4:q<38?1:0;
- if(g===7)return q<2&&v.b.market?3:0;
+ if(g===7)return q<2&&working(v,'market')?3:0;
  return Math.max(0,([0,6,5,0,7,6][g])-q*1.55+(conflict(v.i)&&g<3?3:0))
 }
 function send(v,p,kind,id){
@@ -2508,7 +2515,7 @@ function dispatch(r,a,b,g){
  const u=V(a),v=V(b),fee=price[g]-(r.ally?1:0),p=freePeople(u).find(p=>p.job===9)||freePeople(u)[0];
  if(!p||blocked(r)||r.trip||!surplus(u,g)||v.gold<fee+2)return false;
  let n=bundle[g];change(u,g,-n);v.gold-=fee;
- let duration=(u.b.market?13:17)+(r.id>5?2:0)-(activeLaw(u,"fair")?3:0)-(a===4&&g===4?2:0);
+ let duration=(working(u,'market')?13:17)+(r.id>5?2:0)-(activeLaw(u,"fair")?3:0)-(a===4&&g===4?2:0);
  r.trip={a,b,g,n,fee,at:clock(),end:clock()+duration,worker:p.id};send(u,p,'cart',r.id);
  return true
 }
@@ -2526,9 +2533,9 @@ function exchange(){
  if(blocked(r)||r.trip||clock()-r.last<8)continue;
  for(let a of [r.a,r.b]){
  let b=partner(r,a),u=V(a),v=V(b);
- if(u.raid||v.raid||u.people.filter(p=>p.mission==='cart').length>=(u.b.market?2:1))continue;
+ if(u.raid||v.raid||u.people.filter(p=>p.mission==='cart').length>=(working(u,'market')?2:1))continue;
  for(let g of new Set([a,0,7])){
- if(g===7&&!u.b.market||!surplus(u,g)||v.gold<price[g]+2||!demand(v,g))continue;
+ if(g===7&&!working(u,'market')||!surplus(u,g)||v.gold<price[g]+2||!demand(v,g))continue;
  let score=demand(v,g)+(g===a?3:0)+r.trust*.28+(clock()-r.last>40?2:0)+chance()*5;
  choices.push({r,a,b,g,score})
  }
@@ -2542,8 +2549,8 @@ function march(event,war){
  const {route,roads,target:b,goal}=event,a=route[0],r=world.roads[roads[0]];
  const u=V(a),v=V(b),troops=freePeople(u).slice(0,Math.min(nArmy(u),u.food,count(u)-2));
  if(troops.length<2)return false;
- let size=drillBonus(u)+Number(!!reportAt(a,b))+troops.length+2+Math.floor(chance()*4)+(u.b.forge?2:0);
- const siege=plan?.walls!==0&&u.b.forge&&u.wood>=10&&u.stone>=6&&u.gold>=6&&v.b.wall;
+ let size=drillBonus(u)+Number(!!reportAt(a,b))+troops.length+2+Math.floor(chance()*4)+(working(u,'forge')?2:0);
+ const siege=plan?.walls!==0&&working(u,'forge')&&u.wood>=10&&u.stone>=6&&u.gold>=6&&v.b.wall;
  if(siege){size+=6;u.wood-=10;u.stone-=6;u.gold-=6}
  for(let [g,n] of [[1,2],[2,2]])if(stock(u,g)>0){size+=n;change(u,g,-1)}
  let support=war.dl.map(id=>st.lords[id].seat).find(i=>i!==a&&i!==b&&!conflict(i)&&V(i).food>count(V(i))+3);
@@ -2599,7 +2606,7 @@ function worldTick(){
  }
  if(Math.round(clock()*10)%80===0){for(const v of world.v)moveOn(v);advanceMonth()}
  if(world.pending.length)dispatchPending();
- nightEvent();
+ nightEvent();incidentTick();
  if(!curfew(clock())&&clock()>=world.nextSale){exchange();world.nextSale=clock()+5}
 }
 
@@ -2609,7 +2616,7 @@ function depart(v,n,caravan=[]){
   const wanted=Math.max(0,Math.min(n,count(v)-6));
   let moved=0;
   for(let i=count(v)-1;i>=0&&moved<wanted;i--){
-    if(v.people[i].mission)continue;
+    if(v.people[i].mission||v.people[i].rescue)continue;
     caravan.push(leaveResident(v,v.people[i],"이주"));
     moved++;
   }
@@ -2763,10 +2770,10 @@ function applyClimate(){
 function villageInput(v){
   const n=count(v),b=v.b;
   return {people:n,foodMonths:v.food*3/n,order:v.order,silver:v.gold*10,
-    attack:nArmy(v)+drillBonus(v)+3.5+(b.forge?2:0)+(stock(v,1)>0?2:0)+(stock(v,2)>0?2:0),
+    attack:nArmy(v)+drillBonus(v)+3.5+(working(v,'forge')?2:0)+(stock(v,1)>0?2:0)+(stock(v,2)>0?2:0),
     defense:atVillage(v.i,()=>defense(null)),
     fort:(b.fence?1:0)+(b.wall?2:0)+(b.tower?1:0),
-    market:b.market||0,shrine:1,granary:b.barn||0,mill:b.mill||0,hungry:v.hunger>0};
+    market:working(v,'market'),shrine:1,granary:working(v,'barn'),mill:working(v,'mill'),hungry:v.hunger>0};
 }
 function advanceMonth(){
   for(const v of world.v)SIM.sync(st,v.i,villageInput(v));
@@ -2797,7 +2804,7 @@ function refreshLimits(){
 function readEvents(){
   const snapshot=refreshLimits(),changes=new Set();
   for(const e of SIM.feed(st,0,world.lastId)){
-    applyFx(e);
+    applyFx(e);scheduleRaid(e);
     world.lastId=e.id;
     if(e.shadow||e.quiet||!topics[e.kind])continue;
     if(e.kind==='war'&&liveWar(e.war))world.pending.push(e);
@@ -2960,7 +2967,7 @@ function shiftBenches(v){
  const i=v.i,q=v.council,l=leader(i),n=count(v),sales=v.exported-q.lastTrade;
  q.lastTrade=v.exported;
  const base=estatesOfPower[i][4],links=q.links;
- const economy=[v.food>2*n?7:0,Math.min(16,sales*(i===4?5:3))+(v.b.market?4:0),q.drill+(conflict(i)?13:0)+watchmen(v)];
+ const economy=[v.food>2*n?7:0,Math.min(16,sales*(i===4?5:3))+(working(v,'market')?4:0),q.drill+(conflict(i)?13:0)+watchmen(v)];
  const strain=[(v.food<n||v.feud>clock()?13:0)+(v.hunger?8:0),sales?0:6,conflict(i)||q.alarm>st.t?8:0];
  for(let k=0;k<3;k++){
   const patron=links.filter(x=>x.party===k).length;
@@ -2972,7 +2979,7 @@ function shiftBenches(v){
 function councilVote(v){
  const i=v.i,q=v.council,l=leader(i),n=count(v);
  const urgent=conflict(i)||q.alarm>st.t;
- const scores={bread:v.food<n*1.65?13:1,fair:2+(v.b.market?2:0),watch:urgent?12:1,
+ const scores={bread:v.food<n*1.65?13:1,fair:2+(working(v,'market')?2:0),watch:urgent?12:1,
   levy:q.drill<4?4:1,tax:v.gold<7?16:0,court:v.order<62||v.feud>clock()||q.cases.length?11:1};
  scores[estatesOfPower[i][5]]+=3;
  const preference=['bread','fair',urgent?'watch':'levy'];
@@ -3009,7 +3016,7 @@ function garrison(v){
  q.guards=v.gold>=5?desired:0;
  if(q.guards)v.gold-=1;
  q.pay=q.guards?1:0;
- if(v.food>count(v)*1.4&&v.gold>8&&q.drill<9&&(levy||v.b.forge||danger||rollCourt()<.4)){
+ if(v.food>count(v)*1.4&&v.gold>8&&q.drill<9&&(levy||working(v,'forge')||danger||rollCourt()<.4)){
   v.gold-=2;v.food-=2;q.pay+=2;
   const iron=i===1&&stock(v,1)>0;
   if(iron)change(v,1,-1);
@@ -3272,7 +3279,7 @@ function sleeping(p){
  return hour>=bed&&hour<36
 }
 function doorOf(v,p){
- const d=estates[v.i],base=p.house==='hall'?d.hall:d.sites[p.house];
+ const d=estates[v.i],base=p.house==='hall'||v.damage?.[p.house]?d.hall:d.sites[p.house];
  return offset(base,v.i===3?-22:-16,16)
 }
 function wakeAt(p){
@@ -3332,7 +3339,7 @@ function nightEvent(){
   else{v.food-=5;calm(v,-4);q.alarm=st.t+5;nightNotice(v,'도난','밤사이 밀 다섯 자루가 사라졌다. 경계 강화',v.b.barn?d.barn:d.hall)}
  }else if(luck<.54&&v.wood>=3){
   if(guarded){v.wood--;nightNotice(v,'불씨','경비병이 지붕에 튄 불씨를 껐다. 목재 −1',d.homes[0])}
-  else{v.wood-=3;calm(v,-4);nightNotice(v,'화재','부엌 불이 번져 땔감을 잃었다. 목재 −3',d.homes[0])}
+  else{v.wood-=3;calm(v,-4);if(!v.damage?.h1)beginRaid({kind:'kitchen',a:-1,b:v.i,key:'h1'});nightNotice(v,'화재','부엌 불이 번져 땔감을 잃었다. 목재 −3',d.homes[0])}
  }else if(luck<.8&&v.gold>=2&&v.food<count(v)*2.5){
   v.gold-=2;v.food+=7;nightNotice(v,'야시장','늦게 도착한 행상에게 밀을 샀다. 금화 −2 · 식량 +7',d.gate)
  }else if(v.i===5&&stock(v,5)>0){
@@ -3584,7 +3591,7 @@ function seasonsOfLife(v,f){
    }
   }
   for(const p of [...v.people]){
-   if(p.mission||ageOf(p,v.t)<p.lifespan)continue;
+   if(p.rescue||p.mission||ageOf(p,v.t)<p.lifespan)continue;
    leaveResident(v,p,'별세');v.deaths++;
    if(count(v)<6||v.people.filter(q=>ageOf(q,v.t)>=18).length<4){
     const helper=person();add(helper.name+' · 빈 일자리를 찾아 이사 왔다.','이주')
@@ -3661,6 +3668,291 @@ function moveOn(v){
  if(!dest)return;
  leaveResident(v,p,'이주');atVillage(dest.i,()=>person(false,p));
  broadcast(SIM.josa(p.name+'이(가) 지난 사랑을 잊으려 '+villages[dest.i]+'(으)로 이사했다.'),'이주',v.i,dest.i)
+}
+
+;
+// Incidents run on the same tenth-second clock as residents, even off screen.
+// Everything needed to resume (including the escape path and cargo) is saved.
+function working(v,key){return v.b[key]&&!v.damage?.[key]?v.b[key]:0}
+function covertRoll(){
+ const n=world.covert??={seed:(world.seed^7153391)>>>0,serial:0,queue:[],stats:{}};
+ n.seed=(Math.imul(n.seed,1664525)+1013904223)>>>0;
+ return n.seed/4294967296
+}
+function tallyRaid(k){const a=world.covert.stats;a[k]=(a[k]||0)+1}
+function footway(d,a,b){
+ const nav=paths(d),pt=nav.snap(a),nodes=[pt,...nav.pathFrom(pt,b)],length=[0];
+ for(let j=1;j<nodes.length;j++)length.push(length[j-1]+dist(nodes[j],nodes[j-1]));
+ return {nodes,length,total:length.at(-1)}
+}
+function tread(route,u){
+ const {nodes:p,length:l,total}=route,at=limit(u,0,1)*total;
+ let j=1;while(j<l.length-1&&at>l[j])j++;
+ const a=p[j-1],b=p[j],f=(at-l[j-1])/(l[j]-l[j-1]||1);
+ return [a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,Math.sign(b[0]-a[0])||Math.sign(p.at(-1)[0]-p[0][0])||1]
+}
+function scheduleRaid(e){
+ if(e.kind!=='sabotage'||!['granary','rumor','gate','cattle'].includes(e.sub))return;
+ if(!world.covert)covertRoll();
+ const t=clock(),hour=dayTime(t);
+ const start=t+(hour>=21&&hour<28?0:(21-hour+40)%40);
+ world.covert.queue.push({b:e.place,a:st.lords[e.by]?.seat??-1,kind:e.sub,caught:!!e.caught,event:e.id,start})
+}
+function crew(v,at,job,guard=false){
+ const score=p=>dist(at,[p.x,p.y])+(p.job===8?(guard?-1600:700):0);
+ const p=v.people.filter(p=>!p.mission&&!p.rescue&&ageOf(p,v.t)>=18&&!p.station).sort((a,b)=>score(a)-score(b))[0];
+ if(p){p.rescue=job;p.phase=0;p.job=guard?8:9;p.task='';p.path=[];p.aim=[p.x,p.y]}
+ return p
+}
+function releaseCrew(v,p){
+ if(!p)return;
+ delete p.rescue;p.job=9;p.phase=0;p.aim=[p.x,p.y];p.path=[];
+ atVillage(v.i,()=>assign(p))
+}
+function setFoot(p,pt){
+ p.x=pt[0];p.y=pt[1];p.dir=pt[2]||p.dir;p.aim=[p.x,p.y]
+}
+function pasture(d){return d.i===2?[289,421]:paths(d).snap(offset(d.fields[0],0,-68))}
+function beginRaid(spec){
+ const {a,b,kind}=spec,v=V(b),d=estates[b],nav=paths(d);
+ if(v.incident||ruins.has(v))return false;
+ if(!world.covert)covertRoll();
+ const target=spec.key||(working(v,'barn')?'barn':'h1');
+ const roof=d.sites[target];
+ const place=kind==='convoy'?front(d,Math.min(139,dist(d.gate,d.exit)*.57)):
+  kind==='cattle'?pasture(d):kind==='gate'?front(d,15):
+  kind==='rumor'?offset(working(v,'market')?d.market:d.square,0,27):offset(roof,-18,18);
+ const end=nav.snap(place);
+ const grove=d.trees.map(([x,y])=>[x,y]).sort((x,y)=>dist(x,end)-dist(y,end))[0];
+ const ranch=kind==='cattle'&&b===2;
+ const path=footway(d,ranch?[370,412]:grove,end),out=footway(d,end,ranch?[370,412]:grove);
+ if(ranch){
+  const beyond=footway(d,[370,412],[355,205]);
+  for(let j=1;j<beyond.nodes.length;j++){
+   out.nodes.push(beyond.nodes[j]);out.length.push(out.total+beyond.length[j])
+  }
+  out.total+=beyond.total;
+  path.nodes=out.nodes.slice().reverse();path.length=out.length.map(x=>out.total-x).reverse();path.total=out.total
+ }
+ const contact=clock()+limit(path.total/108,3.2,7),hit=contact+1.5;
+ const z=v.incident={...spec,id:++world.covert.serial,start:clock(),contact,hit,target,end,path,out,
+   run:limit(out.total/102,3.5,7),flame:['fire','granary','wreck','kitchen'].includes(kind)};
+ if(kind==='kitchen'){z.hit=clock()+.1;z.contact=clock();z.run=0}
+ if(kind==='convoy'){
+  const trip=world.roads[z.road].trip;
+  trip.ambush=z.id;trip.end=z.hit+z.run+1.2;
+  z.wagon=footway(d,d.exit,end);z.delivery=footway(d,end,front(d,-32));
+ }
+ if(spec.link||kind==='gate'||kind==='rumor'){
+  const who=crew(v,end,kind==='gate'?'문지기':kind==='rumor'?'소문 듣기':'내통',kind==='gate');
+  if(who){
+   z.friend=who.uid;z.meet=footway(d,[who.x,who.y],offset(end,31,0));
+   if(spec.link)tallyRaid('inside')
+  }
+ }
+ tallyRaid(kind);
+ return true
+}
+// Independent lords prefer wealthier rivals. A compact force may raid instead
+// of challenging a stronger army. Respect treaties and the existing spy network.
+function chooseRaid(convoy){
+ if(!convoy&&world.roads.some(r=>r.war))return;
+ const options=[];
+ for(const v of world.v){
+  const b=v.i,m=leader(b);
+  if(st.log.some(e=>e.prov===b&&e.kind==='revolt'&&st.t-e.t<4))continue;
+  if(v.incident||v.raid||ruins.has(v)||m.seat!==b||(v.safeUntil||0)>clock())continue;
+  const wagon=convoy&&world.roads.find(r=>r.trip?.b===b&&!r.trip.ambush&&r.trip.end-clock()>=5&&r.trip.end-clock()<=11);
+  if(convoy&&!wagon)continue;
+  for(const r of world.roads.filter(r=>involved(r,b))){
+   const a=partner(r,b),u=V(a),l=leader(a);
+   if(l===m||l.seat!==a||l.liege!=null||u.gold<3||u.raid||ruins.has(u)||u.incident||
+      (u.raidAgain||0)>clock()||wagon&&wagon.trip.a===a||SIM.sameRealm(st,l,m))continue;
+   const link=sourceLink(a,b),rel=connection(a,b),weak=nArmy(u)+u.council.drill<nArmy(v)+v.council.drill;
+   if(r.truce||rel==='동맹'||rel==='우호'||rel==='중립'&&!link&&!(weak&&v.gold>u.gold+6))continue;
+   const score=covertRoll()*3+(weak?3:0)+(link?3:0)+(rel==='적대'?3:0)+Math.min(3,v.gold/12)+(reportAt(a,b)?2:0)-watchmen(v)*.6;
+   options.push({a,b,score,link:!!link||Math.max(...v.council.anger)>60&&v.order<65,road:wagon?.id})
+  }
+ }
+ const pick=options.sort((a,b)=>b.score-a.score)[0];if(!pick)return;
+ const {a,b}=pick,u=V(a),v=V(b);
+ const works=['forge','mill','market','barn','book'].filter(k=>working(v,k));
+ const key=works[Math.floor(covertRoll()*works.length)]||['h1','h2','h3'].find(k=>working(v,k));
+ if(!convoy&&!key)return;
+ const kind=convoy?'convoy':clock()>40&&(v.cows||stock(v,2))&&covertRoll()<(stock(v,2)?.47:.2)?'cattle':key==='forge'||key==='mill'&&covertRoll()<.5?'wreck':'fire';
+ if(!beginRaid({...pick,kind,key}))return;
+ u.gold-=2;u.raidAgain=clock()+192;v.safeUntil=clock()+165
+}
+function ignite(v,key,secondary=false){
+ if(!v.b[key]||v.damage?.[key])return;
+ const d=estates[v.i],t=clock(),roof=d.sites[key],nav=paths(d);
+ const well=nav.snap(d.square),door=nav.snap(offset(roof,0,20));
+ const f=(v.damage??={})[key]={key,at:t,water:0,need:secondary?2:3,secondary,work:0,well,door,team:[]};
+ if(secondary)tallyRaid('spread');
+ // When their own roof catches, occupants run to the hall until repairs finish.
+ for(const p of occupants(v,key))if(!p.mission&&!p.rescue&&(p.job===15||p.job===9||p.job===11)){
+  p.job=15;p.phase=0;walkTo(p,doorOf(v,p))
+ }
+ for(let i=0;i<(secondary?1:2);i++){
+  const p=crew(v,well,'물 긷기');if(!p)break;
+  const draw=nav.snap(offset(well,i?23:-23,7)),spot=nav.snap(offset(door,i?24:-24,0));
+  const fetch=footway(d,[p.x,p.y],draw),carry=footway(d,draw,spot);
+  f.team.push({uid:p.uid,begin:t+i*.32,fetch,carry,leg:Math.max(.8,carry.total/126)})
+ }
+}
+function bucketPose(b,t){
+ const q=t-b.begin,approach=Math.max(.6,b.fetch.total/124);
+ if(q<approach)return {pt:tread(b.fetch,q/approach),act:'run'};
+ const cycle=2*b.leg+1.92,n=(q-approach)/cycle,k=(q-approach)%cycle;
+ if(k<1)return {pt:tread(b.carry,0),act:'dip',q:k};
+ if(k<1+b.leg)return {pt:tread(b.carry,(k-1)/b.leg),act:'carry'};
+ if(k<1.92+b.leg)return {pt:tread(b.carry,1),act:'pour',q:(k-1-b.leg)/.92,round:Math.floor(n)+1};
+ const pt=tread(b.carry,1-(k-1.92-b.leg)/b.leg);pt[2]*=-1;return {pt,act:'run'}
+}
+function fireTick(v,f){
+ const d=estates[v.i],t=clock(),age=t-f.at;
+ if(!f.out){
+  for(const b of f.team){
+   const p=kin(v,b.uid);if(!p)continue;
+   const a=bucketPose(b,t);setFoot(p,a.pt);
+   p.rescue=a.act==='pour'?'불 끄기':a.act==='carry'?'물 나르기':'물 긷기';
+   if(a.act==='pour'&&a.q>.58&&b.done!==a.round){f.water++;b.done=a.round;tallyRaid('bucket')}
+  }
+  if(!f.secondary&&!f.checked&&age>=4.3){
+   f.checked=true;
+   const key=Object.keys(v.b).filter(k=>/^(h\d|barn|forge|mill|market|book)$/.test(k)&&!v.damage[k]&&!v.abandoned[k]&&dist(d.sites[k],d.sites[f.key])<195).sort((x,y)=>dist(d.sites[x],f.door)-dist(d.sites[y],f.door))[0];
+   if(key&&f.water<2&&covertRoll()<(v.factor<1?.76:.48))f.spark=key
+  }
+  if(f.spark&&age>=5.5){
+   if(f.water<f.need)ignite(v,f.spark,true);
+   delete f.spark
+  }
+  if(f.water>=f.need||age>=32||!v.b[f.key]){
+   f.out=t;f.burnt=f.water<f.need;
+   for(const b of f.team)releaseCrew(v,kin(v,b.uid));
+   f.team=[];tallyRaid(f.burnt?'burnt':'extinguished')
+  }
+  return
+ }
+ if(ruins.has(v)||!v.b[f.key]){
+  releaseCrew(v,kin(v,f.builder));delete v.damage[f.key];return
+ }
+ // Work stops overnight. Salvaging usable beams takes longer than fresh timber.
+ if(t-f.out<1||curfew(t)||v.raid){
+  if(f.builder){releaseCrew(v,kin(v,f.builder));delete f.builder}
+  return
+ }
+ let p=kin(v,f.builder);
+ if(!p){
+  p=crew(v,f.door,'목재 운반');if(!p)return;
+  f.builder=p.uid;f.began=t;
+  f.route=footway(d,[p.x,p.y],f.door);
+  f.ready=t+Math.max(.85,f.route.total/93);
+  if(!f.paid&&v.wood>=2){v.wood-=2;f.paid=true}
+ }
+ setFoot(p,tread(f.route,(t-f.began)/(f.ready-f.began)));
+ if(t<f.ready)return;
+ p.rescue='수리 중';f.work+=.1*(f.paid?1:.67)/(f.burnt?48:f.secondary?14:28);
+ if(f.work>=1){
+  releaseCrew(v,p);delete v.damage[f.key];tallyRaid('rebuilt');
+  for(const p of occupants(v,f.key))if(p.job===15&&!p.mission&&!p.rescue){p.phase=0;walkTo(p,doorOf(v,p))}
+  atVillage(v.i,()=>add(buildings[f.key][0]+' 수리를 마쳤다.','건축'))
+ }
+}
+function raiderAt(z,t){
+ if(z.kind==='kitchen')return [...z.end,1];
+ if(z.caught&&t>=z.intercept)return tread(z.out,.87);
+ if(t<z.contact)return tread(z.path,(t-z.start)/(z.contact-z.start));
+ if(t<z.hit)return [...z.end,1];
+ return tread(z.out,(t-z.hit)/z.run)
+}
+function raidTick(v,z){
+ const t=clock(),d=estates[v.i],u=V(z.a);
+ if(z.friend){
+  const p=kin(v,z.friend);
+  if(t<z.hit)setFootIfPresent(p,tread(z.meet,(t-z.start)/(z.contact-z.start)));
+  else {releaseCrew(v,p);delete z.friend}
+ }
+ if(!z.struck&&t>=z.hit){
+  z.struck=true;
+  const guard=z.kind!=='kitchen'&&crew(v,z.end,'추격',true);
+  if(guard){
+   const reach=footway(d,[guard.x,guard.y],z.end);
+   z.guard=guard.uid;z.approach=reach;
+   const ready=limit(reach.total/158,.48,4.2);
+   z.delay=z.link?1.15:.28;
+   z.caught??=covertRoll()<limit(.44+.095*watchStrength(v)-.06*ready-(z.link?.27:0),.08,.9);
+   z.arrive=z.hit+z.delay+Math.min(ready,z.run*(z.caught?.36:.62));
+   z.intercept=z.hit+z.run*.87
+  }
+  if(z.kind==='convoy'){
+   const trip=world.roads[z.road].trip;
+   if(trip?.ambush===z.id){
+    z.loot=Math.ceil(trip.n/2);trip.n-=z.loot;trip.stolen=z.loot;
+    z.cargo=trip.g
+   }
+  }
+  if(z.kind==='cattle'){
+   z.horses=Math.min(2,stock(v,2));z.cows=Math.min(2-z.horses,v.cows??2);
+   change(v,2,-z.horses);v.cows=(v.cows??2)-z.cows
+  }
+  if(z.flame){
+   if(z.kind==='fire'&&z.target==='barn')v.food=Math.max(0,v.food-Math.ceil(v.food*.08));
+   ignite(v,z.target)
+  }
+ }
+ if(z.guard){
+  const p=kin(v,z.guard);
+  if(p)setFoot(p,pursuit(z,t));
+ }
+ if(z.caught&&!z.booked&&t>=z.intercept){
+  z.booked=true;tallyRaid('captured');
+  if(z.kind==='convoy'){
+   const trip=world.roads[z.road].trip;
+   if(trip?.ambush===z.id&&u){
+    trip.n+=z.loot;trip.stolen=0
+   }
+  }
+  // Engine sabotage already applied its diplomatic consequences exactly once.
+  if(!z.event&&u&&leader(z.a)!==leader(v.i)){
+   detain({a:z.a,b:v.i,name:'습격대원',kind:'raid',party:2,source:holder(z.a),target:holder(v.i)},'습격')
+  }
+ }
+ if(t>=z.hit+z.run+(z.caught?1.25:.35)){
+  if(z.kind==='convoy'&&z.loot&&!z.caught&&u)change(u,z.cargo,z.loot);
+  if(z.kind==='cattle'){
+   const dest=z.caught||!u?v:u;
+   change(dest,2,z.horses);dest.cows=(dest.cows??2)+z.cows;
+   tallyRaid(z.caught?'rescued':'rustled')
+  }
+  releaseCrew(v,kin(v,z.guard));delete v.incident;
+  if(z.kind!=='kitchen')tallyRaid(z.caught?'caught':'escaped')
+ }
+}
+function setFootIfPresent(p,pt){if(p)setFoot(p,pt)}
+function pursuit(z,t){
+ if(t<z.arrive)return tread(z.approach,(t-z.hit-z.delay)/(z.arrive-z.hit-z.delay));
+ const u=(t-z.arrive)/((z.caught?z.intercept:z.hit+z.run)-z.arrive);
+ return tread(z.out,u*(z.caught?.87-Math.min(.12,21/(z.out.total||1)):.70))
+}
+function incidentTick(){
+ const t=clock(),hour=dayTime(t);
+ if(!world.covert)covertRoll();
+ if(t===.1||hour===0||Math.round(t*10)%960===0)for(const v of world.v){
+  v.cows??=2;
+  if(Math.round(t*10)%960===0&&v.cows>0&&v.cows<4&&v.food>=count(v)*2)v.cows++
+ }
+ const q=world.covert.queue;
+ for(let j=q.length-1;j>=0;j--){
+  const e=q[j];
+  if(e.start<=t&&!V(e.b).incident){beginRaid(e);q.splice(j,1)}
+ }
+ if(hour===21&&(t===21||covertRoll()<.47))chooseRaid(false);
+ if(hour===12&&t>40&&covertRoll()<.48)chooseRaid(true);
+ for(const v of world.v){
+  if(v.incident)raidTick(v,v.incident);
+  if(v.damage)for(const f of Object.values(v.damage))fireTick(v,f)
+ }
 }
 
 ;
@@ -3775,9 +4067,7 @@ function meadow(){
   for(const h of [6,16])line([a,b-h,u,v-h],1.6);
   for(let j=0;j<=n;j++){const x=a+(u-a)*j/n,y=b+(v-b)*j/n;line([x,y+1,x-1,y-23],2.3)}
  }
- for(const [x,y,z,flip] of [[164,401,1,-1],[247,387,.88,1],[280,478,1.08,1],[157,484,.85,-1],[1406,646,1,1],[1473,619,.74,-1]]){
-  local(x,y,z,()=>{c.scale(flip,1);horse(0,0,1)})
- }
+
  
 }
 function mine(){
@@ -3933,6 +4223,7 @@ function localTimeline(book,i){
  for(let j=st.log.length-1;j>=0;j--){
   const e=st.log[j];
   if(st.t-e.t>6)break;
+  if(e.kind==='sabotage'&&world.covert)continue;
   if(!e.t||e.id>world.lastId||e.kind==='war')continue;
   // Native trade, building and prayer already have actors. Plague and revolt
   // are marked shadow by the external engine but still carry their own scenes.
@@ -3977,6 +4268,7 @@ function currentScene(time=clock()+acc){
  if(!book)return null;
  const active=campaignScene(book,chosen,time);
  if(active)return active;
+ const now=publicScene(s,time);if(now)return now;
  if(book.town!==chosen){book.town=chosen;book.list=localTimeline(book,chosen)}
  const entry=book.list.find(x=>x.start<=time&&time<x.end);
  return entry?beatAt(entry.beats,entry.start,entry.end,time,entry):familyMoment(s,time);
@@ -3995,7 +4287,12 @@ function familyMoment(v,time){
  return {kind:e.kind,event,q,ph:'local',family:true,pt,a,b,beat:{k:e.kind,at:e.at,say:e.text,who:'folk'}}
 }
 function visibleStories(){
- const base=sceneBooks.get(world)?.spots||[],extra=[];
+ const base=(sceneBooks.get(world)?.spots||[]).filter(x=>x.k!=='sabotage'||!world.covert),extra=[];
+ for(const v of world.v){
+  const action=publicScene(v,clock()+acc);
+  if(action)base.push({at:v.i,k:'sabotage',pri:action.beat.k==='repair'?49:70,live:true,say:''})
+ }
+ base.sort((a,b)=>b.pri-a.pri);
  for(const v of world.v){
   const e=v.familyScene;
   if(!e||v.t<e.t||v.t>=e.t+4*beatSeconds||ruins.has(v))continue;
@@ -4042,6 +4339,7 @@ function blendLayer(layer,opacity){
 }
 function stageActors(d,part,layer,factor,mix,battle){
  if(!part){if(!battle)stageWarning(d,layer,factor,mix);return}
+ if(part.action)return;
  if(part.family)return familyActors(d,part,layer,factor,mix);
  if(mix<1)paintActors(d,part,blendLayer(layer,1-mix),factor,1);
  if(mix>0&&!battle)paintActors(d,part,blendLayer(layer,mix),factor,2);
@@ -4229,7 +4527,7 @@ function inkAction(d,part,layer,at,fade,factor){
   }))
  }
  else if(k==='murmur'&&b.at==='square')draw(()=>wellMeeting(3,t,q));
- else return false;
+ else return otherAction(k,q,t,a,home,draw);
  return true
 }
 function warningSite(k){
@@ -4297,6 +4595,399 @@ function familyActors(d,part,layer,factor,mix){
 }
 
 ;
+// Small articulated figures, drawn with the same nib, coat and crest as the town.
+function inkBeast(x,y,z,dir,t,horse,moving,fast=false,lower=0){
+ local(x,y,z,()=>{
+  c.scale(dir,1);
+  const phase=t*(fast?13:6),bob=moving?Math.abs(sin(phase))*(fast?3:1.4):0;
+  const drop=lower*.98+.05*sin(t*2.6);
+  for(const end of [-1,1])for(const side of [-1,1]){
+   const step=phase+(end<0?1.7:0)+side*1.57;
+   const X=15*end+side*3,dx=moving?sin(step)*(fast?12:6):0,lift=moving?Math.max(0,cos(step))*(fast?8:4):0;
+   line([X,-19-bob,X+dx*.47-end*(2+lift*.38),-10-lift,X+dx,-lift,X+dx+3,-lift],2.35)
+  }
+  c.translate(0,-bob);
+  const tail=sin(t*3)*5;
+  line([-18,-28,-27,-25,-31-tail,-10,-34-tail,-7],horse?4:2);
+  path('M-22 -25Q-21 -35 -8 -31L12 -31Q24 -36 22 -19Q18 -11 5 -14L-16 -15Q-23 -15 -22 -25Z',1.95,paper);
+  if(!horse)path('M-14 -31Q-13 -22 -8 -22Q-2 -22 0 -31M7 -14Q5 -25 14 -21L18 -15Z',1.4,ink);
+  local(15,-25,1,()=>{
+   c.rotate(drop*(horse?1.68:1.16)+(moving?.1*sin(phase):0));
+   if(horse){
+    path('M-8 -5L6 -24L8 -33L12 -27L17 -31L16 -22L29 -12Q31 -7 24 -6L13 -11L5 7',2,paper);
+    path('M-8 -5L-13 -3L0 -22L7 -24L-3 -5Z',1.45,ink);dot(15,-18,1.5);line([23,-10,26,-9],1.5)
+   }else{
+    path('M-3 -4L4 -10L17 -8L21 3L17 8L7 7L2 1',1.9,paper);
+    path('M8 -9Q3 -8 1 -16M15 -9Q22 -9 21 -15M10 3L19 2',2);dot(13,-4,1.35)
+   }
+  })
+ })
+}
+const grazingGround=new WeakMap();
+function grazing(d,i,t){
+ if(!grazingGround.has(d))grazingGround.set(d,[]);
+ const cache=grazingGround.get(d);
+ if(!cache[i]){
+  const p=d.i===2?[[172,393],[169,463],[296,393],[294,464],[232,380],[234,485]][i]:
+   offset(pasture(d),i%3*78-76,Math.floor(i/3)*54);
+  cache[i]=footway(d,offset(p,-8,0),offset(p,8,(i%3-1)*8))
+ }
+ const leg=(t+i*5.3)%18,move=leg%9<2.5,f=leg%9/2.5,back=leg>=9;
+ const [x,y,dir]=tread(cache[i],back?1-f:f);
+ return {x,y,dir:back?-dir:dir,move,low:smooth(3.8,5,leg%9)-smooth(7.8,9,leg%9)}
+}
+function graze(d,layer,visible,t){
+ const z=s.incident,panic=z&&z.kind==='cattle'&&t>z.contact-.9;
+ const horses=Math.min(4,stock(s,2)),cows=Math.min(2,s.cows??2);
+ for(let j=0;j<horses+cows;j++){
+  const slot=j<horses?j:4+j-horses;
+  const a=grazing(d,slot,t);
+  if(!visible(a.x,a.y,70,80))continue;
+  const startled=panic?sin(Math.min(Math.PI,(t-z.contact+.9)*.4)):0;
+  const x=a.x+startled*(a.x<z?.end[0]?-8:8);
+  layer(a.y,()=>inkBeast(x,a.y,(slot%2?.69:.76),startled?(j%2?1:-1):a.dir,t+slot*1.7,j<horses,a.move||!!startled,!!startled,startled?0:a.low))
+ }
+}
+function atlasStock(t){
+ for(let j=0;j<Math.min(2,stock(V(2),2));j++){
+  const a=grazing(estates[2],j,t);
+  inkBeast(970+j*34+(a.x-170)*.65,255+j*9,.47-j*.08,a.dir,t+2*j,true,a.move,false,a.low)
+ }
+}
+function smallFlame(x,y,z,t){
+ local(x,y,z,()=>{
+  c.scale(1+.09*sin(t*11),1+.21*cos(t*12));
+  c.transform(1,0,.12*sin(9*t),1,0,0);
+  path('M-7 0Q-15 -7 -9 -20L-4 -13Q2 -19 -2 -31Q10 -23 8 -13L12 -17Q15 -5 7 0Z',2,verm);
+  path('M-4 0Q-7 -5 2 -16Q2 -10 6 -6L5 0Z',1.3,paper)
+ })
+}
+function throwWater(x,y,ax,ay,q){
+ for(let j=0;j<16;j++){
+  const u=(q-.18-j*.015)/.51;
+  if(u<0||u>1)continue;
+  const A=tween(x,ax,u),B=tween(y,ay,u)-4*(29+j%4*4)*u*(1-u);
+  line([A,B,A-(ax-x)*.065,B+(1-2*u)*9],j%3?1.55:2.2);
+  if(u>.8)dot(ax+sin(j*3)*(u-.8)*76,ay-cos(j*8)*9,1.7)
+ }
+}
+function emergencyFigure(p,t,act,q=0,face=p.dir){
+ const run=['run','carry','boards'].includes(act),step=run?sin(t*14+p.id):0;
+ local(p.x,p.y,1.06,()=>{
+  c.scale(face||1,1);
+  for(const side of [-1,1]){
+   const x=side*(4+step*6),y=run?-Math.max(0,side*cos(t*14+p.id))*4:0;
+   line([side*3,-10,x*.55+2,-6+y*.65,x,y,x+3,y],2.35)
+  }
+  const lift=act==='pour'?smooth(.04,.34,q)-smooth(.67,.98,q):0;
+  const dip=act==='dip'?sin(q*Math.PI):0;
+  const swing=act==='hammer'?smooth(.16,.47,q)-smooth(.54,.93,q):0;
+  c.translate(0,4*dip-Math.abs(step)*2.2);
+  c.rotate(run?.12:dip*.39+swing*.2-lift*.11);
+  dressResident(p,true);
+  if(act==='boards'){
+   path('M-23 -28L31 -33L32 -27L-22 -21Z M-18 -22L27 -26L28 -22L-17 -17Z',1.7,paper);
+   line([4,-21,12,-15,16,-26],2.4)
+  }else if(act==='hammer'){
+   const hy=-29+swing*16;
+   line([4,-20,10,-15,15,hy],2.3);
+   local(15,hy,1,()=>{c.rotate(-.48+swing*2.12);line([0,4,0,-15],2.4);path('M-7 -19H6V-13H-7Z',1.85,ink)});
+   if(q>.44&&q<.61)path('M33 -13l7 -4M32 -7l8 2M29 -18l1 -6',1.9)
+  }else{
+   const X=13+lift*6,Y=-12-17*lift+dip*6+step*2;
+   line([-6,-21,-12,-15,4,-13,X,Y,6,-21],2);
+   local(X,Y,1,()=>{
+    c.rotate(lift*2.13-step*.17);
+    path('M-7 7Q0 -7 7 7M-8 6H8L6 17H-6Z',1.95,paper);
+    line([-5,13,5,13],1.4);
+    if(act==='carry'||act==='pour'&&q<.4||act==='dip'&&q>.45)line([-6,7,6,7],2.5)
+   })
+  }
+ })
+}
+function builderStage(f,layer,visible,t){
+ const roof=site(f.key),[x,y]=roof,age=t-f.at;
+ if(visible(x,y,110,180))layer(y+1,()=>local(x,y,1,()=>{
+  if(!f.out){
+   if(f.spark){
+    const dest=site(f.spark);
+    for(let i=0;i<5;i++){
+     const u=limit((age-4.3-i*.052),0,1);
+     const X=(dest[0]-x)*u,Y=(dest[1]-y)*u-46-108*u*(1-u);
+     line([X-6*Math.sign(dest[0]-x),Y+(1-2*u)*6,X,Y],2.5,verm)
+    }
+   }
+   const size=(.3+.7*smooth(0,2,age))*(1-.72*f.water/f.need);
+   for(let i=-2;i<=2;i++){
+    const z=1.55-.31*Math.abs(i),h=-46+Math.abs(i)*6;
+    if(i%2===0)smoke(i*12,h-12);
+    smallFlame(i*13,h,z*size,t+i);
+    const u=(t*1.1+3+i*.6)%1;
+    dot(i*13+sin(i+t*3)*6,h-u*59*size,1.7*(1-u),verm)
+   }
+  }else{
+   if(t-f.out<2.5)smoke(3,-19);
+   for(const i of [-1,1])line([i*42,1,i*41,-21-36*f.work],2.2);
+   line([-43,-4,41,-15-30*f.work,-41,-16-30*f.work,38,-1],1.85);
+   for(let j=0;j<Math.floor(6*f.work);j++)line([-32,-7-j*7,34,-8-j*7],3.3)
+  }
+ }));
+ if(!f.out){
+  for(const b of f.team){
+   const p=kin(s,b.uid);if(!p||!visible(p.x,p.y,110,140))continue;
+   const a=bucketPose(b,t),dir=a.act==='dip'?Math.sign(f.well[0]-p.x):a.act==='pour'?Math.sign(x-p.x)||1:p.dir;
+   layer(p.y+1,()=>{
+    emergencyFigure(p,t,a.act,a.q,dir);
+    if(a.act==='pour')throwWater(p.x+dir*24,p.y-30,x,y-43,a.q)
+   })
+  }
+ }else{
+  const p=kin(s,f.builder);
+  if(p&&visible(p.x,p.y,78,83))layer(p.y,()=>emergencyFigure(p,t,t<f.ready?'boards':'hammer',(t*1.27)%1,t<f.ready?p.dir:Math.sign(x-p.x)||1))
+ }
+}
+function fallenFrame(){
+ path('M-34 0L-33 -23L-19 -18L-14 -29L-3 -12L9 -19L21 -14L33 -24V1ZM-32 -20L-4 -3L19 -10L31 -3M-25 -4L-15 -12',2.2,paper);
+ for(let j=0;j<5;j++)line([-33+j*13,0,-22+j*13,-5],2.4)
+}
+function covertActor(z,t){
+ const [x,y,dir]=raiderAt(z,t),acting=t>=z.contact&&t<z.hit,run=t>=z.hit;
+ const q=limit((t-z.contact)/1.5,0,1),reach=smooth(.06,.71,q),step=acting||z.booked?0:sin(t*(run?16:9));
+ local(x,y,1.13,()=>{
+  c.scale(acting?1:dir,1);
+  for(const side of [-1,1]){
+   const dx=side*(5+step*(run?8:5));
+   line([side*4,-11,dx*.4+3,-7,dx,0,dx+2,0],2.5)
+  }
+  c.translate(0,z.booked?7:-Math.abs(step)*2);
+  c.rotate(z.booked?.65:acting?.17:run?.24:.33);
+  path('M-7 -26L-17 -7L8 -8L7 -22L0 -26Z',2,ink);
+  path('M-15 -32Q-1 -48 9 -31L10 -26L4 -21L-9 -22Z',2,ink);
+  path('M-1 -31L7 -31L8 -27L1 -25Z',1,paper,paper);dot(5,-28,1);
+  if(z.booked){path('M-8 -16L8 -14M-8 -13L7 -11',1.9,'',paper);return}
+  line([-6,-20,-13-step*5,-14],2.1);
+  if(z.flame&&!run){
+   const wreck=z.kind==='wreck',X=12+reach*6,Y=-15-reach*5;
+   line([4,-21,11,-13,X,Y],2.3);
+   local(X,Y,1,()=>{
+    c.rotate(wreck?-.57+2.06*smooth(.22,.7,q):.45+reach*.54);
+    line([0,6,0,-18],2.6);
+    if(wreck)path('M-8 -20H7V-13H-8Z',2,ink);
+    else smallFlame(0,-17,.48,t)
+   });
+   if(wreck&&q>.66&&q<.88)path('M34 -24l6 -6M35 -18l9 1M33 -12l6 5',2)
+  }else if(!run&&acting){
+   line([5,-21,10,-15,12+reach*9,-18],2.3);
+   if(z.kind==='rumor')path('M11 -31l7 -4M13 -27l6 1',1.75);
+   if(z.kind==='gate'||z.link)coinBag(11+reach*10,-18+2*reach)
+  }else{
+   line([4,-19,10+step*4,-12,14+step*6,-17],2.25);
+   if(z.kind==='convoy'&&run)coinBag(-12,-20,1.65)
+  }
+ })
+}
+function coinBag(x,y,z=1){
+ local(x,y,z,()=>{path('M-4 -8L4 -8L2 -4Q13 8 0 8Q-12 8 -2 -4Z',1.85,paper);line([-3,-4,3,-4],2);dot(0,2,1.55)})
+}
+function publicScene(v,t){
+ const z=v.incident,damage=Object.values(v.damage||{}),f=damage.find(a=>!a.out)||damage.find(a=>a.builder);
+ if(!z&&!f)return null;
+ let pt,k;
+ if(z&&z.kind!=='kitchen'){
+  pt=raiderAt(z,t).slice(0,2);
+  k=t<z.contact?'sneak':t<z.hit?'reach':z.booked?'seize':z.flame?'burn':'flee';
+  if(z.flame&&t>z.hit&&t<z.hit+.7)pt=z.end;
+  else if(z.guard&&t>z.hit&&t<z.hit+z.run&&!z.booked){
+   const guard=kin(v,z.guard);
+   if(guard&&dist(pt,[guard.x,guard.y])<460)pt=[(pt[0]+guard.x)/2,(pt[1]+guard.y)/2]
+  }
+ }else if(f){
+  pt=f.door;k=f.out?'repair':'alarm';
+  if(!f.out){
+   const water=f.team.map(b=>kin(v,b.uid)).filter(Boolean).sort((a,b)=>dist([a.x,a.y],pt)-dist([b.x,b.y],pt))[0];
+   if(water&&dist([water.x,water.y],pt)<410)pt=[(pt[0]+water.x)/2,(pt[1]+water.y)/2]
+  }
+ }else return null;
+ return {action:true,ph:'local',pt,at:v.i,kind:'sabotage',event:z?.event||'raid/'+v.i+'/'+(z?.start??f.at),beat:{k,at:'barn',say:''},q:z?limit((t-z.start)/(z.hit+z.run-z.start),0,1):f.work}
+}
+function incidentArt(d,layer,visible){
+ const z=s.incident,t=clock()+acc,damage=Object.values(s.damage||{});
+ graze(d,layer,visible,t);
+ if(damage.some(f=>!f.out)&&visible(...d.square,45,65))layer(d.square[1],()=>local(...d.square,1,()=>wellMeeting(0,t,0)));
+ for(const f of damage)builderStage(f,layer,visible,t);
+ if(!z||z.kind==='kitchen')return;
+ const [x,y,dir]=raiderAt(z,t);
+ if(visible(x,y,90,100))layer(y,()=>covertActor(z,t));
+ const guard=kin(s,z.guard),friend=kin(s,z.friend);
+ if(guard&&visible(guard.x,guard.y,80,100))layer(guard.y,()=>local(guard.x,guard.y,1.1,()=>{
+  c.scale(guard.dir||1,1);troop(0,0,false,false,0,t*14,armsOf(chosen),z.booked?'halt':'run');
+  if(z.booked)line([4,-21,(x-guard.x)*guard.dir/1.1,y-guard.y-14],2.6)
+ }));
+ if(friend&&visible(friend.x,friend.y,75,75))layer(friend.y,()=>local(friend.x,friend.y,1,()=>{
+  c.scale(-1,1);
+  if(z.kind==='gate')troop(0,0,false,false,0,0,armsOf(chosen),'halt');
+  else {civilian(chosen,friend.id);line([-4,-9,-5,0,3,-8,6,0],2.25)}
+  const give=smooth(z.contact,z.hit,t);line([5,-22,9+give*6,-18,14+give*4,-19],2.2);
+  if(z.kind==='rumor')path('M11 -36l6 -3M13 -31l6 1',1.7);
+  if(z.link&&t>=z.contact){
+   const X=10+give*7,Y=-16-give*6;
+   coinBag(X,Y);line([X,Y,X+8,Y-6],2.2);dot(X+8,Y-6,2.1)
+  }
+ }));
+ if(z.kind==='convoy'){
+  const seek=t<z.hit?z.wagon:z.delivery;
+  const f=t<z.hit?smooth(z.start,z.contact,t):smooth(z.hit+.65,z.hit+z.run+1.2,t);
+  const [u,v,side]=tread(seek,f);
+  if(visible(u,v,77,90))layer(v-1,()=>{drawCart({x:u,y:v,dir:side,s:f*seek.total});if(z.struck&&!z.booked)line([u-10,v-17,u+4,v-9],3)})
+ }
+ if(z.kind==='cattle'&&z.struck){
+  for(let j=0;j<z.cows+z.horses;j++){
+   const isHorse=j<z.horses,slot=isHorse?Math.min(4,stock(s,2)+z.horses)-1-j:4+Math.min(2,s.cows+z.cows)-1-j+z.horses;
+   const u=z.booked?.87*(1-smooth(z.intercept,z.hit+z.run+1.2,t)):limit((t-z.hit)/z.run,0,1);
+   const pos=tread(z.out,Math.max(0,u-.14*(j+1)));
+   const orig=grazing(d,slot,z.booked?t:z.hit),blend=smooth(0,.22+j*.11,u);
+   const a=tween(orig.x,pos[0],blend),b=tween(orig.y,pos[1],blend),f=blend<.9?(Math.sign(z.end[0]-orig.x)||1):pos[2];
+   if(visible(a,b,84,90))layer(b,()=>inkBeast(a,b,.76,z.booked?-f:f,t+j,isHorse,true,true))
+  }
+ }
+}
+
+// Tools contact the ground at the end of the arm stroke. The work phase
+// comes from villager(), so restarting or changing zoom never resets a swing.
+function workDetail(p,t,q){
+ if(zoom<1.6||p.phase!==1)return;
+ const j=p.job,X=p.x,Y=p.y;
+ local(X,Y,1,()=>{
+  c.scale(p.dir||1,1);
+  if([1,2,4,12].includes(j)){
+   if(j===2)path('M9 0L16 -10L25 -12L33 -5L37 1Z M16 -10L21 -3L32 -4',1.75,paper);
+   else if(j===4)path('M11 -3L34 -5L34 -10L10 -8ZM14 -4L12 1M31 -5L33 1',1.8,paper);
+   else path('M13 0V-8Q22 -13 29 -8L30 0ZM13 -8Q20 -4 29 -8',1.85,paper);
+   const u=limit((q-.46)*2.6,0,1);
+   if(u>0&&u<1){
+    c.globalAlpha*=1-u;
+    for(let k=0;k<4;k++){
+     const x=22+(k-1.15)*16*u,y=-8-u*(45+11*k)+88*u*u;
+     line([x,y,x+2+k,y-3+k],1.85)
+    }
+   }
+  }else if(j===0){
+   if(season()===2){
+    const cut=smooth(.34,.6,q);
+    local(22,1,1,()=>{c.rotate(.95*cut);for(let i=-1;i<=1;i++){line([0,0,i*6,-19],1.4);line([i*6,-19,i*8,-26],3.1)}})
+   }else for(let i=0;i<4;i++){
+    const k=limit((q-.18-i*.08)*2,0,1);
+    if(k>0)dot(13+k*(4+i*6),-16+k*16-18*k*(1-k),1.6)
+   }
+  }else if(j===11){
+   dot(13+sin(t*3)*9,-4-Math.abs(sin(t*5))*12,3.6)
+  }else if(j===14&&p.home===4){
+   path('M12 1H32L30 -14H14ZM15 -7L31 -6',1.65,paper);
+   line([8,-19,18,-13+sin(t*5)*4,23,-17+sin(t*5)*4],2)
+  }
+ })
+}
+function handover(q,seal=false){
+ const a=smooth(.08,.88,q);
+ const x=-12+a*24,y=-19-4*sin(a*Math.PI);
+ line([-20,-22,-14,-15,Math.min(x,4),y],2.25);
+ line([20,-22,14,-16,Math.max(x,-4),y],2.25);
+ if(seal)local(x,y,1,()=>{path('M-9 -6H9V6H-9ZM-8 -5L0 1L8 -5',1.6,paper);dot(0,1,1.8,verm)});
+ else coinBag(x,y)
+}
+function smallCourt(k,q,t,arm){
+ const writing=['trial','oath','parley','measure'].includes(k);
+ for(const side of [-1,1])local(side*25,0,1,()=>{
+  c.scale(-side,1);c.rotate(.05*sin(t*4+side));
+  line([-4,-10,-6,0,3,-8,5,0],2.2);
+  if(side>0&&(writing||k==='crown'))lordFigure(arm,t);else civilian(chosen,side+2);
+  if(k==='feast'){
+   const h=(1-cos(q*8+side))*.5;
+   line([6,-18,13,-13,14-h*6,-17-9*h],2.2);
+   local(14-h*6,-17-9*h,1,()=>{c.rotate(-h*.8);path('M-4 -6H4L3 4H-3Z',1.7,paper)})
+  }else if(k==='quarrel'||k==='murmur'||k==='preach'){
+   if((q<.5)===(side<0))handTalk(t);
+   else line([6,-20,12,-14,3,-18],2.2)
+  }
+ });
+ if(k==='crown'){
+  local(25,-59+21*smooth(.2,.78,q),1,()=>path('M-11 0L-13 -12L-5 -6L0 -14L6 -6L13 -12L11 0Z',2,paper))
+ }else if(writing||['give','bribe','loot'].includes(k))handover(q,writing)
+}
+function otherAction(k,q,t,a,home,draw){
+ if(['parley','oath','give','bribe','trial','measure','loot','crown','feast','quarrel','murmur','preach'].includes(k))
+  draw(()=>smallCourt(k,q,t,home));
+ else if(['build','fell','dig','plough'].includes(k))draw(()=>{
+  const job=({build:4,fell:1,dig:2,plough:0})[k];
+  for(const side of [-1,1])villager({x:side*33,y:0,phase:1,job,id:side+2,dir:-side,home:chosen,child:0});
+  if(k==='build')for(let j=0;j<q*5;j++)line([-14,-4-j*6,14,-5-j*6],3.1)
+ });
+ else if(['muster','gather','cheer','yield','alarm'].includes(k))draw(()=>{
+  for(let j=-1;j<=1;j++){
+   const gap=32+(1-smooth(0,.7,q))*44;
+   local(j*gap,j===0?4:0,1,()=>{
+    c.scale(j===1?-1:1,1);
+    if(k==='muster'){troop(0,0,false,false,j+1,q<.7?t*10:0,home,q<.7?'march':'watch');return}
+    line([-4,-8,-5+sin(t*10)*2,0,4,-9,5,0],2.25);
+    c.rotate(k==='yield'?smooth(.24,.68,q)*.5:.03*sin(t*5+j));civilian(chosen,j+1);
+    for(const n of [-1,1])line([n*6,-21,n*13,-20,n*18,k==='yield'?-14:-33+sin(t*8+j)*6],2.2)
+   })
+  }
+ });
+ else if(['shut','gateopen'].includes(k))draw(()=>{
+  const raise=(k==='shut'?1-smooth(.14,.79,q):smooth(.14,.79,q))*53;
+  for(const j of [-1,1]){line([j*36,0,j*36,-69],3.3);troop(j*49,0,j===1,false,1,t,home,'watch')}
+  local(0,-raise,1,()=>{
+   for(let i=-3;i<=3;i++)line([10*i,-51,10*i,-4,10*i+1,-1],2.45);
+   for(const y of [-12,-38])line([-34,y,34,y],3)
+  })
+ });
+ else if(k==='volley')draw(()=>{
+  for(let i=0;i<5;i++){
+   const u=limit((q-i*.055)*1.33,0,1);
+   local(-126+u*239,-20-294*u*(1-u)-i*4,1,()=>{
+    c.rotate(Math.atan((2*u-1)*1.23));path('M-18 0H11L5 -3V3L11 0M-16 -3L-11 0L-16 3',1.85)
+   })
+  }
+ });
+ else if(['scout','hide','ambush','patrol','charge','split','seize','sally','starve'].includes(k))draw(()=>{
+  const strike=['ambush','charge','sally'].includes(k),u=smooth(.21,.79,q);
+  if(k==='seize')inkAgent({id:0,kind:'strike'},0,7,1,1,false);
+  for(const side of [-1,1]){
+   const x=side*(23+(1-u)*(strike?117:49)+(k==='split'?u*110:0));
+   local(x,2,1,()=>{
+    if(k==='hide'||k==='ambush')c.scale(1,.64+u*.36);
+    troop(0,0,side===1,strike&&u>.82,0,t*12,side===1?a:home,u<.87?'run':'watch');
+    if(k==='seize'&&q>.65)line([0,-21,-side*20,-14],2.35)
+   })
+  }
+  if(strike&&u>.82)sparks(0,-30,t,0)
+ });
+ else if(['drive','graze'].includes(k))draw(()=>{
+  for(const j of [-1,1])inkBeast(j*37+q*66-33,0,.87,1,t+j,false,k==='drive',true,k==='graze'?.87:0)
+ });
+ else if(k==='sick')draw(()=>{restingBed(0,0,1,t,true);local(39,0,.91,()=>{c.rotate(-.18+.18*sin(4*t));civilian(chosen,1);line([-6,-21,-13,-15,-24,-19+sin(t*5)*4],2.1)})});
+ else if(k==='launch')draw(()=>{ship(72*q-36,2*sin(q*7),.67);for(let i=0;i<3;i++)line([-43-i*7+q*35,i*4,-17+q*38,i*4],1.4)});
+ else return false;
+ return true
+}
+function spyGesture(z,x,y,t){
+ const q=smooth(z.end-2.7,z.end,t);
+ local(x,y,1,()=>{
+  if(z.kind==='fund'){
+   local(51,0,1,()=>{c.scale(-1,1);civilian(chosen,z.party);line([-5,-10,-4,0,3,-10,5,0],2.1)});
+   local(25,0,1,()=>handover(q,true))
+  }else if(z.kind==='scout'){
+   line([4,-23,13,-27,8,-32],2);
+   local(14,-15,1,()=>{path('M-5 -5L10 -7L14 4L-1 6Z',1.55,paper);line([2,-1,7+sin(t*9)*3,-10],1.7)})
+  }else{
+   troop(48-12*q,0,true,q>.42,1,t*10,armsOf(chosen),'watch');
+   local(9,-19,1,()=>{c.rotate(q*1.9-.4);path('M-2 3L0 -21L3 0ZM-4 0H6',2,paper)})
+  }
+ })
+}
+
+;
 // Real time controls the cut. Only the simulation clock chooses the beat.
 const director={enabled:true,last:0,origin:null,shot:null,recent:new Map(),run:0,
  held:new Set(),intercept:null,intro:'',until:0,lastFrame:0};
@@ -4334,7 +5025,8 @@ function updateCaption(){
  if(!panelName&&!bare&&!view&&(zoom>=1.6||director.origin)){
   const part=currentScene(),pt=part&&(part.pt||scenePlaces(estate())[part.beat.at]);
   const onScreen=pt&&Math.abs(pt[0]-cx)*sc*zoom<w/2&&Math.abs(pt[1]-cy-20)*sc*zoom<h/2;
-  if(performance.now()<director.until)line=director.intro;
+  if(part?.action)line='';
+  else if(performance.now()<director.until)line=director.intro;
   else if(part&&(onScreen||director.origin))line=part.beat.say;
   else if(!part&&director.shot?.spot?.k==='brewing'){
    const hint=stageHint(estate());
@@ -4389,7 +5081,16 @@ function intro(spot,t){
  director.intro=chronicleText(spot.say||'').replace(/부역/g,'영주를 위한 일').replace(/섭정이 다스린다/g,'다른 어른이 다스린다');
  director.until=t+Math.min(2300,1200+director.intro.length*25);
 }
+function followRaid(i){
+ setView(false,i,!!view);
+ director.origin={chosen:i,view:0};director.until=0;
+ director.shot={spot:{at:i,k:'sabotage',live:true},since:performance.now()};
+ $('directorOff').hidden=false;
+ const part=publicScene(s,clock()+acc);
+ if(part){[cx,cy]=part.pt;cy-=32;zoom=2.62;bound();render()}
+}
 function visitMark(spot){
+ if(spot.live)return followRaid(spot.at);
  setView(false,shotTown(spot));
  const part=currentScene();
  [cx,cy]=shotPoint(spot,part);cy-=28;zoom=2.16;bound();
@@ -4426,7 +5127,11 @@ function directorUpdate(t){
  if(shot?.spot?.k==='war'&&shotTown(shot.spot)!==chosen){
   setView(false,shotTown(shot.spot),false,true);part=currentScene()
  }
- const done=shot?.played&&(!part||(shot.war!=null?part.war!==shot.war:part.event!==shot.event));
+ const urgent=world.v.find(v=>v.incident&&!v.incident.struck&&clock()-v.incident.start<1.3);
+ if(urgent&&shot?.spot?.k!=='war'&&shot?.spot?.k!=='revolt'&&!shot?.spot?.live&&part?.ph!=='fight'&&part?.kind!=='revolt'){
+  D.recent.delete('sabotage/'+urgent.i);D.run=0;shot=null
+ }
+ const done=shot?.played&&(!part||(!part.action&&(shot.war!=null?part.war!==shot.war:part.event!==shot.event)));
  const waiting=shot?.spot?.k==='war'&&liveWar(shot.spot.war);
  if(!shot||age>=40000||(!waiting&&(done||(!shot.played&&age>=10000&&(!shot.spot||!part))))){
   if(shot?.spot)D.recent.set(spotKey(shot.spot),t+55000);
@@ -4448,7 +5153,7 @@ function directorUpdate(t){
   target=p?[p.x,p.y]:estate().square;
  }
  const ease=1-Math.exp(-dt*(shot.spot?Math.min(10,5*speed):2.4)/1000);
- zoom=tween(zoom,shot.spot?2.16:1.78,ease);
+ zoom=tween(zoom,part?.action?2.62:shot.spot?2.16:1.78,ease);
  cx=tween(cx,target[0],ease);cy=tween(cy,target[1]-30,ease);bound()
 }
 
@@ -4600,7 +5305,7 @@ function atlasRender(progress=0){
  let p=progress,z=1+p*p*3.65,[x,y]=towns[chosen];
  c=ctx;c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle=paper;c.fillRect(0,0,w,h);
  c.translate(w/2,h/2);c.scale(sc*W/aw*z,sc*H/ah*z);c.translate(-(aw/2+(x-aw/2)*p),-(ah/2+(y-ah/2)*p));
- c.lineCap=c.lineJoin='round';drawLand();drawTravelers();
+ c.lineCap=c.lineJoin='round';drawLand();atlasStock(clock()+acc);drawTravelers();
  for(const agent of world.politics.agents)if(clock()<agent.arrive)inkAgent(agent,...agentPoint(agent),1.12);
  twilight(true);
  if(!bare&&p<.22){for(let i=0;i<7;i++)mapLabel(i);drawSpotMarks()}
@@ -4632,6 +5337,7 @@ function spotTap(x,y){
  let [u,v]=worldPoint(x,y),hot=world.roads.find(r=>{
  return (r.trip||r.war)&&touchesJourney(r,u,v)
  });
+ if(hot?.trip?.ambush&&V(hot.trip.b).incident)return followRaid(hot.trip.b);
  if(hot)return setView(false,(hot.trip||hot.war).b);
  for(const z of world.politics.agents)if(clock()<z.arrive){
   const [ax,ay]=agentPoint(z);
@@ -4755,7 +5461,12 @@ function drawTravelers(){
  for(const r of world.roads){
   if(!r.trip&&!r.war)continue;
   const units=travelers(r);
-  if(r.trip||units.length===1)drawCart(units[0]);
+  if(r.trip||units.length===1){
+   drawCart(units[0]);
+   if(r.trip?.ambush){
+    const p=units[0];inkAgent({kind:'strike',id:2},p.x-p.dir*31,p.y+8,p.dir,1.08);
+   }
+  }
   else if(clock()<r.war.arrive){
    for(const {x,y,dir,s,i} of units)local(x,y,.88,()=>{
     c.scale(dir,1);troop(0,0,false,false,i,s*.27,armsOf(r.war.a));
@@ -4862,9 +5573,12 @@ function localRender(factor){
   const [x,y]=site(k);
   if(!visible(x,y-56,100,101))continue;
   layer(y,()=>{
-   if(k==='mill')blade(x,y);
+   const damage=s.damage?.[k];
+   if(damage?.out&&damage.work<.84){local(x,y,1,fallenFrame);return}
+   if(k==='mill'&&damage)local(x,y,1,fallenFrame);
+   else if(k==='mill')blade(x,y);
    else build(k);
-   if(k[0]==='h'&&!s.abandoned[k]&&occupants(s,k).length&&(season()===3||k==='h1'||k==='h3'))smoke(x+12,y-(chosen===5?59:chosen===3?54:52));
+   if(!damage&&k[0]==='h'&&!s.abandoned[k]&&occupants(s,k).length&&(season()===3||k==='h1'||k==='h3'))smoke(x+12,y-(chosen===5?59:chosen===3?54:52));
    if(k==='tower')flag(...offset(d.tower,0,-95),s.t,.77)
   })
  }
@@ -4874,7 +5588,7 @@ function localRender(factor){
  if(visible(...d.hunt,130,80))for(let i=0;i<3;i++)layer(d.hunt[1],()=>deer(d.hunt[0]-55+i*50+sin(s.t*.32+i)*17,d.hunt[1]+i%2*24,.63+i*.08));
  if(!curfew(s.t))for(let i=0;i<4;i++){const x=(s.t*12+i*37+272)%1550,y=122+sin(s.t*.7+i)*13+i*4;if(visible(x,y,14,13))local(x,y,.85,()=>{let v=sin(s.t*3+i)*4;path('M-12 '+(v-3)+'Q-5 -7 0 0Q4 -6 12 '+(v-4),1.7)})}
  if(visible(...d.hall,175,180)&&part?.beat.who!=='lord'&&!darkAt(s.t)&&leader(chosen).seat===chosen)layer(d.hall[1]+27,()=>local(...stewardPosition(d),1.05,()=>lordFigure(armsOf(chosen),s.t)));
- visitors(layer,visible);
+ visitors(layer,visible);incidentArt(d,layer,visible);
  // One fight per town. Use the original gate duel only when its location matches.
  const gateDuel=part?.beat.k==='melee'&&part.beat.at==='gate'&&part.ph==='fight';
  const retreat=part?.ph==='end'&&part.beat.k==='rout'&&routs.get(chosen)?.plan?.gate==='main'&&routs.get(chosen).plan.walls;
@@ -5021,7 +5735,7 @@ function interpolate(p){
 function figures(){
  const list=[];
  for(const person of s.people){
-  if(person.station||indoors(s,person))continue;
+  if(person.rescue||person.station||indoors(s,person))continue;
   const p=interpolate(person);
   // At map scale a party on one spot shares an outline. Keep the followed actor visible.
   if(zoom<1.4&&p.id!==focus&&p.job!==8&&list.some(a=>Math.abs(a.x-p.x)<10&&Math.abs(a.y-p.y)<11))continue;
@@ -5108,6 +5822,7 @@ function villager(p){
  const phase=t*(10.4+p.id%5*.55)+p.id*3.71,step=f?0:sin(phase);
  if(j===13||j===8)return guardFigure(p,f,dir,phase);
  const chop=f&&(j===1||j===2||j===4||j===12||j===14&&[1,2,5].includes(p.home));
+ workDetail(p,t,work);
  const harvest=j===0&&season()===2,swipe=smooth(.24,.5,work)-smooth(.57,.94,work);
  const bow=pr?(.5-.5*cos(t*3+p.id*.23)):0;
  local(p.x,p.y,child?.74:1,()=>{
@@ -5503,6 +6218,14 @@ function twilight(map,visible){
   if(visible(...d.hall,130,200))for(const pt of hallLights[i])candle(...offset(d.hall,...pt),i===4?67:35,6,10);
   if(visible(...d.shrine,35,90))candle(...offset(d.shrine,0,-53),25,4,7);
   for(const p of s.people)if(p.job===8&&visible(p.x,p.y,70,80)&&!p.station&&!(s.raid&&dist([p.x,p.y],d.gate)<102))candle(interpolate(p).x+11*(p.phase===1?estate().out[0]||estate().out[1]:p.dir||1),interpolate(p).y-18,28+2*sin(t*4+p.id),4,6);
+  for(const f of Object.values(s.damage||{}))if(!f.out){
+   const [x,y]=site(f.key);
+   if(visible(x,y,150,180)){
+    const q=1-.66*f.water/f.need;
+    candle(x,y-54,(116+9*sin(15*t))*q,7,15);
+    candle(x-15,y-42,(74+11*cos(9*t))*q,5,9)
+   }
+  }
   if(s.b.fence)for(const a of [d.walls[0][0],d.walls.at(-1).at(-1)])candle(...offset(a,0,s.b.wall?-23:-13),25,4,6);
   if(event?.i===chosen&&t-event.t<=6){
    const [x,y]=event.pt;
@@ -5623,7 +6346,7 @@ function settlements(){
   path('M-23 -1V-27L0 -38L22 -27V0M-9 -5l-13 17M9 -5l14 16M-14 5L18 4',2.4);
  });
  house(236,363,.55,'forge');house(347,364,.49);
- manor(872,219,.61);croft(812,236,.54);croft(926,232,.61);horse(970,254,.5);horse(1001,263,.34);
+ manor(872,219,.61);croft(812,236,.54);croft(926,232,.61);
  house(1386,298,1.05,'book');house(1327,322,.69);house(1445,316,.6,'barn');
  local(1467,279,.88,()=>path('M-14 0l3 -37H13L17 0M-14 0l26 -36M17 0l-27 -36M-19 -36V-50L0 -61L18 -50V-36ZM-17 -49H18M0 -49V-36',2.4,paper));
  local(1207,710,.89,()=>{
@@ -5771,11 +6494,11 @@ function visitors(layer,visible){
  for(const z of world.politics.agents){
   if(z.b!==chosen||clock()<z.arrive)continue;
   if(!z.approach)continue;
-  const f=limit((clock()+acc-z.arrive)/7,0,1);
+  const f=limit((clock()+acc-z.arrive)/Math.max(1,z.end-z.arrive-2.7),0,1);
   const p=z.approach,lens=z.lens,at=lens.at(-1)*f;
   let idx=0;while(idx<p.length-2&&lens[idx+1]<at)idx++;
   const t=(at-lens[idx])/(lens[idx+1]-lens[idx]||1);
-  const [x,y]=p[idx],[u,v]=p[idx+1];if(visible(x+(u-x)*t,y+(v-y)*t,54,72))layer(y+(v-y)*t,()=>inkAgent(z,x+(u-x)*t,y+(v-y)*t,u<x?-1:1,1.02,f<1))
+  const [x,y]=p[idx],[u,v]=p[idx+1];if(visible(x+(u-x)*t,y+(v-y)*t,54,72))layer(y+(v-y)*t,()=>{inkAgent(z,x+(u-x)*t,y+(v-y)*t,f===1?1:u<x?-1:1,1.02,f<1);if(f===1)spyGesture(z,u,v,clock()+acc)})
  }
 }
 
@@ -5916,7 +6639,7 @@ function localTrade(x,y,i){
  })
 }
 function indoors(v,p){
- if(p.mission||p.station)return false;
+ if(p.rescue||p.mission||p.station)return false;
  return returned(p)||p.job===11&&ageOf(p,v.t)<5||p.job===9&&p.phase===1&&dist([p.x,p.y],doorOf(v,p))<54
 }
 function housePlate(key,t,life){
@@ -5954,7 +6677,16 @@ function housePlate(key,t,life){
  roomWindow(loft?333:299,146,false);
  hearthDrawing(363,206,t,!!here.length&&!life.asleep);
  hangingShield(217,eave+3,chosen,t);
- drawHousehold(life,t,loft);
+ const f=s.damage?.[key];
+ if(!f)drawHousehold(life,t,loft);
+ else if(f.out){
+  for(let j=0;j<5;j++)line([60+j*70,206,64+j*70,145],2.8);
+  line([61,153,340,204,64,203,346,152],2.35);
+  if(f.builder&&t>=f.ready)emergencyFigure({...kin(s,f.builder),x:156,y:204},t,'hammer',t*1.27%1,1)
+ }else{
+  for(let j=0;j<5;j++)smallFlame(85+j*60,201,1.7-f.water*.34,t+j);
+  for(let j=0;j<4;j++)smoke(103+60*j,153)
+ }
  for(const x of [20,417])tuft(x,207,1.3)
 }
 function hallPlate(t,life){
@@ -6011,6 +6743,7 @@ function roomDuty(v,p,t){
 function atTable(a){return a==='eat'||a==='talk'||a==='rest'}
 function familyLine(f,t){
  const {group,people,awake,voice}=f;
+ if(s.damage?.[f.key])return s.damage[f.key].out?'지붕을 고치는 동안 성에서 지내요.':'불이 나서 식구들이 성으로 피하고 있어요.';
  if(s.abandoned[f.key])return '오래 비어 지붕이 내려앉았어요.';
  if(!group.length)return '새 식구를 기다리는 빈집이에요.';
  if(!people.length){
@@ -6067,7 +6800,8 @@ function councilScene(t){
 }
 function roomLife(key,t){
  const group=occupants(s,key);
- const people=group.filter(p=>indoors(s,p)).map(p=>({p,slot:group.indexOf(p),act:homeAct(s,p,t)}));
+ if(key==='hall')group.push(...s.people.filter(p=>s.damage?.[p.house]&&returned(p)));
+ const people=group.filter(p=>!s.damage?.[key]&&indoors(s,p)).map(p=>({p,slot:group.indexOf(p),act:homeAct(s,p,t)}));
  const awake=people.filter(a=>atTable(a.act));
  const voice=awake.length>=2&&awake.some(a=>a.act==='talk')?awake[Math.floor(t/2.15)%awake.length]:null;
  const f={key,group,people,awake,voice,asleep:people.length>0&&people.every(a=>a.act==='sleep')};
@@ -6292,7 +7026,7 @@ function roomMemberArt(){
 }
 function updateRoomList(el,life,t){
  const l=leader(chosen);
- const signature=[s.styles.wave,s.lodging,s.abandoned[life.key],...life.group.map(p=>p.uid+'/'+p.id+'/'+ageOf(p)),holder(chosen),l.gen,l.seat,Math.floor(l.age),Math.floor(l.heir?.age)].join('|');
+ const signature=[s.styles.wave,s.lodging,s.abandoned[life.key],!!s.damage?.[life.key],...life.group.map(p=>p.uid+'/'+p.id+'/'+ageOf(p)),holder(chosen),l.gen,l.seat,Math.floor(l.age),Math.floor(l.heir?.age)].join('|');
  if(el.members!==signature){
   // Do not replace an active touch target just as a birth or departure occurs.
   if(director.held.size&&el.members)return;
@@ -6455,9 +7189,13 @@ function date(t){
 const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 function notice(x){flash=x;flashUntil=performance.now()+3200;hud()}
 function hide(){readingPane('');director.last=performance.now();panelName='';$('pane').hidden=true;focus=-1;save();hud();render()}
-function duty(p){return indoors(s,p)?roomDuty(s,p,s.t):p.job===8&&darkAt(clock())?'야간 순찰':jobs[p.job]}
+function duty(p){if(p.rescue)return p.rescue;if(s.damage?.[p.house]&&p.job===15)return returned(p)?'성에 대피':'대피 중';return indoors(s,p)?roomDuty(s,p,s.t):p.job===8&&darkAt(clock())?'야간 순찰':jobs[p.job]}
 function hud(){
  lightHUD();
+ $('doors').hidden=!!view;
+ $('event').classList.toggle('quietTown',!view);
+ $('watchRaid').hidden=view||!publicScene(s,clock()+acc);
+ 
  let scope=view?'atlas':'town';
  if($('tools').dataset.scope!==scope){
  $('tools').dataset.scope=scope;
@@ -6570,7 +7308,7 @@ function openPane(k,extra=''){
  }else if(k==='folks'){
  [name,t]=residentsPage();
  }else if(k==='archive'){
- name='기록 보관소';t='<small>'+(s.b.book?'기록관 운영 중':'구전으로 전하는 시대')+'　·　지식 '+s.lore+'</small><p>계절이 바뀌면 경험이 쌓입니다. 기록관이 생기면 서기가 마을의 일을 글로 남겨 기술 발전을 앞당깁니다.</p>';
+ name='기록 보관소';t='<small>'+(s.damage?.book?'기록관 수리 중':s.b.book?'기록관 운영 중':'구전으로 전하는 시대')+'　·　지식 '+s.lore+'</small><p>계절이 바뀌면 경험이 쌓입니다. 기록관이 생기면 서기가 마을의 일을 글로 남겨 기술 발전을 앞당깁니다.</p>';
  t+=techs.map(([v,n,d])=>'<div class=log>'+n+'　'+(s.lore>=v?'습득':s.lore+' / '+v)+'<small>'+d+'</small></div>').join('')+'<h3>해마다 남긴 기록</h3>'+(s.years.map(y=>'<p>'+esc(y)+'</p>').join('')||'<p>첫 겨울을 기다리고 있습니다.</p>')+s.records.map(([a,u])=>'<div class=log><small>'+date(a)+'</small>'+esc(u)+'</div>').join('')
  }else if(k==='log'){
  name='마을 연대기';t=wide('archive','기록 보관소　·　지식 '+s.lore)+chronicle(s.log)
@@ -6582,7 +7320,7 @@ function openPane(k,extra=''){
  if(s.until>s.t)t+='<p>'+favors[s.bless]+' 효과가 남아 있습니다.</p>';
  t+=s.log.filter(e=>['예배','응답'].includes(e.kind)).slice(0,8).map(e=>'<div class=log><small>'+date(e.t)+'</small>'+esc(e.text)+'</div>').join('')
  }else if(k==='new'){name='새 세계 시작';t='<p>현재 일곱 마을의 주민과 연대기가 모두 사라집니다. 처음부터 시작할까요?</p>'+wide('reset','새로 시작','dark')+wide('home','돌아가기')}
- else if(k==='place'){name=extra==='farm'?'밀밭':extra==='bridge'?estate().entrance:buildings[extra][0];t='<p>'+(extra==='farm'?'봄과 여름에 씨를 뿌리고 가을에 거둡니다. 밭의 이삭 '+s.crops+' · 올해 수확 '+s.harvest:extra==='bridge'?'교역 수레와 원정대가 드나드는 길목입니다. 침입자가 보이면 주민들이 이곳에 모입니다. 방어 성공 '+s.def+'회.':extra[0]==='h'?'한 집에 네 명이 삽니다. 봄에는 아기가 태어나고 가을에는 새 주민을 맞습니다.':effects[extra])+'</p>'+wide('home','마을 살펴보기')}
+ else if(k==='place'){name=extra==='farm'?'밀밭':extra==='bridge'?estate().entrance:buildings[extra][0];t='<p>'+(extra==='farm'?'봄과 여름에 씨를 뿌리고 가을에 거둡니다. 밭의 이삭 '+s.crops+' · 올해 수확 '+s.harvest:extra==='bridge'?'교역 수레와 원정대가 드나드는 길목입니다. 침입자가 보이면 주민들이 이곳에 모입니다. 방어 성공 '+s.def+'회.':extra[0]==='h'?'한 집에 네 명이 삽니다. 봄에는 아기가 태어나고 가을에는 새 주민을 맞습니다.':s.damage?.[extra]?'수리가 끝나면 다시 쓸 수 있어요.':effects[extra])+'</p>'+wide('home','마을 살펴보기')}
  const visiting=k==='room'||k==='home'&&extra==='hall';
  $('pane').classList.toggle('visiting',visiting);
  $('content').innerHTML='<h2>'+name+(visiting?roomControls():'')+'</h2>'+t;
@@ -6609,6 +7347,11 @@ function tap(x,y){
  focus=-1;zoom=1;bound();hud()
 }
 function command(k){
+ if(k==='insideHouse'){
+  const weight=k=>s.damage?.[k]?-1:occupants(s,k).reduce((n,p)=>n+(indoors(s,p)?20:1),0);
+  return openPane('room',homeKeys(s).sort((a,b)=>weight(b)-weight(a))[0]||'hall')
+ }
+ if(k==='watchRaid')return followRaid(chosen);
  if(k==='nextRoom'||k==='previousRoom')return flipRoom(k==='nextRoom'?1:-1);
  if(k==='roomPause'||k==='roomTempo'){
   if(k==='roomPause'){paused=!paused;save()}
@@ -6667,6 +7410,7 @@ function wire(){
   if(e.detail&&pressed!==b)return;
   if(b&&b.id!=='return')command(b.dataset.do||b.id)
  }
+ $('hud').insertAdjacentHTML('beforeend','<nav id="doors" hidden>'+button('insideHouse',ic('home')+'집 안')+button('roomhall',ic('crown')+'성 안')+button('watchRaid','현장')+'</nav>');
  wireDirector();gestures();
  window.onresize=resize;window.onpagehide=save;document.onvisibilitychange=()=>{save();now=performance.now()};window.onkeydown=e=>{if(e.key==='Escape'){if(panelName)hide();else if(!view)setView(true)}}
 }

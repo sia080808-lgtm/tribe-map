@@ -16,10 +16,10 @@ function applyClimate(){
 function villageInput(v){
   const n=count(v),b=v.b;
   return {people:n,foodMonths:v.food*3/n,order:v.order,silver:v.gold*10,
-    attack:nArmy(v)+drillBonus(v)+3.5+(b.forge?2:0)+(stock(v,1)>0?2:0)+(stock(v,2)>0?2:0),
+    attack:nArmy(v)+drillBonus(v)+3.5+(working(v,'forge')?2:0)+(stock(v,1)>0?2:0)+(stock(v,2)>0?2:0),
     defense:atVillage(v.i,()=>defense(null)),
     fort:(b.fence?1:0)+(b.wall?2:0)+(b.tower?1:0),
-    market:b.market||0,shrine:1,granary:b.barn||0,mill:b.mill||0,hungry:v.hunger>0};
+    market:working(v,'market'),shrine:1,granary:working(v,'barn'),mill:working(v,'mill'),hungry:v.hunger>0};
 }
 function advanceMonth(){
   for(const v of world.v)SIM.sync(st,v.i,villageInput(v));
@@ -50,7 +50,7 @@ function refreshLimits(){
 function readEvents(){
   const snapshot=refreshLimits(),changes=new Set();
   for(const e of SIM.feed(st,0,world.lastId)){
-    applyFx(e);
+    applyFx(e);scheduleRaid(e);
     world.lastId=e.id;
     if(e.shadow||e.quiet||!topics[e.kind])continue;
     if(e.kind==='war'&&liveWar(e.war))world.pending.push(e);

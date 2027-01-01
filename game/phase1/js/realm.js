@@ -33,7 +33,7 @@ const involved=(r,i)=>r.a===i||r.b===i,partner=(r,i)=>r.a===i?r.b:r.a;
 const conflict=i=>world.roads.find(r=>r.war&&involved(r.war,i));
 const allies=i=>world.bonds.filter(r=>involved(r,i)).map(r=>partner(r,i));
 const price=[3,4,4,3,3,3,3,2],bundle=[7,2,2,6,3,3,6,3];
-const freePeople=v=>v.people.filter(p=>p.child<=v.t&&!p.mission&&![7,10].includes(p.job));
+const freePeople=v=>v.people.filter(p=>p.child<=v.t&&!p.mission&&!p.rescue&&![7,10].includes(p.job));
 function surplus(v,g){
  let keep=g===0?Math.ceil(count(v)*(activeLaw(v,"bread")?2.4:1.85)):g===3||g===6?4:g===7?1:0;
  return stock(v,g)-keep>=bundle[g]
@@ -42,7 +42,7 @@ function demand(v,g){
  let q=stock(v,g),n=count(v);
  if(!g)return q<1.5*n?15:q<n*2.8?8:q<n*4?3:0;
  if(g===3||g===6)return q<8?8:q<24?4:q<38?1:0;
- if(g===7)return q<2&&v.b.market?3:0;
+ if(g===7)return q<2&&working(v,'market')?3:0;
  return Math.max(0,([0,6,5,0,7,6][g])-q*1.55+(conflict(v.i)&&g<3?3:0))
 }
 function send(v,p,kind,id){
@@ -57,7 +57,7 @@ function dispatch(r,a,b,g){
  const u=V(a),v=V(b),fee=price[g]-(r.ally?1:0),p=freePeople(u).find(p=>p.job===9)||freePeople(u)[0];
  if(!p||blocked(r)||r.trip||!surplus(u,g)||v.gold<fee+2)return false;
  let n=bundle[g];change(u,g,-n);v.gold-=fee;
- let duration=(u.b.market?13:17)+(r.id>5?2:0)-(activeLaw(u,"fair")?3:0)-(a===4&&g===4?2:0);
+ let duration=(working(u,'market')?13:17)+(r.id>5?2:0)-(activeLaw(u,"fair")?3:0)-(a===4&&g===4?2:0);
  r.trip={a,b,g,n,fee,at:clock(),end:clock()+duration,worker:p.id};send(u,p,'cart',r.id);
  return true
 }
@@ -75,9 +75,9 @@ function exchange(){
  if(blocked(r)||r.trip||clock()-r.last<8)continue;
  for(let a of [r.a,r.b]){
  let b=partner(r,a),u=V(a),v=V(b);
- if(u.raid||v.raid||u.people.filter(p=>p.mission==='cart').length>=(u.b.market?2:1))continue;
+ if(u.raid||v.raid||u.people.filter(p=>p.mission==='cart').length>=(working(u,'market')?2:1))continue;
  for(let g of new Set([a,0,7])){
- if(g===7&&!u.b.market||!surplus(u,g)||v.gold<price[g]+2||!demand(v,g))continue;
+ if(g===7&&!working(u,'market')||!surplus(u,g)||v.gold<price[g]+2||!demand(v,g))continue;
  let score=demand(v,g)+(g===a?3:0)+r.trust*.28+(clock()-r.last>40?2:0)+chance()*5;
  choices.push({r,a,b,g,score})
  }
@@ -91,8 +91,8 @@ function march(event,war){
  const {route,roads,target:b,goal}=event,a=route[0],r=world.roads[roads[0]];
  const u=V(a),v=V(b),troops=freePeople(u).slice(0,Math.min(nArmy(u),u.food,count(u)-2));
  if(troops.length<2)return false;
- let size=drillBonus(u)+Number(!!reportAt(a,b))+troops.length+2+Math.floor(chance()*4)+(u.b.forge?2:0);
- const siege=plan?.walls!==0&&u.b.forge&&u.wood>=10&&u.stone>=6&&u.gold>=6&&v.b.wall;
+ let size=drillBonus(u)+Number(!!reportAt(a,b))+troops.length+2+Math.floor(chance()*4)+(working(u,'forge')?2:0);
+ const siege=plan?.walls!==0&&working(u,'forge')&&u.wood>=10&&u.stone>=6&&u.gold>=6&&v.b.wall;
  if(siege){size+=6;u.wood-=10;u.stone-=6;u.gold-=6}
  for(let [g,n] of [[1,2],[2,2]])if(stock(u,g)>0){size+=n;change(u,g,-1)}
  let support=war.dl.map(id=>st.lords[id].seat).find(i=>i!==a&&i!==b&&!conflict(i)&&V(i).food>count(V(i))+3);
@@ -148,6 +148,6 @@ function worldTick(){
  }
  if(Math.round(clock()*10)%80===0){for(const v of world.v)moveOn(v);advanceMonth()}
  if(world.pending.length)dispatchPending();
- nightEvent();
+ nightEvent();incidentTick();
  if(!curfew(clock())&&clock()>=world.nextSale){exchange();world.nextSale=clock()+5}
 }

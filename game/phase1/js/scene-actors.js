@@ -32,6 +32,7 @@ function blendLayer(layer,opacity){
 }
 function stageActors(d,part,layer,factor,mix,battle){
  if(!part){if(!battle)stageWarning(d,layer,factor,mix);return}
+ if(part.action)return;
  if(part.family)return familyActors(d,part,layer,factor,mix);
  if(mix<1)paintActors(d,part,blendLayer(layer,1-mix),factor,1);
  if(mix>0&&!battle)paintActors(d,part,blendLayer(layer,mix),factor,2);

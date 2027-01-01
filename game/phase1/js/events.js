@@ -3,7 +3,7 @@ function depart(v,n,caravan=[]){
   const wanted=Math.max(0,Math.min(n,count(v)-6));
   let moved=0;
   for(let i=count(v)-1;i>=0&&moved<wanted;i--){
-    if(v.people[i].mission)continue;
+    if(v.people[i].mission||v.people[i].rescue)continue;
     caravan.push(leaveResident(v,v.people[i],"이주"));
     moved++;
   }

@@ -20,7 +20,7 @@ function interpolate(p){
 function figures(){
  const list=[];
  for(const person of s.people){
-  if(person.station||indoors(s,person))continue;
+  if(person.rescue||person.station||indoors(s,person))continue;
   const p=interpolate(person);
   // At map scale a party on one spot shares an outline. Keep the followed actor visible.
   if(zoom<1.4&&p.id!==focus&&p.job!==8&&list.some(a=>Math.abs(a.x-p.x)<10&&Math.abs(a.y-p.y)<11))continue;
@@ -107,6 +107,7 @@ function villager(p){
  const phase=t*(10.4+p.id%5*.55)+p.id*3.71,step=f?0:sin(phase);
  if(j===13||j===8)return guardFigure(p,f,dir,phase);
  const chop=f&&(j===1||j===2||j===4||j===12||j===14&&[1,2,5].includes(p.home));
+ workDetail(p,t,work);
  const harvest=j===0&&season()===2,swipe=smooth(.24,.5,work)-smooth(.57,.94,work);
  const bow=pr?(.5-.5*cos(t*3+p.id*.23)):0;
  local(p.x,p.y,child?.74:1,()=>{

@@ -20,9 +20,13 @@ function date(t){
 const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 function notice(x){flash=x;flashUntil=performance.now()+3200;hud()}
 function hide(){readingPane('');director.last=performance.now();panelName='';$('pane').hidden=true;focus=-1;save();hud();render()}
-function duty(p){return indoors(s,p)?roomDuty(s,p,s.t):p.job===8&&darkAt(clock())?'야간 순찰':jobs[p.job]}
+function duty(p){if(p.rescue)return p.rescue;if(s.damage?.[p.house]&&p.job===15)return returned(p)?'성에 대피':'대피 중';return indoors(s,p)?roomDuty(s,p,s.t):p.job===8&&darkAt(clock())?'야간 순찰':jobs[p.job]}
 function hud(){
  lightHUD();
+ $('doors').hidden=!!view;
+ $('event').classList.toggle('quietTown',!view);
+ $('watchRaid').hidden=view||!publicScene(s,clock()+acc);
+ 
  let scope=view?'atlas':'town';
  if($('tools').dataset.scope!==scope){
  $('tools').dataset.scope=scope;
@@ -135,7 +139,7 @@ function openPane(k,extra=''){
  }else if(k==='folks'){
  [name,t]=residentsPage();
  }else if(k==='archive'){
- name='기록 보관소';t='<small>'+(s.b.book?'기록관 운영 중':'구전으로 전하는 시대')+'　·　지식 '+s.lore+'</small><p>계절이 바뀌면 경험이 쌓입니다. 기록관이 생기면 서기가 마을의 일을 글로 남겨 기술 발전을 앞당깁니다.</p>';
+ name='기록 보관소';t='<small>'+(s.damage?.book?'기록관 수리 중':s.b.book?'기록관 운영 중':'구전으로 전하는 시대')+'　·　지식 '+s.lore+'</small><p>계절이 바뀌면 경험이 쌓입니다. 기록관이 생기면 서기가 마을의 일을 글로 남겨 기술 발전을 앞당깁니다.</p>';
  t+=techs.map(([v,n,d])=>'<div class=log>'+n+'　'+(s.lore>=v?'습득':s.lore+' / '+v)+'<small>'+d+'</small></div>').join('')+'<h3>해마다 남긴 기록</h3>'+(s.years.map(y=>'<p>'+esc(y)+'</p>').join('')||'<p>첫 겨울을 기다리고 있습니다.</p>')+s.records.map(([a,u])=>'<div class=log><small>'+date(a)+'</small>'+esc(u)+'</div>').join('')
  }else if(k==='log'){
  name='마을 연대기';t=wide('archive','기록 보관소　·　지식 '+s.lore)+chronicle(s.log)
@@ -147,7 +151,7 @@ function openPane(k,extra=''){
  if(s.until>s.t)t+='<p>'+favors[s.bless]+' 효과가 남아 있습니다.</p>';
  t+=s.log.filter(e=>['예배','응답'].includes(e.kind)).slice(0,8).map(e=>'<div class=log><small>'+date(e.t)+'</small>'+esc(e.text)+'</div>').join('')
  }else if(k==='new'){name='새 세계 시작';t='<p>현재 일곱 마을의 주민과 연대기가 모두 사라집니다. 처음부터 시작할까요?</p>'+wide('reset','새로 시작','dark')+wide('home','돌아가기')}
- else if(k==='place'){name=extra==='farm'?'밀밭':extra==='bridge'?estate().entrance:buildings[extra][0];t='<p>'+(extra==='farm'?'봄과 여름에 씨를 뿌리고 가을에 거둡니다. 밭의 이삭 '+s.crops+' · 올해 수확 '+s.harvest:extra==='bridge'?'교역 수레와 원정대가 드나드는 길목입니다. 침입자가 보이면 주민들이 이곳에 모입니다. 방어 성공 '+s.def+'회.':extra[0]==='h'?'한 집에 네 명이 삽니다. 봄에는 아기가 태어나고 가을에는 새 주민을 맞습니다.':effects[extra])+'</p>'+wide('home','마을 살펴보기')}
+ else if(k==='place'){name=extra==='farm'?'밀밭':extra==='bridge'?estate().entrance:buildings[extra][0];t='<p>'+(extra==='farm'?'봄과 여름에 씨를 뿌리고 가을에 거둡니다. 밭의 이삭 '+s.crops+' · 올해 수확 '+s.harvest:extra==='bridge'?'교역 수레와 원정대가 드나드는 길목입니다. 침입자가 보이면 주민들이 이곳에 모입니다. 방어 성공 '+s.def+'회.':extra[0]==='h'?'한 집에 네 명이 삽니다. 봄에는 아기가 태어나고 가을에는 새 주민을 맞습니다.':s.damage?.[extra]?'수리가 끝나면 다시 쓸 수 있어요.':effects[extra])+'</p>'+wide('home','마을 살펴보기')}
  const visiting=k==='room'||k==='home'&&extra==='hall';
  $('pane').classList.toggle('visiting',visiting);
  $('content').innerHTML='<h2>'+name+(visiting?roomControls():'')+'</h2>'+t;
@@ -174,6 +178,11 @@ function tap(x,y){
  focus=-1;zoom=1;bound();hud()
 }
 function command(k){
+ if(k==='insideHouse'){
+  const weight=k=>s.damage?.[k]?-1:occupants(s,k).reduce((n,p)=>n+(indoors(s,p)?20:1),0);
+  return openPane('room',homeKeys(s).sort((a,b)=>weight(b)-weight(a))[0]||'hall')
+ }
+ if(k==='watchRaid')return followRaid(chosen);
  if(k==='nextRoom'||k==='previousRoom')return flipRoom(k==='nextRoom'?1:-1);
  if(k==='roomPause'||k==='roomTempo'){
   if(k==='roomPause'){paused=!paused;save()}
@@ -232,6 +241,7 @@ function wire(){
   if(e.detail&&pressed!==b)return;
   if(b&&b.id!=='return')command(b.dataset.do||b.id)
  }
+ $('hud').insertAdjacentHTML('beforeend','<nav id="doors" hidden>'+button('insideHouse',ic('home')+'집 안')+button('roomhall',ic('crown')+'성 안')+button('watchRaid','현장')+'</nav>');
  wireDirector();gestures();
  window.onresize=resize;window.onpagehide=save;document.onvisibilitychange=()=>{save();now=performance.now()};window.onkeydown=e=>{if(e.key==='Escape'){if(panelName)hide();else if(!view)setView(true)}}
 }

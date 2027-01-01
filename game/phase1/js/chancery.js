@@ -119,10 +119,10 @@ function visitors(layer,visible){
  for(const z of world.politics.agents){
   if(z.b!==chosen||clock()<z.arrive)continue;
   if(!z.approach)continue;
-  const f=limit((clock()+acc-z.arrive)/7,0,1);
+  const f=limit((clock()+acc-z.arrive)/Math.max(1,z.end-z.arrive-2.7),0,1);
   const p=z.approach,lens=z.lens,at=lens.at(-1)*f;
   let idx=0;while(idx<p.length-2&&lens[idx+1]<at)idx++;
   const t=(at-lens[idx])/(lens[idx+1]-lens[idx]||1);
-  const [x,y]=p[idx],[u,v]=p[idx+1];if(visible(x+(u-x)*t,y+(v-y)*t,54,72))layer(y+(v-y)*t,()=>inkAgent(z,x+(u-x)*t,y+(v-y)*t,u<x?-1:1,1.02,f<1))
+  const [x,y]=p[idx],[u,v]=p[idx+1];if(visible(x+(u-x)*t,y+(v-y)*t,54,72))layer(y+(v-y)*t,()=>{inkAgent(z,x+(u-x)*t,y+(v-y)*t,f===1?1:u<x?-1:1,1.02,f<1);if(f===1)spyGesture(z,u,v,clock()+acc)})
  }
 }

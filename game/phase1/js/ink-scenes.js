@@ -100,7 +100,7 @@ function inkAction(d,part,layer,at,fade,factor){
   }))
  }
  else if(k==='murmur'&&b.at==='square')draw(()=>wellMeeting(3,t,q));
- else return false;
+ else return otherAction(k,q,t,a,home,draw);
  return true
 }
 function warningSite(k){

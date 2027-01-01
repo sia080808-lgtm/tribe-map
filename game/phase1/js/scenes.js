@@ -70,6 +70,7 @@ function localTimeline(book,i){
  for(let j=st.log.length-1;j>=0;j--){
   const e=st.log[j];
   if(st.t-e.t>6)break;
+  if(e.kind==='sabotage'&&world.covert)continue;
   if(!e.t||e.id>world.lastId||e.kind==='war')continue;
   // Native trade, building and prayer already have actors. Plague and revolt
   // are marked shadow by the external engine but still carry their own scenes.
@@ -114,6 +115,7 @@ function currentScene(time=clock()+acc){
  if(!book)return null;
  const active=campaignScene(book,chosen,time);
  if(active)return active;
+ const now=publicScene(s,time);if(now)return now;
  if(book.town!==chosen){book.town=chosen;book.list=localTimeline(book,chosen)}
  const entry=book.list.find(x=>x.start<=time&&time<x.end);
  return entry?beatAt(entry.beats,entry.start,entry.end,time,entry):familyMoment(s,time);
@@ -132,7 +134,12 @@ function familyMoment(v,time){
  return {kind:e.kind,event,q,ph:'local',family:true,pt,a,b,beat:{k:e.kind,at:e.at,say:e.text,who:'folk'}}
 }
 function visibleStories(){
- const base=sceneBooks.get(world)?.spots||[],extra=[];
+ const base=(sceneBooks.get(world)?.spots||[]).filter(x=>x.k!=='sabotage'||!world.covert),extra=[];
+ for(const v of world.v){
+  const action=publicScene(v,clock()+acc);
+  if(action)base.push({at:v.i,k:'sabotage',pri:action.beat.k==='repair'?49:70,live:true,say:''})
+ }
+ base.sort((a,b)=>b.pri-a.pri);
  for(const v of world.v){
   const e=v.familyScene;
   if(!e||v.t<e.t||v.t>=e.t+4*beatSeconds||ruins.has(v))continue;

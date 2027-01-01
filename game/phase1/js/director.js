@@ -35,7 +35,8 @@ function updateCaption(){
  if(!panelName&&!bare&&!view&&(zoom>=1.6||director.origin)){
   const part=currentScene(),pt=part&&(part.pt||scenePlaces(estate())[part.beat.at]);
   const onScreen=pt&&Math.abs(pt[0]-cx)*sc*zoom<w/2&&Math.abs(pt[1]-cy-20)*sc*zoom<h/2;
-  if(performance.now()<director.until)line=director.intro;
+  if(part?.action)line='';
+  else if(performance.now()<director.until)line=director.intro;
   else if(part&&(onScreen||director.origin))line=part.beat.say;
   else if(!part&&director.shot?.spot?.k==='brewing'){
    const hint=stageHint(estate());
@@ -90,7 +91,16 @@ function intro(spot,t){
  director.intro=chronicleText(spot.say||'').replace(/부역/g,'영주를 위한 일').replace(/섭정이 다스린다/g,'다른 어른이 다스린다');
  director.until=t+Math.min(2300,1200+director.intro.length*25);
 }
+function followRaid(i){
+ setView(false,i,!!view);
+ director.origin={chosen:i,view:0};director.until=0;
+ director.shot={spot:{at:i,k:'sabotage',live:true},since:performance.now()};
+ $('directorOff').hidden=false;
+ const part=publicScene(s,clock()+acc);
+ if(part){[cx,cy]=part.pt;cy-=32;zoom=2.62;bound();render()}
+}
 function visitMark(spot){
+ if(spot.live)return followRaid(spot.at);
  setView(false,shotTown(spot));
  const part=currentScene();
  [cx,cy]=shotPoint(spot,part);cy-=28;zoom=2.16;bound();
@@ -127,7 +137,11 @@ function directorUpdate(t){
  if(shot?.spot?.k==='war'&&shotTown(shot.spot)!==chosen){
   setView(false,shotTown(shot.spot),false,true);part=currentScene()
  }
- const done=shot?.played&&(!part||(shot.war!=null?part.war!==shot.war:part.event!==shot.event));
+ const urgent=world.v.find(v=>v.incident&&!v.incident.struck&&clock()-v.incident.start<1.3);
+ if(urgent&&shot?.spot?.k!=='war'&&shot?.spot?.k!=='revolt'&&!shot?.spot?.live&&part?.ph!=='fight'&&part?.kind!=='revolt'){
+  D.recent.delete('sabotage/'+urgent.i);D.run=0;shot=null
+ }
+ const done=shot?.played&&(!part||(!part.action&&(shot.war!=null?part.war!==shot.war:part.event!==shot.event)));
  const waiting=shot?.spot?.k==='war'&&liveWar(shot.spot.war);
  if(!shot||age>=40000||(!waiting&&(done||(!shot.played&&age>=10000&&(!shot.spot||!part))))){
   if(shot?.spot)D.recent.set(spotKey(shot.spot),t+55000);
@@ -149,6 +163,6 @@ function directorUpdate(t){
   target=p?[p.x,p.y]:estate().square;
  }
  const ease=1-Math.exp(-dt*(shot.spot?Math.min(10,5*speed):2.4)/1000);
- zoom=tween(zoom,shot.spot?2.16:1.78,ease);
+ zoom=tween(zoom,part?.action?2.62:shot.spot?2.16:1.78,ease);
  cx=tween(cx,target[0],ease);cy=tween(cy,target[1]-30,ease);bound()
 }
