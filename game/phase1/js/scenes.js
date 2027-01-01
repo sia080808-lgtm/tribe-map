@@ -116,5 +116,30 @@ function currentScene(time=clock()+acc){
  if(active)return active;
  if(book.town!==chosen){book.town=chosen;book.list=localTimeline(book,chosen)}
  const entry=book.list.find(x=>x.start<=time&&time<x.end);
- return entry?beatAt(entry.beats,entry.start,entry.end,time,entry):null;
+ return entry?beatAt(entry.beats,entry.start,entry.end,time,entry):familyMoment(s,time);
+}
+
+// Small domestic scenes yield to military and political scenes. No simulation
+// events are replayed and opening a register never consumes a random number.
+function familyMoment(v,time){
+ const e=v.familyScene;
+ if(!e||time<e.t||time>=e.t+4*beatSeconds||ruins.has(v))return null;
+ const q=(time-e.t)/(4*beatSeconds);
+ const event='family/'+v.i+'/'+e.t;
+ const a=kin(v,e.a),b=kin(v,e.b);
+ const pt=e.at[0]==='h'&&e.at!=='hall'?
+  paths(estates[v.i]).snap(offset(estates[v.i].sites[e.at],0,25)):scenePlaces(estates[v.i])[e.at];
+ return {kind:e.kind,event,q,ph:'local',family:true,pt,a,b,beat:{k:e.kind,at:e.at,say:e.text,who:'folk'}}
+}
+function visibleStories(){
+ const base=sceneBooks.get(world)?.spots||[],extra=[];
+ for(const v of world.v){
+  const e=v.familyScene;
+  if(!e||v.t<e.t||v.t>=e.t+4*beatSeconds||ruins.has(v))continue;
+  extra.push({k:e.kind,at:v.i,pri:({walk:33,wedding:63,birth:45,farewell:40,petition:53})[e.kind],say:e.text})
+ }
+ // Several villages may celebrate on the same day. Leave the map quiet.
+ if(!extra.length)return base;
+ const best=extra.sort((a,b)=>b.pri-a.pri||(a.at+st.t)%7-(b.at+st.t)%7)[0];
+ return [...base,best].sort((a,b)=>b.pri-a.pri)
 }

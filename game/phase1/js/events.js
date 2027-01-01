@@ -1,10 +1,10 @@
 // Read the ledger even when there is no story. Never remove a driver or soldier in transit.
-function depart(v,n){
+function depart(v,n,caravan=[]){
   const wanted=Math.max(0,Math.min(n,count(v)-6));
   let moved=0;
   for(let i=count(v)-1;i>=0&&moved<wanted;i--){
     if(v.people[i].mission)continue;
-    v.people.splice(i,1);
+    caravan.push(leaveResident(v,v.people[i],"이주"));
     moved++;
   }
   return moved;
@@ -13,8 +13,8 @@ function settlePeople(i,n,from=-1){
   const dest=V(i);
   if(!dest||from===i)return;
   n=Math.max(0,Math.min(n,capacity(dest)-count(dest)));
-  if(from>=0)n=depart(V(from),n);
-  atVillage(i,()=>{for(let j=0;j<n;j++)person()});
+  const caravan=[];if(from>=0)n=depart(V(from),n,caravan);
+  atVillage(i,()=>{for(let j=0;j<n;j++)person(false,caravan[j])});
 }
 function applyFx(e){
   for(const f of e.fx){

@@ -120,6 +120,17 @@ function navigatorFor(d){
  for(let k=0;k<N;k++)if(free[k])for(const a of steps){
   if(!free[k+a])continue;
   if(Math.abs(a)!==1&&Math.abs(a)!==cols&&(!free[k+Math.sign(a)*cols]||!free[k+a-Math.sign(a)*cols]))continue;
+  // A bend can cross the last two pixels before a bridge even if both
+  // grid nodes are dry. Test the link itself at the three tidal crossings.
+  if(d.i===5){
+   const x=k%cols*10,y=Math.floor(k/cols)*10;
+   if(wetChannels.some(([u,v])=>Math.abs(y-v)<=30&&Math.abs(x-u)<126)){
+    const [endX,endY]=point(k+a);
+    let dry=true;
+    for(let j=1;j<20;j++)if(waterAt(5,x+(endX-x)*j/20,y+(endY-y)*j/20)){dry=false;break}
+    if(!dry)continue
+   }
+  }
   edges[8*k+degree[k]++]=k+a
  }
  const cells=new Uint16Array(N);

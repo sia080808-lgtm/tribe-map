@@ -10,12 +10,12 @@ let s;
 const landLimits=new WeakMap();
 const houseCount=v=>Object.keys(v.b).filter(k=>k[0]==='h'&&v.b[k]).length;
 const landLimit=v=>landLimits.get(v)??Infinity;
-const capacity=v=>Math.min(4*houseCount(v),landLimit(v));
+const capacity=v=>Math.min(housing(v),landLimit(v));
 const season=()=>Math.floor(s.t/24)%4,year=()=>Math.floor(s.t/96)+1,pop=()=>s.people.length,cap=()=>capacity(s),know=n=>s.lore>=techs[n][0],num=j=>s.people.filter(p=>p.job===j).length;
 function random(){s.seed=(1664525*s.seed+1013904223)>>>0;return s.seed/4294967296}
 function add(text,kind='생활'){s.log.unshift({text,kind,t:s.t});s.log.length=Math.min(180,s.log.length)}
-function person(child=false){
- const base=estate().square;let id=s.id++,p={id,home:s.i,name:givenName(s.i,id),x:base[0]-36+random()*72,y:base[1]-24+random()*48,job:9,phase:0,until:s.t+.2,child:child?s.t+96:0,born:s.t,work:0,aim:base,path:[base],task:'',action:''};[p.x,p.y]=paths(estate()).snap([p.x,p.y]);s.people.push(p);return p
+function person(child=false,migrant=null){
+ const base=estate().square;let id=s.id++,p={id,home:s.i,name:givenName(s.i,id),x:base[0]-36+random()*72,y:base[1]-24+random()*48,job:9,phase:0,until:s.t+.2,child:child?s.t+96:0,born:s.t,work:0,aim:base,path:[base],task:'',action:''};[p.x,p.y]=paths(estate()).snap([p.x,p.y]);s.people.push(p);if(s.families)receiveResident(s,p,child,migrant);return p
 }
 function start(seed,i,room){
  s={seed,i,stores:Array(8).fill(0),t:0,id:0,people:[],b:{h1:1,h2:1,h3:1},gold:16,food:48,wood:7,stone:2,order:81,lore:0,faith:0,crops:0,log:[],build:null,pray:null,bless:'',until:0,ritual:0,raid:null,feud:0,risk:0,miss:0,records:[],years:[],harvest:0,sold:0,hides:0,def:0,weather:'온화한 봄',factor:1,raidAt:250,history:[],hunger:0};
@@ -24,14 +24,15 @@ function start(seed,i,room){
  const d=estate();
  const starts=[...d.fields.slice(0,2),...d.homes.slice(0,3),d.wood,d.shrine,d.square,d.hall,d.ore];
  for(const pos of starts){const p=person();[p.x,p.y]=paths(d).snap(offset(pos,0,20))}
- plan();for(let p of s.people)assign(p)
+ initFamilies(s);plan();for(let p of s.people)assign(p)
 }
 function plan(){
  if(s.build||ruins.has(s))return;
  let n=pop(),b=s.b;
  const h=houseCount(s);
- let opts=[[n>=h*4-2&&h<estate().homes.length&&h*4<landLimit(s),'h'+(h+1)],[1,'barn'],[n>=11,'book'],[n>=12,'market'],[year()>=2||s.risk,'fence'],[know(2),'mill'],[know(3)&&n>=14,'wall'],[n>=16&&b.wall,'tower'],[know(4)&&n>=18,'forge']];
- let key=opts.find(([ok,k])=>ok&&!b[k])?.[1];s.goal=key||'';
+ const vacant=Object.keys(s.abandoned)[0],more=n>=housing(s)-2&&housing(s)<landLimit(s);
+ let opts=[[more&&(vacant||h<estate().homes.length),vacant||'h'+(h+1)],[1,'barn'],[n>=11,'book'],[n>=12,'market'],[year()>=2||s.risk,'fence'],[know(2),'mill'],[know(3)&&n>=14,'wall'],[n>=16&&b.wall,'tower'],[know(4)&&n>=18,'forge']];
+ let key=opts.find(([ok,k])=>ok&&(!b[k]||s.abandoned[k]))?.[1];s.goal=key||'';
  if(!key)return;
  let [name,,,w,r,g]=buildings[key],[x,y]=site(key);
  if(s.wood<w||s.stone<r||s.gold<g)return;
@@ -47,7 +48,7 @@ function assign(p){
  if(p.mission||nightShift(p))return;
  const d=estate(),fields=d.fields;let j=9,i=p.id,pt=around(d.square,84,39),f=season(),b=s.b,n=pop(),risk=s.food<n*1.6;
  p.phase=0;p.task='';p.job=-1;
- if(p.child>s.t){j=11;pt=around(d.square,127,52)}
+ if(p.child>s.t){j=11;pt=ageOf(p)<5?doorOf(s,p):around(d.square,127,52)}
  else if(s.raid&&num(8)<Math.min(8,Math.ceil(n*.35))){j=8;pt=front(d,-9-Math.floor(num(8)/3)*30,(num(8)%3-1)*26)}
  else if(s.council&&num(8)<s.council.guards&&!risk){j=8;pt=front(d,-25,num(8)*25-24)}
  else if(s.ritual>s.t&&num(7)<Math.min(6,Math.floor(n*.45))){j=7;pt=offset(d.shrine,-53+num(7)*23,27+num(7)%2*18)}
@@ -64,7 +65,7 @@ function assign(p){
  else if(f===3&&num(12)<2){j=12;pt=offset(d.barn,random()*42-21,24)}
  else if(f<2&&s.crops<n*6){j=0}
  else if(risk&&num(3)<6){j=3;pt=around(d.hunt,117,48)}
- else{let z=d.homes[Math.floor(random()*houseCount(s))];pt=offset(z,random()*60-30,14+random()*12)}
+ else{let z=p.house==="hall"?d.hall:site(p.house);pt=offset(z,random()*60-30,14+random()*12)}
  if(j===0){let o=num(0),a=fields[(o+Math.floor(i/4))%4];for(let k=0;k<9;k++){pt=[a[0]+random()*80-40,a[1]+random()*45-10];if(s.people.every(q=>q.job!==0||dist(q.aim,pt)>30))break;a=fields[(o+k)%4]}}
  p.job=j;walkTo(p,pt)
 }
@@ -81,7 +82,7 @@ function complete(p){
  if(j===3&&random()<(f===3?.6:.75)){s.food+=know(0)?5:4;s.hides=Math.min(60,s.hides+1);if(!s.firstHunt){s.firstHunt=true;add(p.name+' · 첫 사냥에서 고기와 가죽을 가져왔다.','사냥')}}
  if(j===4&&s.build&&p.task===s.build.key){
  let z=s.build;z.done++;
- if(z.done>=z.need){b[z.key]=1;s.build=null;s.order+=4;let title=buildings[z.key][0];add(title+' 완공'+(z.key[0]==='h'?' · 이제 '+cap()+'명까지 살 수 있다.':' · '+effects[z.key]),'건축')}
+ if(z.done>=z.need){b[z.key]=1;delete s.abandoned[z.key];delete s.emptySince[z.key];s.build=null;s.order+=4;let title=buildings[z.key][0];add(title+' 완공'+(z.key[0]==='h'?' · 이제 '+cap()+'명까지 살 수 있다.':' · '+effects[z.key]),'건축')}
  }
  if(j===14)change(s,s.i,2);
  if(j===6){learn(know(5)?2:1);p.notes=(p.notes||0)+1}
@@ -126,7 +127,7 @@ function turn(){
  if(s.b.market&&s.hides>=4){s.hides-=4;s.sold+=2;s.gold+=2}
  let cost=Math.max(1,Math.ceil(n*(f===0?1.45:1))-(salt?3:0)),missing=Math.max(0,cost-s.food);
  s.food=Math.max(0,s.food-cost);if(f===1&&s.food>n*2)s.food-=Math.ceil((s.food-2*n)*.25);s.order+=missing?-19:2;
- if(missing){s.hunger++;add('끼니가 모자라 사냥꾼을 더 보낸다.','흉년');if(s.hunger>=2&&pop()>6&&s.people.some(q=>!q.mission)){let p=s.people.splice(s.people.findLastIndex(q=>!q.mission),1)[0];add(p.name+' 일가가 먹을 것을 찾아 떠났다.','이주')}}
+ if(missing){s.hunger++;add('끼니가 모자라 사냥꾼을 더 보낸다.','흉년');if(s.hunger>=2&&pop()>6&&s.people.some(q=>!q.mission)){let p=s.people.findLast(q=>!q.mission);leaveResident(s,p,"이주");add(p.name+' 주민이 먹을 것을 찾아 떠났다.','이주')}}
  else s.hunger=0;
  if(f===0){
  let lack=Math.max(0,Math.ceil(n/3)-s.wood);s.wood=Math.max(0,s.wood-Math.ceil(n/3));s.order-=lack*3;
@@ -137,11 +138,8 @@ function turn(){
  else if(f===2){add('황금빛 이삭이 고개를 숙인다. 추수가 시작됐다.','가을')}
  else {add('첫눈이 내렸다. 가을에 거둔 곡식은 '+s.harvest+'이다.','겨울');s.crops=0}
  recover(s,f);
- if(!ruins.has(s)&&(f===0||f===2)){
- if(f===0&&year()>17&&pop()>=28){let old=s.people.splice(s.people.findIndex(q=>!q.mission),1)[0];add(old.name+'의 삶을 기록관에 남겼다.','추모');s.order=Math.max(0,s.order-6)}
- if(pop()<cap()&&s.food>=n*1.15&&s.order>=38){let p=person(f===0);add(p.name+(f===0?' · 새 생명이 태어났다.':' · 새 주민이 마을에 정착했다.'),'인구')}
- else if(n>cap()||(n===cap()&&n<landLimit(s)&&houseCount(s)<estate().homes.length))s.order-=6;
- }
+ seasonsOfLife(s,f);
+ if((f===0||f===2)&&!ruins.has(s)&&n>cap())s.order-=6;
  if(f===3&&s.food>n*2&&s.order<75){s.food-=n;s.order+=10;add('긴 식탁을 차리고 이웃과 겨울 음식을 나눴다.','잔치')}
  if(f===3)for(let p of s.people)if(p.job===0&&p.phase!==2&&!p.mission)assign(p);
  if((year()>=2&&random()<.26||s.order<45)&&s.feud<=s.t&&s.t-s.miss>78){

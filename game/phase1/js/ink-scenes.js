@@ -141,3 +141,28 @@ function stageWarning(d,layer,factor,mix){
   }
  }))
 }
+function familyActors(d,part,layer,factor,mix){
+ const [x,y]=part.pt,q=part.q,t=clock()+acc;
+ if(!sceneLevel(chosen,part.pt,factor))return;
+ if(part.kind==='farewell'){
+  paintActors(d,{...part,beat:{k:'mourn',who:'folk',at:'church'}},layer,factor,zoom<1.6?1:2);
+  return
+ }
+ layer(y+4,()=>local(x,y,1,()=>{
+  c.globalAlpha*=smooth(0,.08,q)*(1-smooth(.90,1,q));
+  const gap=part.kind==='birth'?22:part.kind==='wedding'?16+37*(1-smooth(.08,.58,q)):18;
+  if(part.kind==='walk')c.translate((q-.5)*104,0);
+  for(const [p,side] of [[part.a,-1],[part.b,1]])if(p){
+   if(side===1)c.globalAlpha*=.4+.6*mix;
+   const walking=part.kind==='walk'||part.kind==='wedding'&&q<.52;
+   if(walking)villager({...p,job:9,phase:0,dir:part.kind==='walk'?1:-side,x:side*gap,y:side*2});
+   else likeness(p,side*gap,0,1,t,side===1)
+  }
+  if(part.kind==='birth'){
+   c.rotate(.07*sin(3*t));path('M-14 -17L15 -17L11 -5H-11ZM-15 -6Q0 5 16 -6',2,paper);
+   path('M-10 -18Q-6 -29 0 -18M1 -18Q5 -22 11 -18',1.6,paper)
+  }else if(part.kind==='wedding'&&q>.52){
+   path('M-4 -43L-9 -49M0 -46V-54M5 -43L11 -48',1.9)
+  }
+ }))
+}

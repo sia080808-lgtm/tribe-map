@@ -64,7 +64,7 @@ function dispatch(r,a,b,g){
 function arrive(r){
  let {a,b,g,n,fee}=r.trip,u=V(a),v=V(b);
  const proceeds=fee+Number(activeLaw(u,'fair'));
- u.gold+=proceeds;u.sold+=proceeds;u.exported++;v.imported++;change(v,g,n);
+ u.gold+=proceeds;u.sold+=proceeds;u.exported++;v.imported++;v.source=a;change(v,g,n);
  release(u,'cart',r.id);
  r.trip=null;r.last=clock();world.trades++;
  broadcast(villages[a]+' → '+villages[b]+' · '+items[g]+' '+n+' / 금화 '+proceeds,'교역',a,b);
@@ -125,6 +125,9 @@ function finish(r){
  loser.gold-=gold;winner.gold+=gold;loser.food-=grain;winner.food+=grain;
  loser.order=Math.max(0,loser.order-12);winner.order=Math.min(100,winner.order+6);
  if(held)v.def++;
+ for(const p of winner.people)if(held?p.job===8:p.mission==='army'){
+  p.renown=Math.min(40,p.renown+8);p.coins+=2;noteLife(p,held?'마을을 지켜 믿음을 얻었다.':'원정에서 공을 세웠다.',winner.t)
+ }
  for(const side of [u,v])side.council.drill=Math.max(0,side.council.drill-(side===loser?3:1));
  recall(r);world.fights++;
  broadcast(villages[winner.i]+(held?' 방어 성공':' 승전')+' · 금화 '+gold+(grain?'과 식량 '+grain:'')+' 획득','전투',a,b);
@@ -143,7 +146,7 @@ function worldTick(){
    if(r.war&&clock()>=r.war.arrive&&!V(r.war.b).raid)clash(r);
    if(r.war&&clock()>=r.war.end)finish(r);
  }
- if(Math.round(clock()*10)%80===0)advanceMonth();
+ if(Math.round(clock()*10)%80===0){for(const v of world.v)moveOn(v);advanceMonth()}
  if(world.pending.length)dispatchPending();
  nightEvent();
  if(!curfew(clock())&&clock()>=world.nextSale){exchange();world.nextSale=clock()+5}

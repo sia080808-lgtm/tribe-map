@@ -13,7 +13,7 @@ const houses=[
 const villages=houses.map(h=>h.name);
 const oldCulture={},marksByCulture={};
 const oldWords=new Map(),oldPeople=new Map();
-const peopleNames=('앨리스 존 마거릿 윌 시실리 토머스 아녜스 헨리 마틸다 랠프 이디스 로버트 엘런 휴 조앤 월터 캐서린 사이먼 메리 니컬러스 앤 길버트 로즈 피터 에마 로저 이저벨 필립 엘리너 제프리 모드 루크 베아트리스 마틴 루시 스티븐 마저리 데이비드 크리스티나 리처드 앨리슨 잭 줄리언 줄리애나 오언 에드먼드 클레어 윌리엄 에바 애덤').split(' ');
+const peopleNames=('앨리스 존 마거릿 윌 시실리 토머스 아녜스 헨리 마틸다 랠프 이디스 로버트 엘런 휴 조앤 월터 캐서린 사이먼 메리 니컬러스 앤 길버트 로즈 피터 에마 로저 이저벨 필립 엘리너 제프리 모드 루크 베아트리스 마틴 루시 스티븐 마저리 데이비드 크리스티나 리처드 앨리슨 잭 줄리애나 줄리언 엘리자베스 에드먼드 클레어 윌리엄 에바 애덤').split(' ');
 const welshNames=('그웬 이오안 엘렌 리스 앙하라드 마독 말리 다비드 네스트 모건 시안 오웨인 그웬리안 이드리스 카트린 귀온 데두 이반 메리 그리피드 로우리 카독 에파 러웰린 안네스트 마레디드 엘린 이오르웨르스 딜리스 에이니온 엘리드 로빈 그웬다 카라독 시빌 하웰 모디 이오르스 엘리스 토모스 자넷 휴 에바 이포르 마르그레드 로저 그웬돌린 에딘').split(' ');
 function givenName(i,id){
  const pool=i===2||i===6?welshNames:peopleNames;

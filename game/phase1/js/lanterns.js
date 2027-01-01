@@ -40,8 +40,8 @@ function twilight(map,visible){
  }else{
   const d=estate(),i=chosen;
   for(const [key,[x,y]] of Object.entries(d.sites)){
-   if(!s.b[key]||key[0]!=='h'||!visible(x,y,60,64))continue;
-   const n=Number(key.slice(1)),occupied=s.people.some(p=>sleeping(p)&&p.id%houseCount(s)===n-1);
+   if(s.abandoned[key]||!s.b[key]||key[0]!=='h'||!visible(x,y,60,64))continue;
+   const n=Number(key.slice(1)),occupied=s.people.some(p=>sleeping(p)&&p.house===key);
    if(!occupied&&n%2===0)continue;
    const [dx,dy]=i===5?[12,-26]:i===3?[13,-14]:i===2?[23,-11]:[13,-12];
    candle(x+dx,y+dy,31+sin(t*2+n)*2,5.7,5.6)

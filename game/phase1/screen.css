@@ -126,3 +126,30 @@
 #main #directorOff{right:2.1%;top:calc(var(--bar) + .7em);min-height:2.6em;padding:0 .6em;pointer-events:auto}
 #main #sceneCaption[hidden],#main #directorOff[hidden]{display:none}
 #main #directorToggle{margin:.45em 0;border-bottom:1px solid var(--rule)}
+
+/* An open register. Turning a page does not move the village camera. */
+#main #pane.book{width:100%;padding:1.15em 4%;font-size:clamp(13px,1.04em,19px);outline:0}
+#main.tiny #pane.book{font-size:12px;padding:.9em 3%}
+#pane.book h2{padding-bottom:.5em}
+#pane.book h3{margin:.85em 0 .28em}
+#pane.book h3:first-child{margin-top:.28em}
+.spread{display:grid;grid-template-columns:54% 46%;clear:both}
+.spread>div{min-width:0}
+.spread .roster{border-left:1px solid var(--rule);padding:.4em 0 0 6%}
+.engraving{padding:.4em 5% 0 0}
+.engraving:has(canvas){align-self:start;position:sticky;top:0}
+.engraving canvas{display:block;width:100%;height:auto;max-height:calc(100vh - 10em);object-fit:contain}
+.moonlit .engraving canvas,.moonlit .roomMember canvas{filter:invert(1);mix-blend-mode:screen}
+.engraving p,.engraving>small{display:block;text-align:center}
+.engraving nav,.bookNav,.personRow{display:flex;align-items:center;gap:.6em;justify-content:space-between}
+.engraving nav{color:var(--muted);font-size:.94em}
+.engraving nav button{min-height:2em;font-size:1.45em;padding:0 .65em;color:var(--stroke)}
+.personRow{border-bottom:1px solid var(--rule)}
+#pane .personRow .row{border:0;gap:.25em;min-height:3.2em}
+.personRow button+button{flex-shrink:0;color:var(--red);font-size:.86em}
+.triptych{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;font-size:.85em;color:var(--muted);margin-bottom:.7em}
+#main .book .row{min-height:2.9em;word-break:keep-all;gap:.3em}
+
+.roomMember{display:flex;align-items:center;gap:.52em;border-bottom:1px solid var(--rule)}
+.roomMember canvas{width:2.46em;height:auto;flex-shrink:0}
+#main #pane .roomMember .row{border:0;min-height:3.45em}

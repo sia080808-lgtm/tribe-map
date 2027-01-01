@@ -35,6 +35,9 @@ function build(k){
  if(k==='tower')return local(x,y,1,()=>path('M-18 1L-12 -57L13 -57L18 0M-17 -6L11 -52M14 -6L-12 -52M-16 -54L-16 -75L16 -75L16 -54Z M-23 -74L0 -95L23 -75Z M-6 -64L6 -65',2,paper))
  if(k==='market')return local(x,y,1,()=>{path('M-32 -34L-31 0M30 -35L29 -1M-35 -16L34 -16L34 0L-35 0Z M-38 -31L-26 -51L26 -51L38 -31Z',1.9,paper);for(let j=-3;j<=3;j++)line([j*10,-32,j*7,-50],j%2?4:1);for(let j=-2;j<3;j++)dot(j*9,-19,3.7)})
  if(k[0]==='h'){
+  if(s.abandoned[k])return local(x,y,1,()=>path('M-34 0V-25L-13 -38L-8 -22L7 -15L16 -30L31 -20L33 -2ZM-33 -19L-8 -3M-8 -18L-27 1M12 -14L19 -8L12 -3',2,paper));
+  if(capacities[k]===2)return croft(x,y,.65);
+  if(capacities[k]>=6)return manor(x,y,capacities[k]===8?.8:.68);
   if(chosen===2)return croft(x,y,.91);
   if(chosen===3)return lodge(x,y,.82);
   if(chosen===5)return stilts(x,y,.96);
@@ -91,7 +94,7 @@ function localRender(factor){
   layer(y,()=>{
    if(k==='mill')blade(x,y);
    else build(k);
-   if(k[0]==='h'&&(season()===3||k==='h1'||k==='h3'))smoke(x+12,y-(chosen===5?59:chosen===3?54:52));
+   if(k[0]==='h'&&!s.abandoned[k]&&occupants(s,k).length&&(season()===3||k==='h1'||k==='h3'))smoke(x+12,y-(chosen===5?59:chosen===3?54:52));
    if(k==='tower')flag(...offset(d.tower,0,-95),s.t,.77)
   })
  }
@@ -110,6 +113,7 @@ function localRender(factor){
  stageActors(d,part,layer,factor,mix,battle);
  for(const p of figures()){
   if(!visible(p.x,p.y-24,72,58))continue;
+  if(part?.family&&focus!==p.id&&(part.a?.uid===p.uid||part.b?.uid===p.uid))continue;
   const near=battle?.active&&dist([p.x,p.y],d.gate)<102;
   if(near&&mix===1&&p.job===8&&p.id!==focus)continue;
   layer(p.y,()=>{c.save();if(near&&p.id!==focus)c.globalAlpha*=1-(p.job===8?1:.69)*mix;villager(p);c.restore()})
@@ -123,7 +127,7 @@ function localRender(factor){
  for(let i=0;i<190;i++){let x=(i*71.42+sin(i*31)*7+sin(s.t+i)*15)%W,y=(i*i*71.37+s.t*29)%H;if(visible(x,y,3,3)){c.globalAlpha=.3;dot(x,y,1.9,'#797e82')}}
  c.globalAlpha=1}
  twilight(false,visible);
- if(focus>=0){let p=s.people.find(p=>p.id===focus);if(p&&!sleeping(p)){p=interpolate(p);c.textAlign='center';c.font='21px Book';c.fillStyle=paper;c.fillRect(p.x-101,p.y-85,202,32);c.fillStyle=ink;c.fillText(p.name+' · '+duty(p),p.x,p.y-62,196)}}
+ if(focus>=0){let p=s.people.find(p=>p.id===focus);if(p&&!p.station){p=indoors(s,p)?{...p,x:doorOf(s,p)[0],y:doorOf(s,p)[1]-25}:interpolate(p);c.textAlign='center';c.font='21px Book';c.fillStyle=paper;c.fillRect(p.x-101,p.y-85,202,32);c.fillStyle=ink;c.fillText(p.name+' · '+duty(p),p.x,p.y-62,196)}}
 }
 function bound(){cx=limit(cx,W/(2*zoom),W-W/(2*zoom));cy=limit(cy,H/(2*zoom),H-H/(2*zoom))}
 function resize(){

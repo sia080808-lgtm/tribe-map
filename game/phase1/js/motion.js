@@ -20,7 +20,7 @@ function interpolate(p){
 function figures(){
  const list=[];
  for(const person of s.people){
-  if(person.station||sleeping(person))continue;
+  if(person.station||indoors(s,person))continue;
   const p=interpolate(person);
   // At map scale a party on one spot shares an outline. Keep the followed actor visible.
   if(zoom<1.4&&p.id!==focus&&p.job!==8&&list.some(a=>Math.abs(a.x-p.x)<10&&Math.abs(a.y-p.y)<11))continue;
@@ -121,9 +121,9 @@ function villager(p){
     line([d*4,-9,x,y,x+2.7,y],2.35)
    }
    c.translate(0,-Math.abs(step)*2);
-   c.rotate(chop?-.13+.54*swipe:f&&j===0?.16+.4*swipe:j===5?.13:step*.025)
+   c.rotate((p.uid&&ageOf(p)>=60?.17:0)+(chop?-.13+.54*swipe:f&&j===0?.16+.4*swipe:j===5?.13:step*.025))
   }
-  civilian(p.home,p.id);
+  dressResident(p,zoom>=1.6);
   if(pr){line([-6,-20,4,-14,12,-23,7,-20,11,-16],2.1);return}
   line([-6,-22,-12,-14+step*3],1.95);
   if(p.phase===2&&j!==5){

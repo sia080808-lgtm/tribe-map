@@ -33,7 +33,7 @@ function updateCaption(){
  const el=$('sceneCaption');if(!el)return;
  let line='';
  if(!panelName&&!bare&&!view&&(zoom>=1.6||director.origin)){
-  const part=currentScene(),pt=part&&scenePlaces(estate())[part.beat.at];
+  const part=currentScene(),pt=part&&(part.pt||scenePlaces(estate())[part.beat.at]);
   const onScreen=pt&&Math.abs(pt[0]-cx)*sc*zoom<w/2&&Math.abs(pt[1]-cy-20)*sc*zoom<h/2;
   if(performance.now()<director.until)line=director.intro;
   else if(part&&(onScreen||director.origin))line=part.beat.say;
@@ -48,7 +48,7 @@ function updateCaption(){
 }
 function spotMarks(){
  const used=new Set(),marks=[];
- for(const spot of sceneBooks.get(world)?.spots||[]){
+ for(const spot of visibleStories()){
   if(used.has(spot.at)||!towns[spot.at])continue;
   used.add(spot.at);
   const [x,y]=towns[spot.at];
@@ -81,7 +81,7 @@ function shotTown(spot){
 }
 function shotPoint(spot,part){
  const d=estate(),places=scenePlaces(d);
- if(part)return places[part.beat.at]||places.square;
+ if(part)return part.pt||places[part.beat.at]||places.square;
  if(spot.k==='brewing')return places[warningSite(stageHint(d)?.k||spot.what)];
  if(spot.k==='works'&&s.build)return [s.build.x,s.build.y];
  return places[({war:'gate',garrison:'gate',works:'site',ruin:'hall',succ:'hall',peace:'hall',famine:'barn',faith:'church'})[spot.k]]||places.square;
@@ -98,18 +98,18 @@ function visitMark(spot){
  render()
 }
 function beginShot(t){
- const D=director,spot=selectSpot(sceneBooks.get(world)?.spots||[],t);
+ const D=director,spot=selectSpot(visibleStories(),t);
  if(!D.origin)D.origin={view,chosen};
  $('directorOff').hidden=false;
  D.shot={spot,since:t};D.until=0;
  if(!spot){
   // Follow a real villager between stories, never issue them an order.
   D.run=0;
-  const town=world.v.find(v=>v.i===chosen&&v.people.some(p=>!p.station&&!sleeping(p)))||
-   world.v.find(v=>v.people.some(p=>!p.station&&!sleeping(p)));
+  const town=world.v.find(v=>v.i===chosen&&v.people.some(p=>!p.station&&!indoors(v,p)))||
+   world.v.find(v=>v.people.some(p=>!p.station&&!indoors(v,p)));
   const i=town?.i??chosen;
   if(view||chosen!==i)setView(false,i,!!view,true);
-  D.shot.resident=s.people.find(p=>!p.station&&!sleeping(p))?.id;
+  D.shot.resident=s.people.find(p=>!p.station&&!indoors(s,p))?.id;
   return
  }
  D.run=spot.k===D.kind?D.run+1:1;D.kind=spot.k;
@@ -145,7 +145,7 @@ function directorUpdate(t){
   }
   target=shotPoint(shot.spot,part)
  }else{
-  const p=s.people.find(p=>p.id===shot.resident&&!p.station&&!sleeping(p));
+  const p=s.people.find(p=>p.id===shot.resident&&!p.station&&!indoors(s,p));
   target=p?[p.x,p.y]:estate().square;
  }
  const ease=1-Math.exp(-dt*(shot.spot?Math.min(10,5*speed):2.4)/1000);

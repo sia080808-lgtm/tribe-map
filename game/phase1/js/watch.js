@@ -36,13 +36,17 @@ function nightRand(){
 }
 function sleeping(p){return p.job===15&&p.phase===1}
 function doorOf(v,p){
- const homes=Object.keys(v.b).filter(k=>k[0]==='h');
- return offset(estates[v.i].sites[homes[p.id%homes.length]],v.i===3?-22:-16,16)
+ const d=estates[v.i],base=p.house==='hall'?d.hall:d.sites[p.house];
+ return offset(base,v.i===3?-22:-16,16)
+}
+function wakeAt(p){
+ const residents=occupants(s,p.house),slot=residents.indexOf(p);
+ return 36+(p.house==='hall'?0:Number(p.house.slice(1))%4)*.23+slot*.42
 }
 function nightShift(p){
  const a=dayTime(s.t),d=estate();
  if(s.raid||s.raidAt-s.t<6||p.mission)return false;
- if(a<21+(p.id%7)*.37||a>=36+(p.id%6)*.53)return false;
+ if(a<21+(p.id%7)*.37||a>=wakeAt(p))return false;
  // Finish bringing the harvest home before going indoors.
  if(p.phase===2&&p.path.length&&[0,1,2,3].includes(p.job))return false;
  const quota=Math.max(1,s.council?.guards||0);
@@ -58,7 +62,7 @@ function nightShift(p){
 function watchTick(p,a){
  if(p.mission)return false;
  if(p.job===15){
-  if(s.raid||s.raidAt-s.t<6||a<19||a>=36+(p.id%6)*.53){assign(p);return true}
+  if(s.raid||s.raidAt-s.t<6||a<19||a>=wakeAt(p)){assign(p);return true}
   return sleeping(p)
  }
  if(a>=21&&a<36&&p.job!==8&&a>=21+(p.id%7)*.37){

@@ -20,7 +20,7 @@ function date(t){
 const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 function notice(x){flash=x;flashUntil=performance.now()+3200;hud()}
 function hide(){readingPane('');panelName='';$('pane').hidden=true;focus=-1;save();hud();render()}
-function duty(p){return sleeping(p)?'취침 중':p.job===8&&darkAt(clock())?'야간 순찰':jobs[p.job]}
+function duty(p){return sleeping(p)?'취침 중':indoors(s,p)?'집 안':p.job===8&&darkAt(clock())?'야간 순찰':jobs[p.job]}
 function hud(){
  lightHUD();
  let scope=view?'atlas':'town';
@@ -76,9 +76,13 @@ function planDetails(z){
   (p.env.length?'<br>'+p.env.map(k=>conditions[k]).join(' '):'')+'</p>';
 }
 function openPane(k,extra=''){
- readingPane(k);panelName=k;$('pane').hidden=false;$('pane').scrollTop=0;
+ readingPane(k);panelName=k;
+ $('pane').classList.toggle('book',['room','bio','fashion','folks'].includes(k)||k==='home'&&extra==='hall');$('pane').hidden=false;$('pane').scrollTop=0;
  let t='',name='',b=s.b;
- if(k==='sundial'||k==='older'){name='야간 기록';t=watchBook(k==='older')}else if(/^(affairs|sealed|agent[0-9]+|(?:rule|forces|spies)[0-6])$/.test(k)){[name,t]=legislature(k)}else if(k==='atlasList'){
+ if(k==='room'||k==='home'&&extra==='hall')[name,t]=roomShelf(extra);
+ else if(k==='bio')[name,t]=personalPage(extra);
+ else if(k==='fashion')[name,t]=fashionPage();
+ else if(k==='sundial'||k==='older'){name='야간 기록';t=watchBook(k==='older')}else if(/^(affairs|sealed|agent[0-9]+|(?:rule|forces|spies)[0-6])$/.test(k)){[name,t]=legislature(k)}else if(k==='atlasList'){
  name='일곱 영지';
  t='<small>1380년 3월 개막 · 잉글랜드 서부와 웨일스의 경계</small><p>와이강과 세번강 하구에서 영감을 얻은 가상의 일곱 영지입니다. 영주와 수비대는 같은 문장을 쓰고 주민은 지역에 따라 다른 옷을 입습니다.</p>';
  t+=button('directorToggle',director.enabled?'감독 카메라 끄기':'감독 카메라 켜기')+'<small>20초 동안 손을 떼면 볼 만한 곳을 찾아갑니다. 화면을 만지면 멈춥니다.</small>';
@@ -113,6 +117,7 @@ function openPane(k,extra=''){
  const h=houses[chosen],lord=houses[armsOf(chosen)];
  t='<small>'+h.en+'　·　'+estate().name+'　·　'+esc(s.weather)+'　·　평온 '+s.order+'</small>';
  t+='<div class="roll"><canvas width="354" height="152" data-plate="'+chosen+'"></canvas><span>'+lord.device+' 문장<small>'+h.dress+'</small><small>통치자 · 주민 · 수비대</small></span></div>';
+ t+=row('성 안 보기','주인과 무기고　›','roomhall')+row('옷과 장신구','유행 살펴보기　›','fashion');
  t+=row('영지 정무','평의회 · 경비 · 첩보　›','rule'+chosen);
  t+='<p>'+(ruins.has(s)?'마을이 불탔어요. 남은 사람들이 함께 버티고 있어요.':h.story)+'</p>';
  const ruler=leader(chosen);
@@ -128,7 +133,7 @@ function openPane(k,extra=''){
  if(next&&!ruins.has(s)){let [label,x,y,w,r,g]=buildings[next];t+='<h3>'+label+(s.build?' 공사 중':' 건축 준비')+'</h3><p>'+(s.build?'공정 '+s.build.done+' / '+s.build.need:'필요한 자재　나무 '+w+' · 돌 '+r+' · 금화 '+g)+'</p>'}
  t+='<h3>마을 시설</h3><p>민가 '+houseCount(s)+'채 · '+(Object.keys(b).filter(j=>j[0]!=='h').map(j=>buildings[j][0]).join(' · ')||'성채 · 예배당')+'</p>'+wide('archive','기술과 기록')+wide('continent','세계 지도 보기')
  }else if(k==='folks'){
- name='마을 사람들';t='<small>지금 '+pop()+'명이 살아요. '+(pop()>cap()?(pop()-cap())+'명이 살 자리가 모자라요.':cap()===pop()?'지금은 빈자리가 없어요.':(cap()-pop())+'명이 더 살 수 있어요.')+'</small><p>집에는 모두 '+(houseCount(s)*4)+'명이 살 수 있어요. 이 땅에서 먹고살 수 있는 사람은 '+landLimit(s)+'명이에요.</p><p>이름을 누르면 그 주민을 따라갑니다.</p>'+s.people.map(p=>row(esc(p.name),duty(p)+'　›','watch'+p.id)).join('')
+ [name,t]=residentsPage();
  }else if(k==='archive'){
  name='기록 보관소';t='<small>'+(s.b.book?'기록관 운영 중':'구전으로 전하는 시대')+'　·　지식 '+s.lore+'</small><p>계절이 바뀌면 경험이 쌓입니다. 기록관이 생기면 서기가 마을의 일을 글로 남겨 기술 발전을 앞당깁니다.</p>';
  t+=techs.map(([v,n,d])=>'<div class=log>'+n+'　'+(s.lore>=v?'습득':s.lore+' / '+v)+'<small>'+d+'</small></div>').join('')+'<h3>해마다 남긴 기록</h3>'+(s.years.map(y=>'<p>'+esc(y)+'</p>').join('')||'<p>첫 겨울을 기다리고 있습니다.</p>')+s.records.map(([a,u])=>'<div class=log><small>'+date(a)+'</small>'+esc(u)+'</div>').join('')
@@ -144,26 +149,35 @@ function openPane(k,extra=''){
  }else if(k==='new'){name='새 세계 시작';t='<p>현재 일곱 마을의 주민과 연대기가 모두 사라집니다. 처음부터 시작할까요?</p>'+wide('reset','새로 시작','dark')+wide('home','돌아가기')}
  else if(k==='place'){name=extra==='farm'?'밀밭':extra==='bridge'?estate().entrance:buildings[extra][0];t='<p>'+(extra==='farm'?'봄과 여름에 씨를 뿌리고 가을에 거둡니다. 밭의 이삭 '+s.crops+' · 올해 수확 '+s.harvest:extra==='bridge'?'교역 수레와 원정대가 드나드는 길목입니다. 침입자가 보이면 주민들이 이곳에 모입니다. 방어 성공 '+s.def+'회.':extra[0]==='h'?'한 집에 네 명이 삽니다. 봄에는 아기가 태어나고 가을에는 새 주민을 맞습니다.':effects[extra])+'</p>'+wide('home','마을 살펴보기')}
  $('content').innerHTML='<h2>'+name+'</h2>'+t;
+ paintRegister();
  for(const el of $('content').querySelectorAll('[data-plate]'))insigniaCanvas(el,Number(el.dataset.plate));
  hud();render()
 }
 function watch(id){hide();focus=id;zoom=1.85;follow();hud()}
-function follow(){let p=s.people.find(p=>p.id===focus);if(p)p=interpolate(p);if(p?.station){focus=-1;setView(true);return}if(p){cx=p.x;cy=p.y-42;bound()}else focus=-1}
+function follow(){let p=s.people.find(p=>p.id===focus);if(p&&indoors(s,p)){[cx,cy]=doorOf(s,p);cy-=44;bound();return}if(p)p=interpolate(p);if(p?.station){focus=-1;setView(true);return}if(p){cx=p.x;cy=p.y-42;bound()}else focus=-1}
 function tap(x,y){
  if(panelName){hide();return}
  if(bare)return;
- let pt=[cx+(x-w/2)/sc/zoom,cy+(y-h/2)/sc/zoom],near=s.people.filter(p=>!p.station&&!sleeping(p)).map(p=>[p.id,dist(pt,[p.x,p.y-16])]).sort((a,b)=>a[1]-b[1])[0];
+ let pt=[cx+(x-w/2)/sc/zoom,cy+(y-h/2)/sc/zoom],near=s.people.filter(p=>!p.station&&!indoors(s,p)).map(p=>[p.id,dist(pt,[p.x,p.y-16])]).sort((a,b)=>a[1]-b[1])[0];
  const d=estate();
+ if(dist(pt,offset(d.hall,0,-54))<70)return openPane('home','hall');
+ for(const k of homeKeys(s))if(dist(pt,offset(site(k),0,-29))<36)return openPane('room',k);
  if(!darkAt(clock())&&leader(chosen).seat===chosen&&dist(pt,offset(stewardPosition(d),0,-25))<25)return openPane('home');
  if(dist(pt,offset(d.shrine,0,-30))<48)return openPane('pray');
- if(near&&near[1]<31)return focus===near[0]?(focus=-1,zoom=1,bound(),hud()):watch(near[0])
- if(dist(pt,offset(d.hall,0,-54))<74)return openPane('home');
+ if(near&&near[1]<31)return openPane('bio',s.people.find(p=>p.id===near[0]))
+ if(dist(pt,offset(d.hall,0,-54))<74)return openPane('home','hall');
  if(dist(pt,d.touch)<48||dist(pt,d.gate)<34)return openPane('place','bridge');
  if(d.fields.some(f=>dist(pt,f)<63))return openPane('place','farm')
- for(let k of Object.keys(s.b)){let [x,y]=site(k);if(dist(pt,[x,y-(k==='tower'||k==='mill'?49:25)])<(k==='tower'||k==='mill'?53:38))return openPane(k==='book'?'archive':'place',k)}
+ for(let k of Object.keys(s.b)){let [x,y]=site(k);if(dist(pt,[x,y-(k==='tower'||k==='mill'?49:25)])<(k==='tower'||k==='mill'?53:38))return openPane(k==='book'?'archive':k[0]==='h'?'room':'place',k)}
  focus=-1;zoom=1;bound();hud()
 }
 function command(k){
+ if(k.startsWith('relative')){
+  const [i,id]=k.slice(8).split('-').map(Number);
+  setView(false,i,false);return openPane('bio',s.people.find(p=>p.id===id))
+ }
+ if(k.startsWith('room'))return openPane('room',k.slice(4));
+ if(k.startsWith('bio'))return openPane('bio',s.people.find(p=>p.id===+k.slice(3)));
  if(k==='directorOff'||k==='directorToggle'){
   setDirectorEnabled(k!=='directorOff'&&!director.enabled);
   if(panelName)hide();
@@ -215,6 +229,7 @@ function loop(t){
  acc+=elapsed*speed;while(acc>=.1){animateTick();acc-=.1}
  if(t-lastSave>4200)save();
  }
+ if(panelName&&$('roomPlate'))paintRoom(t/1000);
  if(focus>=0)follow();
  directorUpdate(t);
  if(Math.floor(prev*2)!==Math.floor(s.t*2)||main.classList.contains('moonlit')!==(darkness(clock()+acc)>.78))hud()
