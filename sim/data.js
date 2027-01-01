@@ -41,6 +41,8 @@ D.GOODS = {
   furs:   { n: '모피',   base: 8,  k: 1.5 },
   spice:  { n: '향신료', base: 20, k: 0.6 },
   horse:  { n: '말',     base: 15, k: 1 },
+  herb:   { n: '약초',   base: 5,  k: 2 },
+  stone:  { n: '석재',   base: 3,  k: 5 },
 };
 
 // 새 지식. 교역과 성직자를 따라 이웃으로 퍼진다
@@ -73,7 +75,7 @@ D.CULTURE = {
 
 // 지방 18곳. x,y는 관전 화면 좌표(1000x640). cleared 일군 밭, arable 일굴 수 있는 한계, past 풀밭이 먹이는 짐승 수
 const P = (id, n, x, y, ter, owner, o = {}) => ({ id, n, x, y, ter, owner, fort: 0, cleared: 40, arable: 80, wood: 20, past: 120, sheep: 30, pigs: 30, horses: 4, bu: 0, cl: 2,
-  granary: 0, mill: 0, market: 0, shrine: 0, iron: 0, salt: 0, vine: 0, spice: 0, ...o });
+  granary: 0, mill: 0, market: 0, shrine: 0, iron: 0, salt: 0, vine: 0, spice: 0, herb: 0, stone: 0, ...o });
 D.PROV = [
   P(0,  '고깔 마을',        480, 330, 'river',    0,  { fort: 1, cleared: 105, arable: 160, wood: 30, sheep: 60, pigs: 80, horses: 6, bu: 30, cl: 8, granary: 1, mill: 1, market: 1, shrine: 1 }),
   P(1,  '참나무 언덕',      300, 360, 'forest',   0,  { cleared: 36, arable: 90, wood: 80, sheep: 20, pigs: 140, cl: 6, shrine: 2 }),
@@ -124,6 +126,55 @@ D.LORDS = [
   L(12, 'turban', '계피',   15, [6, 5, 5, 4, 5], { age: 39, tre: 200, maa: 15, liege: 11 }),
   L(13, 'town',   '저울',   16, [7, 7, 6, 3, 6], { age: 55, tre: 350, maa: 25 }),
 ];
+
+// ── 두 번째 세계: GPT가 만든 v0.3.0 '일곱 부족'과 같은 번호를 쓴다 (game/js/realm.js의 villages, routes) ──
+Object.assign(D.CULTURE, {
+  yeoul:  { n: '여울목', title: '촌장',   succ: 'primo',     ambition: 0.30, raid: 0.05, trade: 0.6, levy: 0.10, fortMax: 4, vig: 58, faith: 'pagan', tech: ['threeField'],
+            names: ['이삭', '보릿대', '물레', '두렁', '낟가리', '여물', '쟁기', '도리깨', '볏단', '방아'] },
+  soeul:  { n: '쇠울',   title: '광산주', succ: 'elect',     ambition: 0.70, raid: 0.30, trade: 0.4, levy: 0.12, fortMax: 3, vig: 70, faith: 'pagan', tech: [],
+            names: ['풀무', '쇳물', '곡괭이', '불똥', '모루', '집게', '쇠메', '숯불', '쇠톱', '갱목'] },
+  baram:  { n: '바람벌', title: '칸',     succ: 'tanistry',  ambition: 0.70, raid: 0.70, trade: 0.4, levy: 0.20, fortMax: 0, vig: 85, faith: 'pagan', nomad: true, tech: [],
+            names: ['회오리', '말굽', '먼지', '들풀', '센바람', '마른번개', '갈기', '노을빛', '매', '고삐'] },
+  sol:    { n: '솔고개', title: '족장',   succ: 'partition', ambition: 0.50, raid: 0.40, trade: 0.3, levy: 0.16, fortMax: 2, vig: 74, faith: 'pagan', tech: [],
+            names: ['솔방울', '송진', '옹이', '나이테', '도끼날', '그루터기', '관솔', '솔가지', '통나무', '이끼'] },
+  sogeum: { n: '소금포', title: '선주',   succ: 'council',   ambition: 0.30, raid: 0.05, trade: 1.0, levy: 0.06, fortMax: 4, vig: 48, faith: 'pagan', tech: ['threeField', 'horseCollar'],
+            names: ['돛', '닻', '등대', '그물', '갯벌', '키잡이', '밀물', '노', '부표', '썰물'] },
+  mulan:  { n: '물안개', title: '무당',   succ: 'primo',     ambition: 0.15, raid: 0.05, trade: 0.5, levy: 0.08, fortMax: 2, vig: 60, faith: 'pagan', tech: [],
+            names: ['갈대', '쑥', '창포', '부들', '개구리밥', '마름', '연잎', '물쑥', '미나리', '석창포'] },
+  dol:    { n: '돌재',   title: '석수장', succ: 'primo',     ambition: 0.45, raid: 0.15, trade: 0.4, levy: 0.10, fortMax: 4, vig: 64, faith: 'pagan', tech: [],
+            names: ['정', '쐐기', '돌쩌귀', '주춧돌', '먹줄', '돌망치', '디딤돌', '숫돌', '머릿돌', '돌담'] },
+});
+const SEVEN = {
+  intro: '연대기가 시작된다. 일곱 마을, 길 열두 갈래, 우두머리 일곱.',
+  // x,y는 game/js/atlas.js의 towns 좌표(1672x941) 그대로
+  prov: [
+    P(0, '여울목', 768, 481,  'river',    0, { fort: 1, cleared: 110, arable: 170, wood: 25, sheep: 50, pigs: 60, horses: 6, bu: 30, cl: 8, granary: 1, mill: 1, market: 1, shrine: 1 }),
+    P(1, '쇠울',   288, 323,  'mountain', 1, { fort: 2, cleared: 36, arable: 55, wood: 50, past: 200, sheep: 110, bu: 14, iron: 1 }),
+    P(2, '바람벌', 875, 220,  'steppe',   2, { cleared: 18, arable: 60, wood: 2, past: 1000, sheep: 480, pigs: 0, horses: 210, bu: 5 }),
+    P(3, '솔고개', 1384, 285, 'forest',   3, { fort: 1, cleared: 55, arable: 100, wood: 95, pigs: 190, horses: 6, bu: 6, shrine: 1 }),
+    P(4, '소금포', 1166, 696, 'coast',    4, { fort: 2, cleared: 70, arable: 110, wood: 8, pigs: 10, bu: 120, cl: 8, granary: 1, market: 2, salt: 1 }),
+    P(5, '물안개', 457, 729,  'marsh',    5, { cleared: 40, arable: 70, wood: 22, bu: 6, cl: 14, shrine: 2, herb: 1 }),
+    P(6, '돌재',   216, 523,  'hill',     6, { fort: 2, cleared: 50, arable: 90, wood: 20, past: 220, sheep: 90, bu: 10, stone: 1 }),
+  ],
+  // 길 번호 0~11은 game/js/realm.js의 routes와 같다
+  edges: [[0, 1, 'road'], [0, 2, 'road'], [0, 3, 'road'], [0, 4, 'river'], [0, 5, 'road'], [0, 6, 'road'], [1, 2, 'pass'], [2, 3, 'steppe'], [3, 4, 'path'], [4, 5, 'road'], [5, 6, 'path'], [6, 1, 'pass']],
+  trust: [1, -1, 0, 1, 1, 0, 2, -2, -3, 1, 0, -2],        // v0.3.0의 처음 신뢰값. 호감으로 옮긴다
+  lords: [
+    L(0, 'yeoul',  '이삭',   0, [5, 7, 7, 4, 5], { age: 38, tre: 150, kn: 4, maa: 14, heirAge: 12 }),
+    L(1, 'soeul',  '풀무',   1, [6, 4, 3, 8, 7], { age: 34, tre: 160, kn: 6, maa: 26 }),
+    L(2, 'baram',  '회오리', 2, [7, 5, 3, 9, 7], { age: 30, tre: 100, kn: 4, ha: 80, heirAge: 6 }),
+    L(3, 'sol',    '솔방울', 3, [5, 6, 5, 8, 5], { age: 45, tre: 110, kn: 4, maa: 24, heirAge: 20 }),
+    L(4, 'sogeum', '돛',     4, [8, 6, 5, 3, 6], { age: 52, tre: 500, kn: 4, maa: 24, merc: 15 }),
+    L(5, 'mulan',  '갈대',   5, [6, 8, 8, 3, 4], { age: 48, tre: 90, maa: 10, heirAge: 15 }),
+    L(6, 'dol',    '정',     6, [5, 6, 4, 6, 8], { age: 41, tre: 140, kn: 5, maa: 20, heirAge: 9 }),
+  ],
+  setup(st) { st.edges.forEach((e, i) => { const t = SEVEN.trust[i]; st.lords[e.a].op[e.b] += t * 8; st.lords[e.b].op[e.a] += t * 8; if (t >= 2) SIM.tr(st, e.a, e.b).pact = true; }); },
+};
+D.WORLDS = {
+  feudal: { intro: '연대기가 시작된다. 여섯 나라와 자유 도시 하나, 영주 열네 명.', prov: D.PROV, edges: D.EDGES, lords: D.LORDS,
+    setup(st) { SIM.tr(st, 0, 13).pact = true; SIM.tr(st, 11, 13).pact = true; SIM.tr(st, 0, 1).tribute = { from: 0, to: 1, amt: 25, until: 12 * 8 }; } },   // 고깔 나라는 기사단에 조공을 내고 보호받는다
+  seven: SEVEN,
+};
 
 // 문화 사이의 기본 호감. 적히지 않은 쌍은 0
 D.AFFINITY = { 'cone-bucket': 20, 'cone-town': 25, 'bucket-town': 10, 'turban-town': 20, 'cone-turban': 10,

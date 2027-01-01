@@ -38,14 +38,14 @@ SIM.fall = (st, l, by) => {
 const SUCC = { primo: '맏아들이 물려받는다', partition: '아들들이 땅을 나눈다', elect: '가장 센 부하가 차지한다', order: '기사들이 새 단장을 뽑는다', tanistry: '집안에서 가장 유능한 어른이 잇는다', council: '원로들이 뽑는다' };
 SIM.SUCC = SUCC;
 SIM.succeed = (st, l, cause) => {
-  const C = D.CULTURE[l.cul], old = l.nm, oldV = l.v, own = SIM.own(st, l); let note = '';
+  const C = D.CULTURE[l.cul], old = l.nm, oldV = l.v, own = SIM.own(st, l); let note = '', law = SUCC[C.succ];
   if (C.succ == 'primo' || C.succ == 'partition') {
     if (!l.heir) {                                                    // 대가 끊겼다
       const kin = st.lords.find(o => o.alive && o.id != l.id && tr(st, l.id, o.id).marriage);
       if (kin && rnd(st) < .6) { log(st, 'succ', `${nm(l)}이(가) ${cause} 죽었다. 자식이 없어 사돈인 ${nm(kin)}이(가) 땅을 물려받는다.`, { lords: [l.id, kin.id], big: 1 });
         const lg = l.liege; for (const p of own) SIM.give(st, p, kin); if (kin.liege == null && lg != null && lg != kin.id && st.lords[lg].alive) SIM.grudge(st, st.lords[lg], kin.id, 25, `${kin.nm}이(가) 봉신의 땅을 가져갔다`); return; }
       if (l.liege != null && st.lords[l.liege].alive) { const lg = st.lords[l.liege]; log(st, 'succ', `${nm(l)}이(가) ${cause} 죽었다. 대가 끊겨 땅은 주군 ${nm(lg)}에게 돌아간다.`, { lords: [l.id, lg.id], big: 1 }); for (const p of own) SIM.give(st, p, lg); return; }
-      l.v = SIM.virt(st); l.age = 25 + Math.floor(rnd(st) * 15); l.legit = 40; l.house = st.houses++; l.gen = 1; note = ' 대가 끊겨 다른 집안이 자리를 이었다.';
+      l.v = SIM.virt(st); l.age = 25 + Math.floor(rnd(st) * 15); l.legit = 40; l.house = st.houses++; l.gen = 1; note = ' 다른 집안이 자리를 이었다.'; law = '대를 이을 자식이 없다';
     } else {
       l.v = l.heir.v; l.age = l.heir.age; l.gen++; l.legit = clamp(l.legit * .5 + 32, 30, 80);
       if (l.age < 16) { l.regent = 16 - l.age; l.legit -= 12; note = ` 새 ${C.title}은(는) 겨우 ${l.age}살이라 섭정이 다스린다.`; }
@@ -63,14 +63,15 @@ SIM.succeed = (st, l, cause) => {
     l.v = best; l.age = 24 + Math.floor(rnd(st) * 14); l.legit = 55; l.gen++; l.heir = null;
     const vs = SIM.vassals(st, l); if (vs.length && rnd(st) < .4) { const v = vs[Math.floor(rnd(st) * vs.length)]; v.liege = null; SIM.grudge(st, v, l.id, 30); v.claims[l.id] = 1; note = ` ${v.nm}은(는) 새 ${C.title}을(를) 인정하지 않고 갈라섰다.`; }
   } else { l.v = SIM.virt(st, { ji: 8, sin: 6, in: 5, yong: 3, eom: 6 }); l.age = 40 + Math.floor(rnd(st) * 15); l.legit = 58; l.gen++; l.heir = null; }
-  l.nm = SIM.newName(st, l.cul); l.capt = null; l.excom = 0; l.memo = [];
+  l.nm = SIM.newName(st, l.cul); l.capt = null; l.excom = 0; l.memo = []; l.forced = null;
+  for (const v of SIM.vassals(st, l)) tr(st, v.id, l.id).hostage = 0;                 // 볼모는 죽은 주군과의 약속이었다
   l.pol.lab = clamp(Math.round(1 + (10 - l.v.in) / 4.5), 0, 3); l.pol.tax = +(0.05 + (10 - l.v.in) * 0.011).toFixed(3); l.pol.just = l.v.eom >= 7 ? 2 : 1;
   if (C.succ != 'primo' && C.succ != 'partition') l.vig = clamp(l.vig + 3, 0, 100); else l.vig = clamp(l.vig - (C.nomad ? 2 : 5), 20, 100);   // 이븐 할둔: 대를 이을수록 결속이 풀린다
   for (const o of st.lords) if (o.alive && o != l) {                    // 약속은 사람과 사람 사이의 것: 동맹은 다시 맺어야 한다
     const T = tr(st, l.id, o.id); if (T.ally && !T.marriage) T.ally = 0; if (T.marriage) T.marriage = Math.max(0, T.marriage - 1) || undefined;
     l.op[o.id] = (l.op[o.id] + SIM.baseOp(st, l, o)) / 2; o.op[l.id] = (o.op[l.id] + SIM.baseOp(st, o, l)) / 2; l.grudge[o.id] *= .5; o.grudge[l.id] *= .6; l.intel[o.id] = .3;
   }
-  log(st, 'succ', `${D.CULTURE[l.cul].n} ${C.title} ${old}이(가) ${cause} 죽었다. ${SUCC[C.succ]}: 새 ${C.title}은(는) ${l.nm}.${note}`, { lords: [l.id], big: 1 });
+  log(st, 'succ', `${D.CULTURE[l.cul].n} ${C.title} ${old}이(가) ${cause} 죽었다. ${law}: 새 ${C.title}은(는) ${l.nm}.${note}`, { lords: [l.id], big: 1 });
 };
 
 // 해가 바뀔 때
@@ -109,9 +110,9 @@ SIM.polStep = st => {
   const live = st.lords.filter(l => l.alive);
   if (st.t % 3 == 0) for (const a of live) for (const b of live) if (a != b) {
     const T = tr(st, a.id, b.id); let tg = SIM.baseOp(st, a, b) - (a.grudge[b.id] || 0) * .5 + (SIM.allied(st, a.id, b.id) ? 20 : 0) + (T.pact ? 8 : 0) + (T.tribute && T.tribute.from == a.id ? -12 : 0);
-    if (a.liege == b.id) tg += (b.legit - 50) * .5 + b.v.sin * 2 + b.pres * .15 - a.wex * .25 - (b.regent ? 15 : 0) - (b.excom ? 20 : 0) - (a.cul != b.cul ? 12 : 0) + (T.hostage ? 12 : 0) + (b.v.eom - 5) * 1.5;
+    if (a.liege == b.id) tg += (b.legit - 50) * .5 + b.v.sin * 2 + b.pres * .15 - a.wex * .25 - (b.regent ? 15 : 0) - (b.excom ? 20 : 0) - (a.cul != b.cul ? 12 : 0) + (T.hostage > st.t ? 12 : 0) + (b.v.eom - 5) * 1.5;
     if (b.liege == a.id) tg += 12;
-    if (a.liege == b.id) tg -= Math.max(0, SIM.vassals(st, b).length - 3) * 5; else if (!SIM.sameRealm(st, a, b) && b.liege == null) tg -= Math.max(0, SIM.realmProv(st, b).length - 4) * 5;   // 너무 커진 나라는 모두가 두려워한다
+    if (a.liege == b.id) tg -= Math.max(0, SIM.vassals(st, b).length - 2) * 5 + (a.forced == b.id ? 12 : 0); else if (!SIM.sameRealm(st, a, b) && b.liege == null) tg -= Math.max(0, SIM.realmProv(st, b).length - 4) * 5;   // 너무 커진 나라는 모두가 두려워한다
     if (a.excom && D.CULTURE[b.cul].faith == 'church') tg -= 0; if (b.excom && D.CULTURE[a.cul].faith == 'church') tg -= 15;
     a.op[b.id] = clamp(a.op[b.id] + (tg - a.op[b.id]) * .1, -100, 100);
     a.intel[b.id] = clamp(a.intel[b.id] + ((T.pact || a.liege == b.id || b.liege == a.id ? .55 : .3) - a.intel[b.id]) * .05, 0, 1);
@@ -125,10 +126,10 @@ SIM.polStep = st => {
     // 봉신이 등을 돌릴 때: 마음이 떠났고, 주군이 약해 보일 때
     if (l.liege != null && (st.t + l.id) % 6 == 0 && !SIM.atWar(st, l)) {
       const lg = st.lords[l.liege], op = l.op[lg.id];
-      if (op < 30 + l.v.yong - l.v.sin * 1.5 && !tr(st, l.id, lg.id).hostage) {
-        const mine = SIM.force(st, l, true), his = SIM.force(st, lg, true) - mine, busy = SIM.atWar(st, lg) || lg.regent > 0;
-        const friends = SIM.vassals(st, lg).filter(v => v != l && v.op[lg.id] < 35);
-        if (mine + friends.reduce((s, v) => s + SIM.force(st, v, true), 0) > his * (busy ? .35 : .6)) SIM.rebel(st, l, lg, friends);
+      if (op < 30 + l.v.yong - l.v.sin * 1.5 && !(tr(st, l.id, lg.id).hostage > st.t)) {
+        const sum = a => a.reduce((s, v) => s + SIM.force(st, v, true), 0), others = SIM.vassals(st, lg).filter(v => v != l), busy = SIM.atWar(st, lg) || lg.regent > 0;
+        const friends = others.filter(v => v.op[lg.id] < 38 && !tr(st, v.id, lg.id).hostage), his = SIM.force(st, lg, true) + sum(others.filter(v => v.op[lg.id] >= 45));   // 주군 편에 설 봉신만 센다
+        if (SIM.force(st, l, true) + sum(friends) > his * (busy ? .45 : .75)) SIM.rebel(st, l, lg, friends);
       }
     }
   }

@@ -65,13 +65,13 @@ SIM.ecoProv = (st, p) => {
   // 4. 사람: 땅이 남고 배가 부르면 늘고, 굶주림과 추위와 역병에 준다
   const full = p.pe / (p.cleared * per + (C.nomad ? p.past * .35 : 0) + 1);
   let g = (.02 / 12) * clamp((1.35 - full) * 2, 0, 1) * clamp((p.harv - 1) * 4, 0, 1) * (p.hunger < .03 ? 1 : 0) - sh * .05 - (winter && p.wood < P0 * .015 ? .003 : 0) - (winter && st.wx.type == 'cold' ? .003 : 0);
-  if (p.plague > 0) { g -= .03; p.plague--; if (!p.plague) { p.immune = 360; log(st, 'plague', `${p.n}에서 역병이 물러갔다.`, { prov: p.id }); } } else if (p.immune > 0) p.immune--;
+  if (p.plague > 0) { g -= .03 * (1 - .33 * p.sat.herb); p.plague--; if (!p.plague) { p.immune = 360; log(st, 'plague', `${p.n}에서 역병이 물러갔다.`, { prov: p.id }); } } else if (p.immune > 0) p.immune--;
   p.pe = Math.max(20, p.pe * (1 + g)); p.bu = Math.max(0, p.bu * (1 + g * .8)); p.cl = Math.max(0, p.cl * (1 + g * .6));
   const toTown = clamp((25 * p.bld.market ** 2 + Math.min(40 * p.bld.market + 8, p.tradeVol * .15) + (p.charter ? 40 : 0) + 4 - p.bu) * .01, -p.bu * .02, p.harv > 1 ? p.pe * .002 : 0);   // 장터가 있어야 장사꾼이 모인다 p.bu += toTown; p.pe -= toTown;
   const toCl = (P0 * (.006 + .012 * p.bld.shrine) - p.cl) * .02; p.cl += toCl; p.pe -= toCl;
 
   // 5. 민심: 짐과 굶주림과 폐허가 불만을 올리고, 정통성과 사당과 잔치가 내린다
-  const target = SIM.burden(st, p) * .9 + p.hunger * 130 + p.dev * 40 + (p.plague ? 10 : 0) + (p.occ != null ? 20 : 0) - (l.legit - 50) * .3 - p.bld.shrine * 4 - (p.feast > 0 ? 8 : 0) - l.v.eom - (p.charter ? 5 : 0) + (l.excom ? 10 : 0);
+  const target = SIM.burden(st, p) * .9 + p.hunger * 130 + p.dev * 40 + (p.plague ? 10 : 0) + (p.occ != null ? 20 : 0) - (l.legit - 50) * .3 - p.bld.shrine * 4 - (p.feast > 0 ? 8 : 0) - l.v.eom - (p.charter ? 5 : 0) + (l.excom ? 10 : 0) - 3 * p.sat.herb;
   p.unrest = clamp(p.unrest + (target - p.unrest) * .15, 0, 100); if (p.feast > 0) p.feast--;
   p.dev *= .97;
 
@@ -90,7 +90,7 @@ SIM.side = (st, p) => { const T = D.TERRAIN[p.ter], nomad = D.CULTURE[st.lords[p
 SIM.ecoGoods = (st, p, init) => {
   const l = st.lords[p.owner], C = D.CULTURE[l.cul], m = st.m, P = pop(p), w = Math.max(0, p.pe - p.levyOut), seat = l.seat == p.id, s = p.stock;
   const need = { salt: P * .004 + (m == 10 ? p.pigs * .03 : 0), wool: P * .003, iron: P * .002 + (seat ? (l.kn + l.maa) * .01 : 0), timber: P * .002,
-    wine: (p.bu + p.cl) * .02 + (seat ? l.kn * .05 + 1 : 0), furs: p.bu * .003 + (seat ? l.kn * .01 + .2 : 0), spice: p.bu * .0015 + (seat ? .15 : 0), horse: seat ? l.kn * .008 : 0 };
+    wine: (p.bu + p.cl) * .02 + (seat ? l.kn * .05 + 1 : 0), furs: p.bu * .003 + (seat ? l.kn * .01 + .2 : 0), spice: p.bu * .0015 + (seat ? .15 : 0), horse: seat ? l.kn * .008 : 0, herb: P * .002, stone: P * .001 + p.fort * .15 };
   if (init) { for (const g in need) s[g] = need[g] * 4; p.need = need; return; }
   if (p.res.salt) s.salt += w * .06 * (m > 3 && m < 9 ? 1.4 : .6);
   if (m == 5) s.wool += p.sheep * .12;                                           // 6월 털 깎기
@@ -98,6 +98,8 @@ SIM.ecoGoods = (st, p, init) => {
   if (p.wood > 12) { const a = Math.min(p.wood * .012, w * .004); s.timber += a; p.wood -= a * .25; }
   if (p.res.vine && m == 8) s.wine += p.pe * .5;                                        // 9월 포도 따기
   if ((p.ter == 'forest' || p.ter == 'mountain') && (m == 11 || m < 2)) s.furs += p.wood * .04;
+  if (p.res.herb && m > 3 && m < 9) s.herb += w * .03;                                   // 여름에 캐서 말린다
+  if (p.res.stone) s.stone += w * .04;
   if (p.res.spice) s.spice += 4;                                                        // 먼 나라에서 배로 들어온다
   const hcap = C.nomad ? p.past * .22 : p.past * .12; if (p.horses > hcap * .8 && p.horses > 12) { const a = p.horses * .012; s.horse += a; p.horses -= a; }
   for (const g in need) { const use = Math.min(s[g], need[g]); s[g] -= use; p.sat[g] = p.sat[g] * .8 + .2 * (need[g] > 0 ? use / need[g] : 1); s[g] *= .99;

@@ -35,7 +35,7 @@ const domestic = (st, l, own) => {
   if (!l.build && l.tre > 90 + l.upk * 3) {
     const threat = l.threat || 0, opts = [];
     for (const p of own) { const big = pop(p), f = p.fort;
-      if (f < C.fortMax && (p.id == l.seat || f == 0) && p.sat.timber > .3) opts.push([(threat * .9 + (p.id == l.seat ? .25 : 0) + (f == 0 ? .2 : 0)) * (1 - f * .15), 'fort', p, 70 * (f + 1) ** 1.6 * (p.ter == 'hill' || p.ter == 'mountain' ? .8 : 1), 8 + f * 8]);
+      if (f < C.fortMax && (p.id == l.seat || f == 0) && p.sat.timber > .3) opts.push([(threat * .9 + (p.id == l.seat ? .25 : 0) + (f == 0 ? .2 : 0)) * (1 - f * .15), 'fort', p, 70 * (f + 1) ** 1.6 * (p.ter == 'hill' || p.ter == 'mountain' ? .8 : 1) * (1 - .25 * p.sat.stone), 8 + f * 8]);
       if (p.bld.granary < 2 && big > 120) opts.push([.25 + (p.harv < 1.05 ? .4 : 0) + l.v.ji * .02, 'granary', p, 70, 6]);
       if (!p.bld.mill && p.pe > 140 && !C.nomad) opts.push([.35, 'mill', p, 60, 6]);
       if (p.bld.market < 3 && p.tradeVol > 45 * (p.bld.market + 1)) opts.push([.3 + C.trade * .4, 'market', p, 90 * (p.bld.market + 1), 8]);
@@ -117,8 +117,9 @@ const council = (st, l, own) => {
       const opts = [];
       if (C.raid > .25 && p.fort <= 2) opts.push(['raid', C.raid * (.25 + (p.food / (pop(p) + 1) > 3 ? .15 : 0) + p.sheep / 2000 + p.bu / 600) * clamp(tc.ratio * tc.tian * tc.di * 1.5, .2, 1.5) + (seat.hunger > .03 ? .3 : 0) + (l.tre < l.upk * 3 ? .15 : 0) - pen * .6 - other * .5, '굶주린 겨울과 빈 곳간']);
       const gain = value(st, l, p) * (.5 + C.ambition), cost = (1 - tc.pWin) * (.55 + (10 - l.v.yong) * .04);
-      if (!C.nomad || p.ter == 'steppe') opts.push(['conquer', tc.pWin * gain - cost - pen - other + glory, l.claims[n.id] ? '빼앗긴 땅을 되찾는다' : l.grudge[n.id] > 30 ? '묵은 원한' : p.cul == l.cul ? '같은 모자를 쓴 사람들의 땅' : '땅 욕심']);
-      if (tc.ratio > 1.8 && SIM.realmProv(st, n).length <= 3 && n.seat == p.id) opts.push(['subjugate', tc.pWin * (gain * 1.3) - cost - pen - other + glory, '힘이 곧 법']);
+      const last = n.seat == p.id && SIM.own(st, n).length == 1;                                                                            // 마지막 남은 땅은 빼앗지 않고 무릎을 꿇린다
+      if ((!C.nomad || p.ter == 'steppe') && !last) opts.push(['conquer', tc.pWin * gain - cost - pen - other + glory, l.claims[n.id] ? '빼앗긴 땅을 되찾는다' : l.grudge[n.id] > 30 ? '묵은 원한' : p.cul == l.cul ? '같은 모자를 쓴 사람들의 땅' : '땅 욕심']);
+      if (tc.ratio > (last ? 1.3 : 1.8) && SIM.realmProv(st, n).length <= 3 && n.seat == p.id) opts.push(['subjugate', tc.pWin * (gain * 1.3) - cost - pen - other + glory, '힘이 곧 법']);
       for (const [goal, u, cb] of opts) if (!best || u > best.u) best = { u, goal, n, p, cb, tc }; } }
   if (!best || best.u < .24 - C.ambition * .08) return;
   const { n, p, goal, tc } = best; l.cd.war = st.t + (goal == 'raid' ? 20 : 30);

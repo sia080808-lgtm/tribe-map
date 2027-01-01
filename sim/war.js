@@ -133,7 +133,7 @@ const settle = (st, w) => {
     if (CA.nomad || D.CULTURE[Dn.cul].faith != CA.faith || Dn.cul == 'town') {       // 다스리기 어려운 남은 조공을 받는다
       const amt = Math.round(Math.max(20, Dn.inc * 3.5)); tr(st, A.id, Dn.id).tribute = { from: Dn.id, to: A.id, amt, until: st.t + 180 }; A.pres = clamp(A.pres + 12, 0, 100);
       endWar(st, w, 'att', `${nm(Dn)}이(가) ${nm(A)}에게 무릎을 꿇었다. 해마다 은 ${amt}닢을 바친다.`);
-    } else { Dn.liege = A.id; Dn.exLiege = null; tr(st, A.id, Dn.id).hostage = st.t + 120; Dn.op[A.id] = 35; A.pres = clamp(A.pres + 15, 0, 100);
+    } else { Dn.liege = A.id; Dn.exLiege = null; Dn.forced = A.id; tr(st, A.id, Dn.id).hostage = st.t + 120; Dn.op[A.id] = 35; A.pres = clamp(A.pres + 15, 0, 100);
       for (const q of SIM.own(st, Dn)) q.occ = null;
       endWar(st, w, 'att', `${nm(Dn)}이(가) ${nm(A)} 앞에 무릎 꿇고 두 손을 내밀어 봉신이 되었다. 아들을 볼모로 보냈다.`); }
   } else if (w.goal == 'rebel') {

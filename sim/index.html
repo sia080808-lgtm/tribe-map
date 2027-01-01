@@ -15,7 +15,9 @@ p.lead{margin:0 0 14px;color:var(--dim)}
 button{font:inherit;padding:6px 12px;border:2px solid var(--ink);border-radius:10px 14px 9px 13px;background:#fff;cursor:pointer}
 button:hover{background:var(--ink);color:#fff}
 label{display:flex;gap:6px;align-items:center}
-input[type=number]{font:inherit;width:84px;padding:5px;border:2px solid var(--ink);border-radius:8px}
+input[type=number],select{font:inherit;padding:5px;border:2px solid var(--ink);border-radius:8px;background:#fff;color:var(--ink)}
+input[type=number]{width:84px}
+select{max-width:100%}
 #now{margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums}
 h2{font-size:19px;margin:26px 0 8px}
 .wrap{overflow-x:auto}
@@ -35,6 +37,7 @@ small{color:var(--dim)}
 <h1>영주들의 연대기</h1>
 <p class="lead">그림 없이 규칙만 돌려 보는 화면입니다. 영주들은 스스로 판단해 농사짓고, 장사하고, 혼인하고, 싸웁니다. 같은 씨앗 번호는 언제나 같은 역사를 만듭니다.</p>
 <div class="bar">
+  <label>세계 <select id="world"><option value="seven">일곱 마을 (GPT v0.3.0과 같은 지도)</option><option value="feudal">여섯 나라와 자유 도시</option></select></label>
   <label>씨앗 <input id="seed" type="number" value="7" min="1"></label>
   <button id="new">새 세계</button>
   <button data-y="1">1년</button><button data-y="10">10년</button><button data-y="50">50년</button>
@@ -69,8 +72,8 @@ function run(years) {
   for (let i = 0; i < years * 12; i++) { SIM.step(st); if (seen > st.log.length) seen = 0; for (; seen < st.log.length; seen++) { const e = st.log[seen]; if (all || e.big) out.push(`<li class="${e.kind}"><b>${e.y}년 ${e.m + 1}월</b>${esc(e.text)}</li>`); } }
   const ul = $('log'); ul.insertAdjacentHTML('afterbegin', out.reverse().join('')); while (ul.children.length > 400) ul.lastChild.remove(); draw();
 }
-function fresh() { st = SIM.create(+$('seed').value || 1); seen = 0; $('log').innerHTML = ''; run(0); window.__st = st; }
-$('new').onclick = fresh; for (const b of document.querySelectorAll('[data-y]')) b.onclick = () => run(+b.dataset.y);
+function fresh() { st = SIM.create(+$('seed').value || 1, $('world').value); seen = 0; $('log').innerHTML = ''; run(0); window.__st = st; }
+$('new').onclick = fresh; $('world').onchange = fresh; for (const b of document.querySelectorAll('[data-y]')) b.onclick = () => run(+b.dataset.y);
 fresh(); run(10);
 </script>
 </body>

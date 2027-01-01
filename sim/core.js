@@ -48,7 +48,7 @@ const makeProv = (st, d) => {
   const pe = Math.max(40, Math.round(Math.min(nomad ? 1e9 : d.cleared * 4.1, yearFood / 12 * .86 - d.bu - d.cl)));
   const p = { id: d.id, n: d.n, x: d.x, y: d.y, ter: d.ter, owner: d.owner, fort: d.fort, cleared: d.cleared, arable: d.arable, wood: d.wood, woodMax: d.wood * 1.15 + 2, past: d.past,
     sheep: d.sheep, pigs: d.pigs, horses: d.horses, pe, bu: d.bu, cl: d.cl, food: 0, store: 0, seedStock: 0, sown: 0, harv: 1,
-    bld: { granary: d.granary, mill: d.mill, market: d.market, shrine: d.shrine }, res: { iron: d.iron, salt: d.salt, vine: d.vine, spice: d.spice }, charter: !!d.charter,
+    bld: { granary: d.granary, mill: d.mill, market: d.market, shrine: d.shrine }, res: { iron: d.iron, salt: d.salt, vine: d.vine, spice: d.spice, herb: d.herb, stone: d.stone }, charter: !!d.charter,
     stock: {}, price: {}, sat: {}, dev: 0, unrest: 18, hunger: 0, plague: 0, immune: 0, levyOut: 0, tradeVol: 0, wxf: 1, fertMod: 1, occ: null, cul: l.cul, inc: 0, feast: 0, siege: null };
   const P = SIM.pop(p);
   p.food = P * 6.5; p.seedStock = d.cleared * rot * SIM.seedPer(T) * 1.05; p.store = 150 + (l.seat == p.id ? (l.kn * 3 + l.maa + l.merc + l.ha * .5) * 9 : 0);
@@ -56,21 +56,27 @@ const makeProv = (st, d) => {
   return p;
 };
 
-SIM.create = (seed = 1) => {
-  const st = { seed, rs: seed | 0, t: 0, year: 1, m: 2, wx: { type: 'normal', mast: 1 }, prov: [], lords: [], edges: [], wars: [], tr: {}, log: [], stat: {}, nextWar: 1, houses: D.LORDS.length };
-  st.edges = D.EDGES.map(([a, b, type]) => ({ a, b, type, flow: 0 }));
-  st.lords = D.LORDS.map(l => makeLord(st, l));
-  st.prov = D.PROV.map(p => makeProv(st, p));
+SIM.create = (seed = 1, world = 'feudal') => {
+  const Wd = D.WORLDS[world] || D.WORLDS.feudal;
+  const st = { seed, world, rs: seed | 0, t: 0, year: 1, m: 2, wx: { type: 'normal', mast: 1 }, prov: [], lords: [], edges: [], wars: [], tr: {}, log: [], stat: {}, nextWar: 1, houses: Wd.lords.length };
+  st.edges = Wd.edges.map(([a, b, type], id) => ({ id, a, b, type, flow: 0 }));
+  st.lords = Wd.lords.map(l => makeLord(st, l));
+  st.prov = Wd.prov.map(p => makeProv(st, p));
   st.adj = st.prov.map(() => []); for (const e of st.edges) { st.adj[e.a].push({ to: e.b, e }); st.adj[e.b].push({ to: e.a, e }); }
   for (const a of st.lords) for (const b of st.lords) if (a != b) { a.op[b.id] = SIM.baseOp(st, a, b); a.intel[b.id] = .3; a.grudge[b.id] = 0; }
   for (const l of st.lords) l.cd.war = 18 + Math.floor(SIM.rnd(st) * 60);       // 처음 몇 해는 서로 살핀다
-  SIM.tr(st, 0, 13).pact = true; SIM.tr(st, 11, 13).pact = true;
-  SIM.tr(st, 0, 1).tribute = { from: 0, to: 1, amt: 25, until: 12 * 8 };    // 고깔 나라는 기사단에 조공을 내고 보호받는다
+  Wd.setup(st);
   for (const p of st.prov) SIM.ecoGoods(st, p, true);
   SIM.rollWeather(st);
-  SIM.log(st, 'start', '연대기가 시작된다. 여섯 나라와 자유 도시 하나, 영주 열네 명.', { big: 1 });
+  SIM.log(st, 'start', Wd.intro, { big: 1 });
   return st;
 };
+
+// 그림 쪽이 읽어 갈 사건 목록. '일곱 마을' 세계에서는 마을 번호와 길 번호가 game/js/realm.js와 같다
+SIM.feed = (st, since = 0) => st.log.filter(e => e.t > since).map(e => {
+  const seats = (e.lords || []).map(i => st.lords[i].seat), r = seats.length == 2 ? st.edges.find(x => (x.a == seats[0] && x.b == seats[1]) || (x.a == seats[1] && x.b == seats[0])) : null;
+  return { t: e.t, year: e.y, month: e.m + 1, kind: e.kind, text: e.text, big: !!e.big, villages: seats, road: r ? r.id : -1, place: e.prov ?? -1 };
+});
 
 SIM.step = st => {
   st.t++; st.m = (st.m + 1) % 12; if (st.m == 0) st.year++;
