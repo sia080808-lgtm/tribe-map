@@ -1,0 +1,9 @@
+<resources>
+    <color name="paper">#FCF8F0</color>
+    <style name="MapTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowBackground">@color/paper</item>
+        <item name="android:navigationBarColor">@color/paper</item>
+        <item name="android:colorAccent">#28221D</item>
+    </style>
+</resources>
