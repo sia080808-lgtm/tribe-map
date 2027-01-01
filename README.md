@@ -34,7 +34,9 @@
 `sim/` 폴더에 그림 없이 돌아가는 규칙이 있습니다. 농사, 교역, 주군과 봉신, 전쟁, 외교, 스스로 판단하는 영주들.
 
 - 보기: `sim/index.html`을 열면 연대기가 글자로 나옵니다.
-- 돌리기: `node sim/run.js 7 100` (씨앗 7번 세계를 100년)
+- 돌리기: `node sim/run.js 7 100` (씨앗 7번 세계를 100년), `node sim/run.js 7 100 seven` (GPT의 v0.3.0과 같은 일곱 마을)
+- 검사: `node sim/test.js`
+- GPT의 게임과 합치는 계획: [docs/MERGE_PLAN.md](docs/MERGE_PLAN.md)
 - 설명: [docs/SYSTEMS.md](docs/SYSTEMS.md)
 - 필요한 그림 목록: [docs/GRAPHICS_REQUEST.md](docs/GRAPHICS_REQUEST.md)
 - 함께 일하는 규칙: [HANDOFF.md](HANDOFF.md)

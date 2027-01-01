@@ -57,6 +57,7 @@ SIM.ecoProv = (st, p) => {
   if (short > 0 && p.seedStock > 0) { const s = Math.min(short, p.seedStock * .12); p.seedStock -= s; short -= s; }
   const sh = short / (P0 + 1); p.hunger = p.hunger * .5 + sh * .5;
   p.food *= p.bld.granary ? .996 : .99;
+  if (p.food > P0 * 24) p.food -= (p.food - P0 * 24) * .05;                          // 두 해 치가 넘는 곡식은 썩고 쥐가 먹는다
   const cap = 500 + 1500 * p.bld.granary + 400 * p.fort;
   const keep = Math.min(cap, (l.seat == p.id ? (l.kn * 3 + l.maa + l.merc + l.ha * .5) * (10 + l.v.ji) : 40) + p.fort * 120);
   if (p.store > keep && !p.siege) { const q = (p.store - keep) * (p.store > cap ? 1 : .3); p.store -= q; p.food += q; l.tre += q * p.price.grain * .12; }   // 남는 곡식은 장에 내다 판다

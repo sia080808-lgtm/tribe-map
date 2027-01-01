@@ -58,7 +58,7 @@ const makeProv = (st, d) => {
 
 SIM.create = (seed = 1, world = 'feudal') => {
   const Wd = D.WORLDS[world] || D.WORLDS.feudal;
-  const st = { seed, world, rs: seed | 0, t: 0, year: 1, m: 2, wx: { type: 'normal', mast: 1 }, prov: [], lords: [], edges: [], wars: [], tr: {}, log: [], stat: {}, nextWar: 1, houses: Wd.lords.length };
+  const st = { seed, world, rs: seed | 0, t: 0, year: 1, m: 2, wx: { type: 'normal', mast: 1 }, prov: [], lords: [], edges: [], wars: [], tr: {}, log: [], stat: {}, nextWar: 1, houses: Wd.lords.length, faith: 20, prayers: [], nextPray: 1 };
   st.edges = Wd.edges.map(([a, b, type], id) => ({ id, a, b, type, flow: 0 }));
   st.lords = Wd.lords.map(l => makeLord(st, l));
   st.prov = Wd.prov.map(p => makeProv(st, p));
@@ -75,7 +75,7 @@ SIM.create = (seed = 1, world = 'feudal') => {
 // 그림 쪽이 읽어 갈 사건 목록. '일곱 마을' 세계에서는 마을 번호와 길 번호가 game/js/realm.js와 같다
 SIM.feed = (st, since = 0) => st.log.filter(e => e.t > since).map(e => {
   const seats = (e.lords || []).map(i => st.lords[i].seat), r = seats.length == 2 ? st.edges.find(x => (x.a == seats[0] && x.b == seats[1]) || (x.a == seats[1] && x.b == seats[0])) : null;
-  return { t: e.t, year: e.y, month: e.m + 1, kind: e.kind, text: e.text, big: !!e.big, villages: seats, road: r ? r.id : -1, place: e.prov ?? -1 };
+  return { t: e.t, year: e.y, month: e.m + 1, kind: e.kind, text: e.text, big: !!e.big, lords: e.lords || [], villages: seats, road: r ? r.id : -1, place: e.prov ?? -1, hub: e.prov != null ? SIM.hub(st, st.prov[e.prov]) : -1, war: e.war ?? 0 };
 });
 
 SIM.step = st => {
@@ -88,5 +88,6 @@ SIM.step = st => {
   for (const l of st.lords) if (l.alive) SIM.think(st, l);
   SIM.warStep(st);
   SIM.polStep(st);
+  SIM.faithStep(st);
 };
 }

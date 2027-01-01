@@ -30,6 +30,9 @@ td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
 #log li b{font-variant-numeric:tabular-nums;margin-right:6px}
 #log li.war b,#log li.battle b,#log li.betray b,#log li.rebel b,#log li.fall b{color:var(--red)}
 small{color:var(--dim)}
+#pray{display:flex;flex-wrap:wrap;gap:8px;min-height:44px;align-items:center}
+#pray button:disabled{opacity:.45;cursor:default;background:#fff;color:var(--ink)}
+#log li.answer b,#log li.pray b{color:#1c6bd2}
 </style>
 </head>
 <body>
@@ -40,10 +43,14 @@ small{color:var(--dim)}
   <label>세계 <select id="world"><option value="seven">일곱 마을 (GPT v0.3.0과 같은 지도)</option><option value="feudal">여섯 나라와 자유 도시</option></select></label>
   <label>씨앗 <input id="seed" type="number" value="7" min="1"></label>
   <button id="new">새 세계</button>
-  <button data-y="1">1년</button><button data-y="10">10년</button><button data-y="50">50년</button>
+  <button data-y="0.25">석 달</button><button data-y="1">1년</button><button data-y="10">10년</button><button data-y="50">50년</button>
   <label><input id="all" type="checkbox"> 작은 사건도 보기</label>
+  <label><input id="stop" type="checkbox" checked> 기도가 오면 멈춤</label>
   <span id="now"></span>
 </div>
+<h2>기도 <small id="faith"></small></h2>
+<p class="lead">플레이어가 할 수 있는 일은 이것 하나입니다. 마을이 빌면 신앙을 써서 들어줄 수 있습니다. 신앙은 사당이 많을수록 빨리 찹니다.</p>
+<div id="pray"></div>
 <h2>지금의 나라들</h2>
 <div class="wrap"><table id="lords"></table></div>
 <h2>연대기 <small>(최근 사건이 위)</small></h2>
@@ -55,12 +62,16 @@ small{color:var(--dim)}
 <script src="politics.js"></script>
 <script src="war.js"></script>
 <script src="ai.js"></script>
+<script src="view.js"></script>
 <script>
 let st, seen = 0;
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const VN = { ji: '지혜', sin: '믿음', in: '어짊', yong: '용기', eom: '엄격' };
 function draw() {
   $('now').textContent = `${st.year}년 ${st.m + 1}월 · ${SIM.D.season(st.m)} · ${SIM.WX[st.wx.type].n} · 인구 ${Math.round(st.prov.reduce((a, p) => a + SIM.pop(p), 0))}명`;
+  $('faith').textContent = `신앙 ${Math.floor(st.faith)}`;
+  $('pray').innerHTML = st.prayers.length ? st.prayers.map(q => { const A = SIM.ANSWER[q.k]; return `<button data-p="${q.id}" ${st.faith < A.cost ? 'disabled' : ''}>${esc(st.prov[q.prov].n)}: ${A.ask} · 들어준다 (신앙 −${A.cost})</button>`; }).join('') : '<small>지금은 비는 마을이 없습니다.</small>';
+  for (const b of $('pray').querySelectorAll('button')) b.onclick = () => { SIM.command(st, { type: 'answer', prayer: +b.dataset.p }); run(0); };
   const tops = st.lords.filter(l => l.alive && l.liege == null).sort((a, b) => SIM.force(st, b) - SIM.force(st, a));
   $('lords').innerHTML = '<tr><th>영주</th><th>성격 (1~10)</th><th>땅</th><th>봉신</th><th>은</th><th>군대</th><th>지금</th></tr>' + tops.map(l => {
     const f = SIM.faults(l.v).map(x => SIM.FAULT[x].split(' (')[0]).join(', '), war = st.wars.filter(w => !w.over && SIM.warSide(st, w, l)).map(w => `${st.lords[w.a].nm}↔${st.lords[w.d].nm}`).join(', ');
@@ -69,12 +80,14 @@ function draw() {
 }
 function run(years) {
   const all = $('all').checked, out = [];
-  for (let i = 0; i < years * 12; i++) { SIM.step(st); if (seen > st.log.length) seen = 0; for (; seen < st.log.length; seen++) { const e = st.log[seen]; if (all || e.big) out.push(`<li class="${e.kind}"><b>${e.y}년 ${e.m + 1}월</b>${esc(e.text)}</li>`); } }
+  const flush = () => { if (seen > st.log.length) seen = 0; for (; seen < st.log.length; seen++) { const e = st.log[seen]; if (all || e.big || e.kind == 'pray') out.push(`<li class="${e.kind}"><b>${e.y}년 ${e.m + 1}월</b>${esc(e.text)}</li>`); } };
+  for (let i = 0; i < years * 12; i++) { SIM.step(st); flush(); if ($('stop').checked && st.prayers.some(q => q.at == st.t && st.faith >= SIM.ANSWER[q.k].cost)) break; }
+  flush();
   const ul = $('log'); ul.insertAdjacentHTML('afterbegin', out.reverse().join('')); while (ul.children.length > 400) ul.lastChild.remove(); draw();
 }
 function fresh() { st = SIM.create(+$('seed').value || 1, $('world').value); seen = 0; $('log').innerHTML = ''; run(0); window.__st = st; }
 $('new').onclick = fresh; $('world').onchange = fresh; for (const b of document.querySelectorAll('[data-y]')) b.onclick = () => run(+b.dataset.y);
-fresh(); run(10);
+fresh(); run(3);
 </script>
 </body>
 </html>

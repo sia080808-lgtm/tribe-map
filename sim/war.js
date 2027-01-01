@@ -17,7 +17,7 @@ SIM.lead = l => 1 + (l.v.ji - 5) * .03 + (l.v.yong - 5) * .02 + (l.v.eom - 5) * 
 // 道: 윗사람과 아랫사람이 한마음인가
 SIM.dao = (st, l) => { const own = SIM.own(st, l); let u = 0; for (const p of own) u += p.unrest; return clamp(1.12 - (own.length ? u / own.length : 50) / 250 + (l.legit - 50) / 400, .8, 1.15); };
 
-SIM.garrison = (st, p) => { const l = st.lords[p.owner]; let s = p.pe * .03 * W.lev + p.bu * .15 * W.maa; if (l.seat == p.id) s += l.kn * W.kn * .6 + l.maa * W.maa * (l.tech.crossbow ? 1.15 : 1) + l.merc * W.merc; return s; };
+SIM.garrison = (st, p) => { const l = st.lords[p.owner]; let s = p.pe * .03 * W.lev + p.bu * .15 * W.maa; if (l.seat == p.id) s += l.kn * W.kn * .6 + l.maa * W.maa * (l.tech.crossbow ? 1.15 : 1) + l.merc * W.merc; return s * (p.bless && p.bless.k == 'shield' && p.bless.until > st.t ? 1.5 : 1); };
 
 // 군대를 일으킨다. 봉신은 마음이 있는 만큼만 보낸다. 마음이 없으면 방패세(돈)로 때운다
 SIM.muster = (st, top, w, keep = .25) => {
