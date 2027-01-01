@@ -456,6 +456,8 @@ function traces(d,layer,visible,t){
 const titles={catch:'야생마 포획',train:'망아지 조련',salt:'소금 생산',timber:'벌목',stone:'채석',sow:'파종',wheat:'밀 수확',hunt:'사냥'};
 function duty(p){
  if(p.outwork?.kind==='mason')return sectionName(p.outwork.lot)+' · '+masonSteps[p.outwork.action][0];
+ if(p.job===4&&p.outwork?.kind==='house')return handTask(p);
+ if(p.job===4&&dwellingKey(p.task)&&s.build?.key===p.task)return buildingSteps[houseStep(s.build)];
  if(p.job===4)return p.phase===1&&s.build?.timber?'판재 켜기':'건축';
  const a=p.outwork,k=a.kind,h=mountFor(s,p);
  if(k==='catch')return ['야생마 찾기','올가미 던지기','목장으로 인도','말 길들이기'][p.phase];
@@ -481,11 +483,12 @@ function panel(){
  for(const r of world.roads)if(r.trip?.horse&&r.trip.a===s.i)html+=row('운송마 · '+items[r.trip.g],'교역로 따라보기　›','wagon'+r.id);
  return html+wide('home','마을로 돌아가기')
 }
+function builder(p){who=p;builderInk(p,actor,flecks)}
 function mason(p){
  who=p;const a=p.outwork;
  if(p.phase===1&&a.action==='quarry'){T=.91+4.74*limit((s.t+acc-a.at)/a.span,0,1);return local(p.x,p.y,1,()=>{c.scale(a.dir,1);c.translate(30,0);hardWork(false)})}
  if(p.phase===1&&a.action==='saw')return saw({...p,dir:a.dir});
  drawMason(p,actor,wagon,rag,flecks)
 }
-return {draw,traces,duty,panel,carriage,courier,saw,mason}
+return {draw,traces,duty,panel,carriage,courier,saw,mason,builder}
 })();

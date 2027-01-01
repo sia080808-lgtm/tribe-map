@@ -105,9 +105,10 @@ function indoors(v,p){
 }
 function housePlate(key,t,life){
  const abandoned=s.abandoned[key],here=life.people;
- const loft=life.group.length>4;
+ const h=homeProfile(s,key),loft=h.loft||life.group.length>4;
+ life.home=h;
  const rise=[38,31,48,56,36,43,33][chosen];
- const eave=loft?71:87;
+ const eave=loft?Math.max(71,14+rise):88;
  line([6,209,97,208,168,209,270,207,386,209,435,208],2.1);
  path('M32 207L34 '+eave+'L218 '+(eave-rise)+'L406 '+eave+'L408 208Z',2.25,paper);
  line([20,eave+3,218,eave-rise-8,419,eave+2],3.6);
@@ -130,12 +131,7 @@ function housePlate(key,t,life){
   line([31,215,124,214,249,215,407,214],1.55)
  }
  if(abandoned){path('M32 112L89 204M30 195L90 120M254 100L278 125L264 140L298 176',2.4);return}
- line([32,loftFloor,330,loftFloor],2.6);
- staircase(66,hearthFloor,106,loftFloor,8);
- roomWindow(63,135,chosen===1||chosen===6);
- roomWindow(376,134,false);
- hearthDrawing(365,hearthFloor,t,!!here.length&&!life.asleep&&!s.damage?.[key]);
- local(220,eave-34,.66,()=>hangingShield(0,0,chosen,t));
+ cottageRoom(h,life,t);
  const f=s.damage?.[key];
  if(!f)drawHousehold(life,t);
  else if(f.out){

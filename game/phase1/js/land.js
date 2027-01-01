@@ -16,10 +16,7 @@ function drawLand(){
   }finally{c=pen;seed=oldSeed}
  }
  c.drawImage(atlasPaper,0,0,aw,ah);
- currents(true);atlasDistricts();windmillAtlas();
- for(const [i,x,y] of [[0,768,373],[1,252,270],[2,870,165],[3,1467,226],[4,1207,592],[5,454,687],[6,196,459]]){
-  standard(armsOf(i),x,y,.85,clock()+acc,!!conflict(i));
- }
+ currents(true);atlasDistricts()
 }
 function grove(x,y,rx,ry,n,z=1,stamp=pine){
  const points=[];
@@ -77,45 +74,17 @@ function landscape(){
  [978,825,56,32,7,.84],[975,358,48,33,6,.76]])grove(...p);
 }
 function settlements(){
- // River keep and windmill
- keep(768,511,1.02);
- house(864,520,.56);house(688,530,.51,'barn');
+ // Fields, water, mine entrances and docks belong to the land.
  strip(704,553,.95);strip(762,560,1.1);strip(819,565,.76);
- local(655,508,.84,()=>{
-  path('M-19 0l6 -45 12 -18 12 18 8 45ZM-12 -44L13 -44M-4 0v-15h8V0Z',2.4,paper);
-
- });
  local(901,515,1,()=>{path('M-35 5Q1 -35 35 7L35 21Q1 -19 -35 19Z',2,paper);path('M-26 0v11M-16 -7V5M-5 -10V2M7 -10V3M17 -6V6M26 0v10',1.4)});
  // Iron mine and timber supports
- local(295,355,1,()=>{
+ local(217,309,.7,()=>{
   path('M-92 0l16 -17 19 -7 14 -22 12 -6 10 -22 13 -5 18 21 26 9 8 19 16 6 18 23Z',2,paper);
-  path('M-3 -70l7 19 19 11 7 17M-30 -46l-12 15 -19 12M-8 -56l-10 18M46 -18l6 10M13 -47l6 4',1.6);
   path('M-16 0V-20Q0 -42 16 -20V0Z',2,ink);
   path('M-23 -1V-27L0 -38L22 -27V0M-9 -5l-13 17M9 -5l14 16M-14 5L18 4',2.4);
  });
- house(236,363,.55,'forge');house(347,364,.49);
- manor(872,219,.61);croft(812,236,.54);croft(926,232,.61);
- house(1386,298,1.05,'book');house(1327,322,.69);house(1445,316,.6,'barn');
- local(1467,279,.88,()=>path('M-14 0l3 -37H13L17 0M-14 0l26 -36M17 0l-27 -36M-19 -36V-50L0 -61L18 -50V-36ZM-17 -49H18M0 -49V-36',2.4,paper));
- local(1207,710,.89,()=>{
-  path('M-28 0L-13 -95H14L28 0ZM-20 -95V-112L0 -134L20 -112V-95ZM-22 -112H22M-8 -110V-95M8 -110V-95M-15 -78H16M-17 -69H17M-21 -40H21M-22 -31H22',2.45,paper);
-  path('M-7 0V-17Q-1 -27 7 -17V0Z',1.5,ink)
- });
- house(1144,708,.84);house(1096,715,.52,'barn');
  for(let i=0;i<3;i++)local(1099+i*37,735+i*3,.58,()=>path('M-32 0L-2 -34L31 1Z M-14 -19l7 6 5 -8 13 4',2,paper));
  path('M1233 706l88 19 -2 9 -87 -20M1250 706v19M1270 708v22M1290 714v18M1313 718v21',2.4,paper);
- house(455,743,1.03,'barn');house(393,758,.66);house(516,750,.62);
  strip(466,772,.74);strip(519,774,.8);
- local(196,536,.82,()=>{
-  path('M-32 0L-22 -64L-29 -68V-91H-17V-80H-6V-92H7V-80H18V-91H29V-67L22 -64L32 0ZM-21 -64H22M0 -52v11',2.6,paper);
-  path('M-8 0V-16Q0 -29 8 -16V0Z',2,ink)
- });
- house(244,540,.61);
  for(const [x,y] of [[159,567],[197,571],[179,555],[238,565]])local(x,y,.82,()=>path('M-17 0v-15l11 -5H17V-4L6 1ZM-16 -14H6L17 -20M6 -14V0',2,paper));
-}
-function windmillAtlas(){
- local(655,508,.84,()=>{
- c.translate(0,-43);c.rotate(.56+millAngle(clock()+acc));
- for(let k=0;k<4;k++)local(0,0,1,()=>{c.rotate(k*Math.PI/2);path('M0 0V-42H11V-14H0M1 -23H11M1 -32H11',2,paper)});dot(0,0,4)
- })
 }

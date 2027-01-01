@@ -35,12 +35,19 @@ function plan(){
  let opts=[[more&&(vacant||h<estate().homes.length),vacant||'h'+(h+1)],[1,'barn'],[n>=11,'book'],[n>=12,'market'],[year()>=2||s.risk,'fence'],[know(2),'mill'],[know(3)&&n>=14,'wall'],[n>=16&&b.wall,'tower'],[know(4)&&n>=18,'forge']];
  let key=opts.find(([ok,k])=>ok&&(!b[k]||s.abandoned[k]))?.[1];s.goal=key||'';
  if((!key||key[0]!=='h')&&planFort(s))return;
- if(!key)return;
+ if(!key)return improveHouse(s);
+ // A good year can fund domestic work between civic projects. Housing
+ // shortages and the opening of a public store still take precedence.
+ if((!more||h>=estate().homes.length)&&b.barn&&s.t>=144&&s.t>=(s.nextHouse||0)&&s.food>=n*1.3){
+  improveHouse(s);if(s.build)return
+ }
  let [name,,,w,r,g]=buildings[key],[x,y]=site(key);
  const [wood,stone,coins]=constructionNeed(s);
  if(s.wood<w+wood||s.stone<r+stone||s.gold<g+coins)return;
  recordBuild(s,key,'신축',[w,r,g]);
- s.wood-=w;s.stone-=r;s.gold-=g;s.build={key,x,y,timber:w,boards:0,done:0,need:key==='wall'?10:key==='fence'?6:key[0]==='h'?3:5};
+ s.wood-=w;s.stone-=r;s.gold-=g;s.build={key,x,y,timber:w,boards:0,done:0,need:key==='wall'?10:key==='fence'?6:key[0]==='h'?4:5};
+ if(dwellingKey(key)&&!s.b.barn&&key==='h4')s.build.need=3;
+ else if(dwellingKey(key))Object.assign(s.build,{steps:[0,1,2,3],bill:[w,r,g]});
  add(name+' 터에 자재를 모아 공사를 시작했다.','건축')
 }
 function walkTo(p,pt){
@@ -67,7 +74,8 @@ function assign(p){
  else if(f===2&&s.crops>0&&num(0)<Math.ceil(n*.38)){j=0}
  else if(num(3)<(risk||f===3?Math.ceil(n*.28):Math.max(1,Math.floor(n*.12)))){j=3;pt=around(d.hunt,117,48)}
  else if(s.build?.yard&&masonryOpen(s)&&yardLot(s)>=0&&!curfew(s.t))return startMason(s,p,yardLot(s));
- else if(s.build&&s.build.key!=='wall'&&num(4)<Math.min(3,Math.ceil(n/6))){j=4;p.task=s.build.key;pt=[s.build.x+random()*60-30,s.build.y+15]}
+ else if(s.build?.steps&&houseOpen(s)&&!curfew(s.t)&&!houseHand(s))return startHouseHand(s,p);
+ else if(s.build&&!s.build.steps&&s.build.key!=='wall'&&num(4)<Math.min(3,Math.ceil(n/6))){j=4;p.task=s.build.key;pt=[s.build.x+random()*60-30,s.build.y+15]}
  else if([1,4,5].includes(s.i)&&num(14)<1&&stock(s,s.i)<18){j=14;pt=s.i===4?offset(saltYard(d),0,30):d.work.slice()}
  else if(num(1)<Math.ceil(n*.13)&&(s.wood<35||s.wood<s.stone)){j=1;pt=around(d.wood,93,49)}
  else if(num(2)<Math.ceil(n*.11)&&s.stone<40){j=2;pt=around(d.ore,88,43)}
@@ -92,11 +100,12 @@ function complete(p){
  if(j===3&&s.t>=192&&s.food<pop()*2)s.food++;
  if(j===3&&s.hunger&&s.food<pop()*2)s.food+=s.i===3?2:1;
  if(j===3&&random()<(f===3?.6:.75)){s.food+=know(0)?5:4;s.hides=Math.min(60,s.hides+1);if(!s.firstHunt){s.firstHunt=true;add(p.name+' · 첫 사냥에서 고기와 가죽을 가져왔다.','사냥')}}
- if(j===4&&s.build&&s.build.key!=='wall'&&p.task===s.build.key&&(!s.build.upgrade||peaceForWorks(s))){
+ if(j===4&&s.build&&!s.build.steps&&s.build.key!=='wall'&&p.task===s.build.key&&(!s.build.upgrade||peaceForWorks(s))){
  let z=s.build;
  if(z.timber>0){const cut=Math.ceil(z.timber/(z.need-z.done));z.timber-=cut;z.boards+=cut;s.stud.boards=(s.stud.boards||0)+cut}
  z.done++;
- if(z.done>=z.need){b[z.key]=1;delete s.abandoned[z.key];delete s.emptySince[z.key];s.build=null;s.order+=4;let title=buildings[z.key][0];add(title+' 완공'+(z.key[0]==='h'?' · 이제 '+cap()+'명까지 살 수 있다.':' · '+effects[z.key]),'건축')}
+ if(z.done>=z.need&&dwellingKey(z.key))finishHouse(s,z);
+ else if(z.done>=z.need){b[z.key]=1;delete s.abandoned[z.key];delete s.emptySince[z.key];s.build=null;s.order+=4;let title=buildings[z.key][0];add(title+' 완공 · '+effects[z.key],'건축')}
  }
  if(j===14&&s.i!==2)change(s,s.i,2);
  if(j===12)s.wood++;
@@ -191,6 +200,7 @@ function tick(){
  if(p.outwork&&(p.job!==p.outwork.job||p.mission||p.rescue))cancelTask(s,p);
  if(p.outwork?.kind==='mason'&&!masonryOpen(s)){assign(p);continue}
  if(p.rescue||p.station||shiftTick(p,daytime)||watchTick(p,daytime))continue;
+ if(p.outwork?.kind==='house'){houseWork(p);continue}
  if(p.phase===3){if(s.t>=p.until)complete(p);continue}
  if(p.phase===1){
  if(s.t<p.until&&!(p.job===10&&!s.feud)&&!(p.job===8&&!s.raid&&p.until>s.t+7))continue;

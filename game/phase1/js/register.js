@@ -21,6 +21,7 @@ function roomRoster(key,life){
  const chief=leader(chosen),present=chief.seat===chosen;
  let right=guestRows(key);
  if(s.damage?.[key])return right;
+ if(dwellingKey(key)&&!s.abandoned[key])right+=houseDetails(s,key);
  if(hall){
   right+=row(gaolName(s),'<span id="gaolCount"></span>','roomgaol')+row('성곽 '+fortLevel(s)+'단계',fortNames[fortLevel(s)])+'<h3>성 안의 하루</h3>'+row('성주와 관리','<span id="hostDuty"></span>')+row('경비','<span id="guardDuty"></span>')+
    '<h3>평의회 · <span id="agenda"></span></h3>'+row('세 모임이 아홉 표를 나눠 가져요.','기록　›','rule'+chosen)+'<h3>'+(present?'이 성의 주인':'이곳을 다스리는 가문')+'</h3>'+

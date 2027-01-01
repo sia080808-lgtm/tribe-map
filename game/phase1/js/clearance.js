@@ -151,6 +151,7 @@ function townPose(d,p){
   if(role==='field'){r=95;h=49}
   if(k==='catch'&&p.phase===2){l=94;h=52}
   if(k==='catch'&&p.phase===3||k==='train'&&work||k==='catch'&&work){r=124;h=60}
+  if(k==='house'){l=16;r=p.phase===2?33:work&&a.step===1?45:19}
   if(k==='mason'){l=a.cargo?56:16;r=a.cargo?52:work?(a.action==='quarry'?66:39):15;h=a.cargo?38:18}
   if((work?a.dir:p.dir)<0)[l,r]=[r,l]
  }

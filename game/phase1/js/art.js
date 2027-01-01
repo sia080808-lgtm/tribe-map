@@ -36,13 +36,7 @@ function build(k){
  if(k==='market')return local(x,y,1,()=>{path('M-32 -34L-31 0M30 -35L29 -1M-35 -16L34 -16L34 0L-35 0Z M-38 -31L-26 -51L26 -51L38 -31Z',1.9,paper);for(let j=-3;j<=3;j++)line([j*10,-32,j*7,-50],j%2?4:1);for(let j=-2;j<3;j++)dot(j*9,-19,3.7)})
  if(k[0]==='h'){
   if(s.abandoned[k])return local(x,y,1,()=>path('M-34 0V-25L-13 -38L-8 -22L7 -15L16 -30L31 -20L33 -2ZM-33 -19L-8 -3M-8 -18L-27 1M12 -14L19 -8L12 -3',2,paper));
-  if(Number(k.slice(1))>=9)return streetShop(x,y,chosen);
-  if(capacities[k]===2)return croft(x,y,.65);
-  if(capacities[k]>=6)return manor(x,y,capacities[k]===8?.8:.68);
-  if(chosen===2)return croft(x,y,.91);
-  if(chosen===3)return lodge(x,y,.82);
-  if(chosen===5)return stilts(x,y,.96);
-  if(chosen===6)path('M'+(x-33)+' '+y+'l-2 8 37 4 32 -6v-10',1.6,paper);
+  return homePrint(homeProfile(s,k),x,y)
  }
  if(chosen===2&&(k==='barn'||k==='book')){
    house(x,y,1.03,k);return;
@@ -95,7 +89,7 @@ function localRender(factor){
  if(visible(...d.hall,170,245)||chosen===2)layer(d.hall[1],()=>townCenter(chosen));
  if(visible(...d.shrine,50,96))layer(d.shrine[1],altar);
  for(const k in s.b){
-  if(k==='wall'||k==='fence'||k==='tower'&&s.b.wall)continue;
+  if(k==='wall'||k==='fence'||k==='tower'&&s.b.wall||s.build?.key===k&&dwellingKey(k)&&!s.damage?.[k])continue;
   const [x,y]=site(k);
   if(!visible(x,y-56,100,101))continue;
   layer(y,()=>{
@@ -104,7 +98,9 @@ function localRender(factor){
    if(k==='mill'&&damage)local(x,y,1,fallenFrame);
    else if(k==='mill')blade(x,y);
    else build(k);
-   if(!damage&&k[0]==='h'&&!s.abandoned[k]&&occupants(s,k).length&&(season()===3||k==='h1'||k==='h3'))smoke(x+12,y-(chosen===5?59:chosen===3?54:52));
+   if(!damage&&k[0]==='h'&&!s.abandoned[k]&&occupants(s,k).length&&(season()===3||k==='h1'||k==='h3')){
+    const h=homeProfile(s,k);smoke(x+(h.loft?12:-6)*h.scale,y-(h.cap+(h.loft?14:0))*h.scale)
+   }
    if(k==='tower')flag(...offset(d.tower,0,-95),s.t,.77)
   })
  }
@@ -112,7 +108,8 @@ function localRender(factor){
   const [x,y]=tentSite(s,k);
   if(visible(x,y,48,62))layer(y,()=>tentMark(x,y,s.t+acc))
  }
- if(s.build&&!s.build.yard&&visible(s.build.x,s.build.y,50,60)){
+ if(dwellingKey(s.build?.key)){if(!s.damage?.[s.build.key])stockAndFrame(s,layer,clock()+acc)}
+ else if(s.build&&!s.build.yard&&visible(s.build.x,s.build.y,50,60)){
   let {x,y,done,need}=s.build;layer(y,()=>local(x,y,1,()=>{path('M-32 -2L-32 -31M30 -4L30 -39M-31 -23L31 -26M-30 -2L30 -4M-20 -1L-18 -29M25 -4L-16 -21',1.7);for(let j=0;j<done/need*6;j++)line([-31,-3-j*4,29,-4-j*4],2)}))
  }
  workInk.traces(d,layer,visible,s.t+acc);

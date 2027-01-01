@@ -211,7 +211,7 @@ function cradle(v){
 }
 function maintainHouses(v){
  for(const key of homeKeys(v)){
-  if(v.damage?.[key]||sleepersAt(v,key).length){delete v.emptySince[key];continue}
+  if(v.build?.key===key||v.damage?.[key]||sleepersAt(v,key).length){delete v.emptySince[key];continue}
   v.emptySince[key]??=v.t;
   if(v.t-v.emptySince[key]>=96*5&&!v.abandoned[key]&&housing(v)-capacities[key]>=count(v)+3){
    v.abandoned[key]=true;add(homeName(key)+'에 오래도록 사람이 없어 지붕이 내려앉았다.','건축')
@@ -231,7 +231,10 @@ function seasonsOfLife(v,f){
     noteLife(p,'성인이 되어 일손을 보탰다.');add(p.name+' · 어른이 됐다.','성장')
    }
    if(ageOf(p,v.t)>=18){
-    p.coins=limit(p.coins+Math.floor((p.work-(p.lastWork||0))/20)+(p.trait===3?1:0)-(v.hunger?4:1),0,80);
+    const jobsDone=Math.max(0,p.work-(p.lastWork||0));
+    const wages=Math.floor(jobsDone/7)+(p.trait===3?1:0)+Math.min(3,Math.floor((p.shopDays||0)/5));
+    p.coins=limit(p.coins+wages-(v.hunger?5:1)-(v.occupation?2:0),0,80);
+    p.shopDays=0;
     p.lastWork=p.work;
     if(v.order>=65)p.renown=Math.min(35,p.renown+1)
    }
@@ -249,6 +252,7 @@ function seasonsOfLife(v,f){
  }
  if(ruins.has(v))return;
  maintainHouses(v);
+ if(f===0)dwellingYear(v);
  if(f===2)villageVoice(v);
  if(f===1||f===3)neighbours(v);
  if(v.raid||count(v)>=capacity(v)||!freeHome(v))return;

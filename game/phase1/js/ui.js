@@ -207,7 +207,11 @@ function tap(x,y){
  for(const k of camps(s))if(dist(pt,offset(tentSite(s,k),0,-16))<32)return openPane('room',k);
  if(near&&near[1]<23&&s.people.find(p=>p.id===near[0])?.job===8)return openPane('bio',s.people.find(p=>p.id===near[0]));
  if(dist(pt,offset(d.hall,0,-54))<70)return openPane('home','hall');
- for(const k of homeKeys(s))if(dist(pt,offset(site(k),0,-29))<36)return openPane('room',k);
+ if(dwellingKey(s.build?.key)&&!s.b[s.build.key]&&dist(pt,[s.build.x,s.build.y-24])<40)return openPane('room','housing');
+ for(const k of homeKeys(s)){
+  const h=homeProfile(s,k),[x,y]=site(k);
+  if(Math.abs(pt[0]-x)<40*h.scale*h.wide&&pt[1]<=y+5&&pt[1]>=y-h.cap*h.scale-3)return openPane('room',k)
+ }
  if(dist(pt,offset(d.shrine,0,-30))<48)return openPane('room','chapel');
  const shop=shopHit(pt);if(shop)return openPane('room',shop);
  if(near&&near[1]<31)return openPane('bio',s.people.find(p=>p.id===near[0]))
@@ -239,6 +243,10 @@ function command(k){
  if(k==='insideHouse'){
   const weight=k=>s.damage?.[k]?-1:sleepersAt(s,k).reduce((n,p)=>n+(indoors(s,p)?20:1),0);
   return openPane('room',homeKeys(s).sort((a,b)=>weight(b)-weight(a))[0]||'hall')
+ }
+ if(k==='homeWork'){
+  const z=s.build;if(!z||!dwellingKey(z.key))return openPane('room','housing');
+  hide();zoom=2.75;cx=z.x;cy=z.y-24;bound();hud();render();return
  }
  if(k==='evacuate'||k==='watchRaid'&&(!nearbyCare()||s.alarm?.inner)&&s.alarm)return observeFlight();
  if(k==='watchRaid')return nearbyCare()?watchAction(null,nearbyCare()):followRaid(chosen);

@@ -47,13 +47,22 @@ function buildingRows(){
   if(f.out)html+='<small>'+(f.paid?'쓴 비용　':'필요한 비용　')+costLine(amount)+'</small>'
  }
  const k=s.build?.key||s.goal;
- if(k&&!ruins.has(s))html+=row(projectName(k),s.build?'짓는 중　'+s.build.done+' / '+s.build.need:'지을 준비 중')+'<small>'+(s.build?'쓴 비용　':'필요한 비용　')+costLine(buildings[k].slice(3))+'</small>';
+ if(dwellingKey(s.build?.key)&&!ruins.has(s)){
+  const z=s.build,p=homeBuildProgress(s,s.t).p;
+  html+=row(projectName(k)+' '+(z.change||'신축'),buildingSteps[houseStep(z)]+'　›','homeWork');
+  html+='<small>'+(z.change?'가구 부담　':'마을 부담　')+costLine(z.bill||buildings[k].slice(3))+'</small>';
+  if(p)html+=row(p.name,duty(p)+'　›','trail'+p.id)
+ }else if(k&&!ruins.has(s))html+=row(projectName(k),s.build?'짓는 중　'+s.build.done+' / '+s.build.need:'지을 준비 중')+'<small>'+(s.build?'쓴 비용　':'필요한 비용　')+costLine(buildings[k].slice(3))+'</small>';
  html+='<h3>지금 가진 것</h3>'+row('마을 창고','나무 '+s.wood+' · 돌 '+s.stone+' · 금화 '+s.gold)+
   row('숲과 채석장','벌목 '+num(1)+'명 · 채석 '+num(2)+'명');
  for(const {trip:z} of world.roads)if(z?.b===s.i&&[3,6].includes(z.g))
   html+=row(villages[z.a]+'에서 오는 중',items[z.g]+' '+z.n+' · 금화 '+z.fee);
  html+='<small>숲에서 나무를 베고 바위를 깨서 돌을 모아요. 모자라면 이웃에게 사 와요. 수레가 도착해야 쓸 수 있어요.</small>';
  if(s.buildLedger?.length)html+='<h3>최근 공사비</h3>'+s.buildLedger.map(e=>row(projectName(e.key)+' '+e.kind,costLine(e.bill))).join('');
+ html+='<h3>가구별 살림</h3>'+homeKeys(s).map(key=>{
+  const h=homeProfile(s,key);
+  return row(projectName(key),s.abandoned[key]?'빈집　›':h.money.total+'닢 · '+(h.wear?'보수 필요':extensionsOfHome[h.level])+'　›','room'+key)
+ }).join('');
  return html
 }
 function aidList(){
@@ -99,7 +108,11 @@ function housingPlate(t,{f,k,wagon}){
   for(let i=0;i<Math.min(5,Math.ceil(s.stone/4));i++)local(232+21*(i%2),188-12*Math.floor(i/2),1,()=>path('M-10 0L-8 -11H7L10 0Z',1.65,paper))
  }
  const x=345,y=189;
- if(f||s.build){
+ if(!f&&dwellingKey(s.build?.key)){
+  raisingFrame(s,x,y,1.27,t);
+  const hand=homeBuildProgress(s,t).p;
+  if(hand&&(hand.phase===3||hand.phase===1&&!s.build.steps))workInk.builder({...hand,x:x-29,y})
+ }else if(f||s.build){
   const u=f?f.work:s.build.done/s.build.need;
   local(x,y,1.38,()=>{
    if(!f||f.out){

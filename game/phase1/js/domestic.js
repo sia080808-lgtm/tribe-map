@@ -38,9 +38,9 @@ function familyLine(f,t){
   return '모두 나갔어요. 해 질 무렵 돌아와요.'
  }
  if(f.asleep)return '식구들이 잠들었어요.';
- if(people.some(a=>a.act==='rise'))return '하루를 시작하러 아래층으로 내려와요.';
+ if(people.some(a=>a.act==='rise'))return dwellingKey(f.key)&&dwelling(s,f.key).level<2?'잠자리에서 일어나요.':'하루를 시작하러 아래층으로 내려와요.';
  if(people.some(a=>a.act==='enter'))return SIM.josa(people.find(a=>a.act==='enter').p.name+'이(가) 문을 열고 들어와요.');
- if(!voice&&people.some(a=>a.act==='bed'))return '잠을 자러 다락으로 올라가요.';
+ if(!voice&&people.some(a=>a.act==='bed'))return dwellingKey(f.key)&&dwelling(s,f.key).level<2?'불을 줄이고 잠자리에 들어요.':'잠을 자러 다락으로 올라가요.';
  if(voice){
   const who=voice.p;
   const lines=s.hunger||!s.food?['곳간에 곡식이 얼마나 남았을까?','내일은 숲에 가 볼까?']:
@@ -201,7 +201,8 @@ function householdRoute(x,bx,by,q){
 }
 function drawHousehold(f,t){
  const n=Math.max(1,f.group.length),{people}=f;
- const {large,seat,bed,span}=homeLayout(n),z=large?.8:1.13;
+ const layout=homeLayout(n),{large,seat,span}=layout,z=large?.8:1.13;
+ const bed=f.home&&!f.home.loft?i=>[[118,168,270,320][i%4],145-(i>3?26:0)]:layout.bed;
  const face=a=>{
   if(f.awake.length<2)return seat(a.slot)<218?1:-1;
   const other=f.voice&&a!==f.voice?f.voice:f.awake[f.awake.indexOf(a)+1]||f.awake[f.awake.length-2];
@@ -209,10 +210,11 @@ function drawHousehold(f,t){
  };
  for(let i=0;i<n;i++){
   const [x,y]=bed(i),a=people.find(a=>a.slot===i);
-  if(i>3){
+  if(i>3&&(!f.home||f.home.loft)){
    line([x-24,y,x-24,loftFloor],1.6);line([x+23,y,x+23,loftFloor],1.6)
   }
-  restingBed(x,y,.76,t,a?.act==='sleep')
+  if(f.home&&!f.home.loft)rushPallet(x,y,t,a?.act==='sleep',f.home.band>=2);
+  else restingBed(x,y,.76,t,a?.act==='sleep')
  }
  for(const a of people){
   const {p,slot:i,act}=a,x=seat(i);
@@ -226,7 +228,8 @@ function drawHousehold(f,t){
   }else if(act==='bed'||act==='rise'){
    const {bed:when,hour}=restTime(p,t),down=act==='rise';
    const q=down?1-limit((hour-riseFrom(p))/(wakeAt(p)-riseFrom(p)),0,1):limit((hour-when+1.42)/1.42,0,1);
-   const [u,v,dir]=householdRoute(down?319:x,...bed(i),q);
+   const [bx,by]=bed(i),from=down?319:x;
+   const [u,v,dir]=f.home&&!f.home.loft?[tween(from,bx,q),tween(hearthFloor,by,q),bx>from?1:-1]:householdRoute(from,bx,by,q);
    walkingGuest(p,u,v,Math.min(z,.83+smooth(140,202,v)*.22),down?-dir:dir,t)
   }
  }
@@ -346,7 +349,8 @@ function roomMemberArt(){
 function updateRoomList(el,life,t){
  const l=leader(chosen);
  const info=life.key==='housing'?aidList():'';
- const signature=[info,fortLevel(s),!!s.occupation,s.alarm?.chapel,...refugeGuests(s,life.key).map(p=>'refuge'+p.uid),s.relief?.stamp,s.relief?.vote.t,s.b.wall,s.damage?.[life.key]?.out,s.damage?.[life.key]?.paid,life.demo,life.worker?.house,s.styles.wave,s.lodging,s.abandoned[life.key],!!s.damage?.[life.key],...life.group.map(p=>p.uid+'/'+p.id+'/'+ageOf(p)),holder(chosen),l.gen,l.seat,Math.floor(l.age),Math.floor(l.heir?.age)].join('|');
+ const domestic=dwellingKey(life.key)?houseDetails(s,life.key):'';
+ const signature=[domestic,info,fortLevel(s),!!s.occupation,s.alarm?.chapel,...refugeGuests(s,life.key).map(p=>'refuge'+p.uid),s.relief?.stamp,s.relief?.vote.t,s.b.wall,s.damage?.[life.key]?.out,s.damage?.[life.key]?.paid,life.demo,life.worker?.house,s.styles.wave,s.lodging,s.abandoned[life.key],!!s.damage?.[life.key],...life.group.map(p=>p.uid+'/'+p.id+'/'+ageOf(p)),holder(chosen),l.gen,l.seat,Math.floor(l.age),Math.floor(l.heir?.age)].join('|');
  if(el.members!==signature){
   // Do not replace an active touch target just as a birth or departure occurs.
   if(director.held.size&&el.members)return;

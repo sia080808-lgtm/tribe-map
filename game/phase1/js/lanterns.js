@@ -35,16 +35,15 @@ function twilight(map,visible){
  c.globalAlpha=alpha*limit(shade*1.5-.43,0,1);
  const event=world.dusk.records[0];
  if(map){
-  const lights=[[[706,469],[830,469],[768,498],[871,513]],[[295,340],[243,356],[354,358]],[[862,202],[885,201],[803,228],[943,225]],[[1400,283],[1337,313],[1453,308]],[[1207,602],[1156,696],[1103,708]],[[469,729],[402,750],[524,742]],[[196,497],[196,529]]];
-  for(const [i,set] of lights.entries())for(const [j,[x,y]] of set.entries())candle(x,y,(i===event?.i&&t-event.t<6?53:29)+sin(t*2.4+i+j)*2,6,8);
+  districtLights(t)
  }else{
   const d=estate(),i=chosen;
   for(const [key,[x,y]] of Object.entries(d.sites)){
-   if(s.abandoned[key]||!s.b[key]||key[0]!=='h'||!visible(x,y,60,64))continue;
+   if(s.abandoned[key]||s.damage?.[key]||!s.b[key]||key[0]!=='h'||!visible(x,y,60,64))continue;
    const n=Number(key.slice(1)),family=sleepersAt(s,key).filter(p=>indoors(s,p));
    if(!family.length)continue;
    const sleepingHouse=family.every(p=>homeAct(s,p,t)==='sleep');
-   const [dx,dy]=i===5?[12,-26]:i===3?[13,-14]:i===2?[23,-11]:[13,-12];
+   const h=homeProfile(s,key),[dx,dy]=homeLight(h);
    candle(x+dx,y+dy,sleepingHouse?13:31+sin(t*2+n)*2,sleepingHouse?2.8:5.7,sleepingHouse?3:5.6)
   }
   const hallLights=[[[0,-12],[-62,-43],[61,-43]],[[24,-22],[-63,-10],[88,-12]],[[24,-27],[-35,-27],[0,-15]],[[27,-27]],[[0,-124],[-44,-10]],[[21,-46]],[[0,-17],[-60,-39],[60,-39]]];

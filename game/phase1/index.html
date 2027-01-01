@@ -2856,6 +2856,7 @@ function townPose(d,p){
   if(role==='field'){r=95;h=49}
   if(k==='catch'&&p.phase===2){l=94;h=52}
   if(k==='catch'&&p.phase===3||k==='train'&&work||k==='catch'&&work){r=124;h=60}
+  if(k==='house'){l=16;r=p.phase===2?33:work&&a.step===1?45:19}
   if(k==='mason'){l=a.cargo?56:16;r=a.cargo?52:work?(a.action==='quarry'?66:39):15;h=a.cargo?38:18}
   if((work?a.dir:p.dir)<0)[l,r]=[r,l]
  }
@@ -4660,12 +4661,19 @@ function plan(){
  let opts=[[more&&(vacant||h<estate().homes.length),vacant||'h'+(h+1)],[1,'barn'],[n>=11,'book'],[n>=12,'market'],[year()>=2||s.risk,'fence'],[know(2),'mill'],[know(3)&&n>=14,'wall'],[n>=16&&b.wall,'tower'],[know(4)&&n>=18,'forge']];
  let key=opts.find(([ok,k])=>ok&&(!b[k]||s.abandoned[k]))?.[1];s.goal=key||'';
  if((!key||key[0]!=='h')&&planFort(s))return;
- if(!key)return;
+ if(!key)return improveHouse(s);
+ // A good year can fund domestic work between civic projects. Housing
+ // shortages and the opening of a public store still take precedence.
+ if((!more||h>=estate().homes.length)&&b.barn&&s.t>=144&&s.t>=(s.nextHouse||0)&&s.food>=n*1.3){
+  improveHouse(s);if(s.build)return
+ }
  let [name,,,w,r,g]=buildings[key],[x,y]=site(key);
  const [wood,stone,coins]=constructionNeed(s);
  if(s.wood<w+wood||s.stone<r+stone||s.gold<g+coins)return;
  recordBuild(s,key,'신축',[w,r,g]);
- s.wood-=w;s.stone-=r;s.gold-=g;s.build={key,x,y,timber:w,boards:0,done:0,need:key==='wall'?10:key==='fence'?6:key[0]==='h'?3:5};
+ s.wood-=w;s.stone-=r;s.gold-=g;s.build={key,x,y,timber:w,boards:0,done:0,need:key==='wall'?10:key==='fence'?6:key[0]==='h'?4:5};
+ if(dwellingKey(key)&&!s.b.barn&&key==='h4')s.build.need=3;
+ else if(dwellingKey(key))Object.assign(s.build,{steps:[0,1,2,3],bill:[w,r,g]});
  add(name+' 터에 자재를 모아 공사를 시작했다.','건축')
 }
 function walkTo(p,pt){
@@ -4692,7 +4700,8 @@ function assign(p){
  else if(f===2&&s.crops>0&&num(0)<Math.ceil(n*.38)){j=0}
  else if(num(3)<(risk||f===3?Math.ceil(n*.28):Math.max(1,Math.floor(n*.12)))){j=3;pt=around(d.hunt,117,48)}
  else if(s.build?.yard&&masonryOpen(s)&&yardLot(s)>=0&&!curfew(s.t))return startMason(s,p,yardLot(s));
- else if(s.build&&s.build.key!=='wall'&&num(4)<Math.min(3,Math.ceil(n/6))){j=4;p.task=s.build.key;pt=[s.build.x+random()*60-30,s.build.y+15]}
+ else if(s.build?.steps&&houseOpen(s)&&!curfew(s.t)&&!houseHand(s))return startHouseHand(s,p);
+ else if(s.build&&!s.build.steps&&s.build.key!=='wall'&&num(4)<Math.min(3,Math.ceil(n/6))){j=4;p.task=s.build.key;pt=[s.build.x+random()*60-30,s.build.y+15]}
  else if([1,4,5].includes(s.i)&&num(14)<1&&stock(s,s.i)<18){j=14;pt=s.i===4?offset(saltYard(d),0,30):d.work.slice()}
  else if(num(1)<Math.ceil(n*.13)&&(s.wood<35||s.wood<s.stone)){j=1;pt=around(d.wood,93,49)}
  else if(num(2)<Math.ceil(n*.11)&&s.stone<40){j=2;pt=around(d.ore,88,43)}
@@ -4717,11 +4726,12 @@ function complete(p){
  if(j===3&&s.t>=192&&s.food<pop()*2)s.food++;
  if(j===3&&s.hunger&&s.food<pop()*2)s.food+=s.i===3?2:1;
  if(j===3&&random()<(f===3?.6:.75)){s.food+=know(0)?5:4;s.hides=Math.min(60,s.hides+1);if(!s.firstHunt){s.firstHunt=true;add(p.name+' · 첫 사냥에서 고기와 가죽을 가져왔다.','사냥')}}
- if(j===4&&s.build&&s.build.key!=='wall'&&p.task===s.build.key&&(!s.build.upgrade||peaceForWorks(s))){
+ if(j===4&&s.build&&!s.build.steps&&s.build.key!=='wall'&&p.task===s.build.key&&(!s.build.upgrade||peaceForWorks(s))){
  let z=s.build;
  if(z.timber>0){const cut=Math.ceil(z.timber/(z.need-z.done));z.timber-=cut;z.boards+=cut;s.stud.boards=(s.stud.boards||0)+cut}
  z.done++;
- if(z.done>=z.need){b[z.key]=1;delete s.abandoned[z.key];delete s.emptySince[z.key];s.build=null;s.order+=4;let title=buildings[z.key][0];add(title+' 완공'+(z.key[0]==='h'?' · 이제 '+cap()+'명까지 살 수 있다.':' · '+effects[z.key]),'건축')}
+ if(z.done>=z.need&&dwellingKey(z.key))finishHouse(s,z);
+ else if(z.done>=z.need){b[z.key]=1;delete s.abandoned[z.key];delete s.emptySince[z.key];s.build=null;s.order+=4;let title=buildings[z.key][0];add(title+' 완공 · '+effects[z.key],'건축')}
  }
  if(j===14&&s.i!==2)change(s,s.i,2);
  if(j===12)s.wood++;
@@ -4816,6 +4826,7 @@ function tick(){
  if(p.outwork&&(p.job!==p.outwork.job||p.mission||p.rescue))cancelTask(s,p);
  if(p.outwork?.kind==='mason'&&!masonryOpen(s)){assign(p);continue}
  if(p.rescue||p.station||shiftTick(p,daytime)||watchTick(p,daytime))continue;
+ if(p.outwork?.kind==='house'){houseWork(p);continue}
  if(p.phase===3){if(s.t>=p.until)complete(p);continue}
  if(p.phase===1){
  if(s.t<p.until&&!(p.job===10&&!s.feud)&&!(p.job===8&&!s.raid&&p.until>s.t+7))continue;
@@ -4949,6 +4960,133 @@ function realmSeason(){
   }
   capital.span=span
  }
+}
+
+;
+// Residents carry their coins with them. Completed work stays on the lot.
+// Temporary guests, including victims of a fire, never pay the host's bill.
+const dwellingKey=k=>/^h\d+$/.test(k);
+const craftStyle=['강변 흙벽집','광산촌 돌기단집','목축 농가','참나무 골조집','항구 민가','둑 위의 갈대집','산비탈 돌집'];
+const extensionsOfHome=['단층 살림집','나무 골조 보강','다락과 돌 화덕','위층과 별실'];
+const buildingSteps=['기단 놓기','기둥과 들보 세우기','벽 메우기','지붕 잇기'];
+const beamCost=[[0,0,0],[3,1,4],[4,3,8],[6,4,13]];
+const houseStep=z=>z.steps?.[z.done]??[0,1,3][z.done]??3;
+function houseMoney(v,k){
+ const family=occupants(v,k),adults=family.filter(p=>ageOf(p,v.t)>=18);
+ const total=family.reduce((n,p)=>n+p.coins,0),purse=adults.reduce((n,p)=>n+p.coins,0);
+ const spare=adults.reduce((n,p)=>n+Math.max(0,p.coins-1),0);
+ const worth=total/Math.max(1,Math.sqrt(family.length));
+ return {family,adults,total,purse,spare,band:worth>=13?3:worth>=6?2:worth>=3?1:0}
+}
+function houseLimit(v){
+ const rank=townRank(v);
+ return rank>=3&&v.lore>=56?3:rank>=2&&v.lore>=23?2:rank>=1&&v.lore>=5?1:0
+}
+function dwelling(v,k){
+ return v.dwellings?.[k]||{level:0,wear:0,at:0}
+}
+function dwellingYear(v){
+ for(const key of homeKeys(v)){
+  if(v.abandoned[key]||v.build?.key===key||v.damage?.[key])continue;
+  const h=homeRecord(v,key),money=houseMoney(v,key);
+  const poor=!money.family.length||money.band===0||v.hunger||v.occupation;
+  h.wear=limit(h.wear+(poor?1:h.wear>=3?0:-1),0,6)
+ }
+}
+function homeRecord(v,k){
+ const lots=v.dwellings??={};
+ return lots[k]??={level:0,wear:0,at:0}
+}
+function houseOpen(v){
+ return !v.alarm&&!v.raid&&!v.rising&&!v.occupation&&!ruins.has(v)&&!v.gap&&!v.damage?.[v.build?.key]
+}
+function houseOffer(v,key){
+ const h=dwelling(v,key),m=houseMoney(v,key);
+ const fix=h.wear>=3,target=h.level+(fix?0:1);
+ const bill=fix?[2,0,2]:beamCost[target];
+ if(!bill)return null;
+ const eligible=!v.abandoned[key]&&!v.damage?.[key]&&m.spare>=bill[2]&&
+  (fix||houseLimit(v)>=target&&m.band>=target)&&v.t-h.at>=96;
+ return {key,h,m,target,bill,fix,eligible}
+}
+function improveHouse(v){
+ if(v.t<144||v.t<(v.nextHouse||0)||v.build||!houseOpen(v)||v.hunger||v.food<count(v)||v.risk||v.damage&&Object.keys(v.damage).length)return;
+ const pick=homeKeys(v).map(k=>houseOffer(v,k)).filter(q=>q?.eligible&&v.wood>=q.bill[0]+5&&v.stone>=q.bill[1]+2)
+  .sort((a,b)=>Number(a.fix)-Number(b.fix)||b.target-a.target||a.h.at-b.h.at||b.m.spare-a.m.spare)[0];
+ if(!pick)return;
+ const {key,h,m,target,bill,fix}=pick,[w,r,fee]=bill;
+ // Pay for the materials once, from a household's adult purses. The
+ // marketplace is the seller, not a second draw from the village treasury.
+ for(let j=0;j<fee;j++){
+  const owner=m.adults.reduce((a,b)=>a.coins>=b.coins?a:b);owner.coins--
+ }
+ v.wood-=w;v.stone-=r;
+ const [x,y]=estates[v.i].sites[key],steps=fix?[2,3]:target===1?[0,1,2]:[0,1,2,3];
+ v.build={key,x,y,timber:w,boards:0,done:0,need:steps.length,steps,change:fix?'보수':'증축',target,bill};
+ v.nextHouse=v.t+96;
+ recordBuild(v,key,'가구 부담 '+v.build.change,bill);
+ add(homeName(key)+' · 식구들이 금화 '+fee+'닢을 모아 '+v.build.change+' 공사를 시작했다.','건축')
+}
+function finishHouse(v,z){
+ const h=homeRecord(v,z.key);
+ h.level=z.target??0;h.wear=0;h.at=v.t;
+ if(z.change){
+  add(homeName(z.key)+' '+z.change+' 완료 · '+extensionsOfHome[h.level],'건축');
+  for(const p of occupants(v,z.key))noteLife(p,'살던 집의 '+z.change+' 공사를 마쳤다.',v.t)
+ }else{
+  v.b[z.key]=1;delete v.abandoned[z.key];delete v.emptySince[z.key];
+  v.order+=4;add(homeName(z.key)+' 완공 · 이제 '+capacity(v)+'명까지 살 수 있다.','건축')
+ }
+ v.build=null
+}
+function houseHand(v){
+ return v.people.find(p=>p.outwork?.kind==='house'&&p.job===4&&p.task===v.build?.key&&!p.rescue&&!p.mission)
+}
+function startHouseHand(v,p){
+ const d=estates[v.i],z=v.build,step=houseStep(z),lane=step%2?1:-1;
+ const goal=paths(d).snap([z.x+lane*22,z.y+17]);
+ // A small roadside stack holds the resources already reserved at project start.
+ const nav=paths(d),stack=z.stack||[[-83,28],[83,27],[0,85],[-58,56],[58,56]]
+  .map(([u,w])=>nav.snap([z.x+u,z.y+w]))
+  .filter(q=>dist(q,goal)>38)
+  .sort((a,b)=>footway(d,a,goal).total-footway(d,b,goal).total)[0]||d.square;
+ z.stack=stack;
+ p.job=4;p.phase=0;p.task=z.key;
+ p.outwork={kind:'house',job:4,step,goal};
+ walkTo(p,stack)
+}
+function houseWork(p){
+ const a=p.outwork,z=s.build;
+ if(p.job!==4||!z||p.task!==z.key||a.step!==houseStep(z)||!houseOpen(s)){
+  cancelTask(s,p);assign(p);return
+ }
+ if(p.phase===1){
+  if(s.t>=p.until){p.phase=2;walkTo(p,a.goal)}
+  return
+ }
+ if(p.phase===3){
+  if(s.t<p.until)return;
+  p.work++;
+  if(z.timber>0&&a.step!==0){
+   const cut=a.step===1||z.done===z.need-1?z.timber:Math.ceil(z.timber/2);
+   z.timber-=cut;z.boards+=cut;s.stud.boards=(s.stud.boards||0)+cut
+  }
+  z.done++;delete z.stack;
+  if(z.done>=z.need)finishHouse(s,z);
+  cancelTask(s,p);assign(p);return
+ }
+ const [x,y]=p.path[0]||p.aim,r=Math.hypot(p.x-x,p.y-y),speed=p.phase===2?7.7:9;
+ if(Math.abs(x-p.x)>.01)p.dir=x<p.x?-1:1;
+ if(r>speed){p.x+=(x-p.x)*speed/r;p.y+=(y-p.y)*speed/r;return}
+ p.x=x;p.y=y;p.path.shift();if(p.path.length)return;
+ p.phase++;a.at=s.t;
+ a.dir=p.phase===1?(z.x>p.x?1:-1):(z.x>=p.x?1:-1);
+ a.span=p.phase===1?(a.step===1?1.9:.72):[2.1,2.6,2.15,2.5][a.step];
+ p.until=s.t+a.span;p.sawAt=s.t
+}
+function handTask(p){
+ const a=p.outwork;
+ return ['자재 더미로 이동',a.step===1?'판재 켜기':'자재 싣기',['기단석 운반','들보 운반','벽재 운반','지붕재 운반'][a.step],buildingSteps[a.step]][p.phase]
 }
 
 ;
@@ -6366,7 +6504,7 @@ function cradle(v){
 }
 function maintainHouses(v){
  for(const key of homeKeys(v)){
-  if(v.damage?.[key]||sleepersAt(v,key).length){delete v.emptySince[key];continue}
+  if(v.build?.key===key||v.damage?.[key]||sleepersAt(v,key).length){delete v.emptySince[key];continue}
   v.emptySince[key]??=v.t;
   if(v.t-v.emptySince[key]>=96*5&&!v.abandoned[key]&&housing(v)-capacities[key]>=count(v)+3){
    v.abandoned[key]=true;add(homeName(key)+'에 오래도록 사람이 없어 지붕이 내려앉았다.','건축')
@@ -6386,7 +6524,10 @@ function seasonsOfLife(v,f){
     noteLife(p,'성인이 되어 일손을 보탰다.');add(p.name+' · 어른이 됐다.','성장')
    }
    if(ageOf(p,v.t)>=18){
-    p.coins=limit(p.coins+Math.floor((p.work-(p.lastWork||0))/20)+(p.trait===3?1:0)-(v.hunger?4:1),0,80);
+    const jobsDone=Math.max(0,p.work-(p.lastWork||0));
+    const wages=Math.floor(jobsDone/7)+(p.trait===3?1:0)+Math.min(3,Math.floor((p.shopDays||0)/5));
+    p.coins=limit(p.coins+wages-(v.hunger?5:1)-(v.occupation?2:0),0,80);
+    p.shopDays=0;
     p.lastWork=p.work;
     if(v.order>=65)p.renown=Math.min(35,p.renown+1)
    }
@@ -6404,6 +6545,7 @@ function seasonsOfLife(v,f){
  }
  if(ruins.has(v))return;
  maintainHouses(v);
+ if(f===0)dwellingYear(v);
  if(f===2)villageVoice(v);
  if(f===1||f===3)neighbours(v);
  if(v.raid||count(v)>=capacity(v)||!freeHome(v))return;
@@ -6842,7 +6984,7 @@ function shiftTick(p,h){
  if(p.phase!==1)return false;
  if(p.benchAt==null||s.shifts?.[k]?.uid!==p.uid)clockIn(p);
  if(p.until<=s.t){
-  s.shifts[k].count++;p.work++;
+  s.shifts[k].count++;p.work++;p.shopDays=(p.shopDays||0)+1;
   // A page replaces the old generic scribe task. Other building bonuses
   // are still applied once at harvest, trade, storage or mobilisation.
   if(k==='mill'){
@@ -7184,6 +7326,443 @@ function heritageHall(i){
 }
 
 ;
+// All façades share a ground contact and a front door. Floors grow upwards
+// within the reserved lot. The two views consult the same occupied address.
+function homeProfile(v,key){
+ const h=dwelling(v,key),money=houseMoney(v,key),i=v.i,n=+key.slice(1),size=capacities[key];
+ const level=h.level,band=money.band,wear=h.wear>=3,stone=i===1||i===6;
+ const high=level===3,loft=level>=2;
+ const shop=(i===4||n>=9)&&!!v.b.market&&level>=1&&band>=1;
+ const scale=size===2?.73:size===6?1.1:size===8?1.2:.94;
+ const wide=i===2?1.15:i===4?.93:1;
+ const pitch=[31,28,26,36,33,34,27][i]+(n*7%5)-2;
+ const eave=22+[0,3,12,24][level]+(i===5?4:0);
+ const cap=eave+pitch;
+ const style=shop?'가게 딸린 집':craftStyle[i];
+ return {key,i,n,band,level,wear,stone,high,loft,shop,scale,wide,pitch,eave,cap,style,money}
+}
+function homeLight(h){return [(h.i===2?4:12)*h.scale*h.wide,-(h.i===5?16:12)*h.scale]}
+function cottageOutline(h){
+ const {i,n,band,level,wear,stone,high,loft,shop,cap,eave}=h;
+ const k=1.98,ash='#806f59',washed='#eee6d5',slate=i===6||i===1&&loft;
+ const g=-(17+n%3),y=-eave,r=-cap;
+ inkshade(0,0,.95);
+ if(i===5){
+  path('M-43 1L-31 -7H30L43 0L33 4H-31Z',1.5,washed);
+  path('M-33 0l3 -4m4 5l3 -5M27 0l-2 -3M35 0l-4 -3',1.1,'',ash)
+ }
+ const base=i===5?-4:0;
+ path('M-34 '+base+'V'+y+'L'+g+' '+r+'L32 '+y+'L34 '+(base-3)+'L-2 '+(base+1)+'Z',k,paper);
+ if(stone||level>0){
+  const rows=i===6?Math.floor(eave/6):i===1?2:1;
+  for(let j=0;j<rows;j++){
+   const bottom=base-j*5-1;
+   line([-33,bottom-4,0,bottom-4,33,bottom-7],1.08,ash);
+   for(let x=-30+6*(j%2);x<33;x+=13)line([x,bottom-4-Math.max(x,0)*.09,x,bottom-Math.max(x,0)*.09],1.1,ash)
+  }
+ }
+ if(i===3||level>0&&!stone){
+  line([-33,y+1,-33,base-1,32,base-3,32,y],2.4);
+  line([-2,base,-2,y],2.45);
+  line([-33,y,-2,y,32,y-2],2.3);
+  if(i===3||loft)path('M-33 -22L-26 -14M-9 -14L-2 -22M20 -5L32 -21M19 -23V-4',1.85);
+  if(i===3&&!loft)path('M-31 -22L-4 -24M-31 -20L-17 -32L-5 -21',2.1)
+ }
+ if(high){
+  path('M-36 -23V-48L36 -51V-27L-2 -22ZM-35 -45L-17 -23L-3 -45L14 -25L34 -47M-3 -46V-22',1.9,paper);
+  for(const u of [-22,16])local(u,-33,.84,()=>path('M-7 -10H7V1H-7ZM0 -10V1',1.65,paper))
+ }else if(loft){
+  path('M-33 -23L-2 -22L33 -25M3 -31H13V-26H3Z',1.55);
+  line([-22,-29,-16,-29],2.2)
+ }
+ const top='M'+g+' '+r+'L18 '+(r-2)+'L41 '+(y-3)+'L-1 '+y+'Z';
+ path('M-40 '+(y+1)+'L'+g+' '+(r-1)+'L1 '+y+'L-4 '+(y+2)+'L'+g+' '+(r+6)+'L-36 '+(y+3)+'Z',1.8,ink);
+ if(slate){
+  path(top,1.95,'#e0dbd0');c.save();c.clip(new Path2D(top));
+  for(let j=0;j<7;j++){
+   const Y=r+j*5;
+   line([-23,Y,42,Y-3],1.2,'#655e54');
+   for(let u=-19+(j%2)*5;u<=38;u+=10)line([u,Y-1-u*.05,u+3,Y+4-u*.05],1.04,'#655e54')
+  }
+  c.restore()
+ }else{
+  shadeRoof(top,g,r,42,y,i===5?'#e2d5b8':i===3?'#dfd3be':'#eee3ce');
+  if(i===5||!level&&i===0||i===2)for(let j=1;j<39;j+=3)line([j,y-1-j*.07,j-1,y+2-j*.07],1.3,ash)
+ }
+ if(loft){
+  local(12,r,1,()=>path('M-5 8V-10H4V5M-7 -10V-14H6V-10ZM-5 -5H-1',1.8,paper))
+ }else if(i===3||i===4||level){
+  line([g+4,r+1,g+13,r],2.8)
+ }
+ if(i===2){
+  // Byre door opposite the domestic end under a common ridge.
+  path('M10 -3V-20H30V-4ZM10 -20L30 -4M30 -20L10 -3M20 -20V-4',1.55,paper)
+ }
+ local(-18,base,1,()=>{
+  path('M-7 0V-13Q0 -24 7 -13V0Z',1.7,ink);
+  if(band>=2)path('M-10 -1V-16Q0 -26 10 -16V-2M-11 -1H12',1.48)
+ });
+ const win=i===2?4:12;
+ local(win,base-12,1,()=>{
+  path('M-4 -5L4 -6V3L-4 4Z',1.6,ink);
+  if(level||band>0)line([0,-5,0,4],1.2,paper);
+  if(band>=2&&i!==2)path('M-5 -5H-9V4H-5M6 -6H10V3H6',1.36,paper)
+ });
+ if(i===4&&band&&!shop)line([21,-15,28,-16,28,-9,21,-9,21,-15],1.55);
+ if(shop){
+  path('M-1 -13L5 -22H31L38 -14ZM1 -13V-1M35 -14V-3M2 -7L34 -8L34 -4L3 -3Z',1.65,paper);
+  for(let j=0;j<4;j++)line([7+j*7,-21,4+j*9,-14],2.1);
+  dot(14,-9,2.25);dot(18,-10,2.13)
+ }else if(band===3&&i!==2){
+  path('M24 -16L28 -20L32 -16V-5H24Z',1.55,paper)
+ }
+ if(wear){
+  local(13,y-8,.92,()=>path('M-9 3L-5 -4L0 -3L5 -8L10 -4L6 3L3 -1L-2 4Z',1.2,paper));
+  path('M-29 -19l3 6 -3 4 2 5',1.35)
+ }
+}
+function homePrint(h,x,y,z=1){
+ local(x,y,z*h.scale,()=>{c.scale(h.wide,1);cottageOutline(h)})
+}
+function homeBuildProgress(v,t){
+ const z=v.build,p=houseHand(v)||v.people.find(q=>q.job===4&&!q.rescue&&!q.mission&&q.task===z.key&&q.phase===1);
+ const a=p?.outwork;
+ const part=a?.kind==='house'?p.phase===3?smooth(a.at,a.at+a.span,t):0:p?.phase===1?smooth(p.sawAt??p.until-2,p.until,t):0;
+ return {p,step:houseStep(z),part,ratio:(z.done+part)/z.need}
+}
+function raisingFrame(v,x,y,z,t,mini=false){
+ const site=v.build,{p,step,part,ratio}=homeBuildProgress(v,t),h=homeProfile(v,site.key);
+ const target=site.target??0,ht=[23,27,34,46][target],peak=ht+h.pitch;
+ local(x,y,z*h.scale,()=>{
+  c.scale(h.wide,1);
+  if(site.change)cottageOutline(h);
+  else path('M-36 0L-28 -9L36 -12L34 -4L-1 1Z',1.4,'#eee7d6');
+  if(step===0||!site.change){
+   for(let j=0;j<Math.floor((step?1:part)*6);j++)local(-30+12*j,0,1,()=>path('M-6 -1V-7L5 -8L6 -1Z',1.55,paper))
+  }
+  if(step>=1){
+   const u=step===1?part:1;
+   const l=site.change?-38:-32,r=site.change?38:32;
+   for(const [j,X] of [l,r,-2].entries()){
+    const gain=smooth(j*.19,.28+j*.19,u);
+    if(gain>0)line([X,-2,X,-2-(ht-2)*gain],2.6)
+   }
+   if(u>.68){
+    const H=-ht+ht*(1-smooth(.68,.91,u));
+    line([l,H,r,H-2],2.5);
+    if(u>.88)line([l,-ht,-17,-peak,-1,-ht,33,-ht-2,17,-peak-2,-17,-peak],2.5)
+   }
+   if(step>=2&&site.change!=='보수'){
+    const rise=step===2?Math.floor(5*part):5;
+    for(let i=0;i<rise;i++)line([l,-4-i*ht/6,r,-6-i*ht/6],2.8,'#856d4f');
+    line([l,-2,-2,-ht,32,-3],1.62)
+   }
+   if(step===3&&part>.05){
+    const width=36*part;
+    shadeRoof('M-17 '+(-peak)+'h'+width+'l18 '+(peak-ht)+'h'+(-width)+'Z',-17,-peak,38,-ht)
+   }
+  }
+  if(!mini&&step>0){
+   const side=(p?.outwork?.goal?.[0]??x+1)>x?1:-1;
+   local(side*23,5,1,()=>{
+    c.scale(side,1);const H=step===3?ht+11:ht;
+    line([-5,0,-12,-H,1,-H,8,0],1.7);
+    for(let n=5;n<H;n+=6)line([-5-7*n/H,-n,8-7*n/H,-n],1.4)
+   })
+  }
+  if(!mini&&ratio<.97)for(let j=0;j<2;j++)line([-40,3+j*3,-11,3+j*3],2.1,'#806848')
+ })
+}
+function stockAndFrame(v,layer,t){
+ const z=v.build,hand=houseHand(v);
+ if(z.stack&&(!hand||hand.phase<2)){
+  const [x,y]=z.stack;
+  layer(y-2,()=>local(x,y,1,()=>{
+   if(houseStep(z)===0)path('M-16 -1V-9H15V0ZM-9 -9V-17H8V-9M0 -9V0',1.65,paper);
+   else for(let j=0;j<3;j++)local(0,-j*4,1,()=>path('M-19 -1V-5L18 -6V-1Z',1.5,paper))
+  }))
+ }
+ layer(z.y,()=>raisingFrame(v,z.x,z.y,1,t))
+}
+function builderInk(p,actor,flakes){
+ const t=clock()+acc,z=s.build,a=p.outwork,manual=a?.kind==='house';
+ const action=manual?a.step:houseStep(z),atWork=p.phase===(manual?3:1),loading=manual&&p.phase===1;
+ const hauling=manual?p.phase===2:!atWork;
+ const dir=atWork||loading?manual?a.dir:z.x>p.x?1:-1:p.dir||1;
+ const u=atWork||loading?limit((t-(manual?a.at:p.sawAt))/(manual?a.span:p.until-p.sawAt||2),0,1):0;
+ const swinging=(u*3)%1;
+ if(loading&&action===1)return workInk.saw({...p,dir});
+ local(p.x,p.y,1,()=>{
+  c.scale(dir,1);
+  if(atWork){
+   const climb=action===3?smooth(0,.26,u)-smooth(.75,1,u):0;
+   const lift=climb*([23,27,34,46][z.target??0]+3);
+   c.translate(climb*7,-lift);
+   if(climb>0&&climb<.99){actor(0,1,.08,0,t,[7,-27+sin(t*11)*4,7,-19-sin(t*11)*4]);return}
+   const hit=smooth(.18,.52,swinging)-smooth(.58,.99,swinging);
+   if(action===2){
+    actor(0,1,.1+.18*hit,2,0,[11,-13,13,-28+19*hit],()=>{
+     local(15,-29+hit*19,1,()=>path('M-2 -3L8 -7L5 3L0 3Z',1.55,paper));
+     path('M7 -2L6 -10H20L19 -2Z',1.5,paper)
+    })
+   }else{
+    const x=11+5*hit,y=(action===0?-16:-26)+hit*10;
+    actor(0,1,.12+.28*hit,action===0?3:1,0,[9,-15,x,y],()=>{
+     local(x,y,1,()=>{c.rotate(-.57+hit*2.25);path('M0 4V-13M-4 -13H5V-18H-5Z',1.9,paper)});
+     if(action===0)path('M11 -1L11 -8H27L30 -2Z',1.45,paper);
+     if(hit>.72)flakes(24,y+4,swinging-.4,action===0?2:1)
+    })
+   }
+   return
+  }
+  const pickup=loading?smooth(.1,.87,u):1;
+  actor(0,1,loading?.55*(1-pickup):.12,loading?3:0,loading?0:t,[5,-12,12,-12],up=>{
+   if(!hauling&&!loading)return;
+   local(8,-7-10*pickup-up,.94,()=>{
+    if(action===0)path('M-9 4L-10 -5L-5 -10H10L12 2L7 5ZM-9 -4L6 -3L11 -8M6 -3V4',1.7,paper);
+    else if(action===1)path('M-24 -8L23 -10L24 -3L-23 -1ZM-14 -4L3 -6M-17 -7L18 -8',1.65,paper);
+    else if(action===2)path('M-8 4L-11 -8H10L7 5ZM-8 -2H8M-6 -8Q0 -23 6 -8',1.65,paper);
+    else path('M-17 -7L21 -11L19 1L-15 4ZM-3 -8V2M1 -8V2M-14 -4L14 -8M-15 0L17 -4',1.7,'#e5d6ba')
+   })
+  })
+ })
+}
+function rushPallet(x,y,t,sleep,rich){
+ local(x,y,1,()=>{
+  path('M-22 -2L-18 -11L17 -12L22 -4L18 -1Z',1.35,'#e7dac1');
+  for(let j=0;j<7;j++)line([-19+j*5,-3,-15+j*5,-9],1.06,'#997e57');
+  if(sleep){
+   local(-12,-12+.48*sin(2*t+x),.85,()=>{
+    dot(0,0,6.2);dot(0,0,4.8,paper);line([2,-1,4,-1],1.4)
+   });
+   path('M-8 -6Q-7 -20 5 -17L17 -12L18 -5Z',1.56,paper);
+   if(rich)line([-4,-15,-3,-6],2,verm)
+  }else path('M-19 -8V-15Q-12 -19 -7 -14L-6 -8Z',1.4,paper)
+ })
+}
+function cottageRoom(h,f,t){
+ const {i,level,band,high,loft,wear,shop}=h,lit=!!f.people.length&&!f.asleep&&!s.damage?.[f.key];
+ if(loft){
+  line([32,loftFloor,331,loftFloor],2.6);staircase(66,hearthFloor,106,loftFloor,8);
+  if(high){
+   path('M33 74L330 74V140H317V76M106 76V138M37 139L100 78',2);
+   local(69,125,.93,()=>roomWindow(0,0,true));
+   path('M265 78Q288 105 301 85L311 78L308 88L315 104',1.45);
+   line([44,149,321,149],1.5)
+  }else local(63,132,.73,()=>roomWindow(0,0,h.stone));
+  hearthDrawing(365,hearthFloor,t,lit)
+ }else{
+  // A single high hall, rush bedding along its back wall, and a vent.
+  path('M201 49L219 40L235 49M205 51H232M35 141L40 148H391L404 141',1.6);
+  for(const side of [-1,1])local(218,0,1,()=>{
+   c.scale(side,1);path('M166 206Q177 95 130 77L91 65M163 108L120 119',level||i===3?3.1:2);
+   if(level)line([159,103,159,187],1.7)
+  });
+  local(79,139,.85,()=>roomWindow(0,0,false));
+  local(220,157,1,()=>{
+   path('M-25 0L-16 -6H13L25 0L12 3H-14Z',1.6,'#ded3bd');
+   path('M-11 -4L10 0M-7 0L9 -4',2.2);
+   if(lit){
+    local(0,-3,.55,()=>smallFlame(0,0,.8,t));
+    for(let j=0;j<3;j++){
+     const q=(t*.36+j/3)%1;
+     local(3*sin(t+q*6),-20-q*72,1,()=>{c.globalAlpha*=(1-q)*.6;path('M1 0q-7 -6 0 -10t-1 -11',1.4)})
+    }
+   }
+   path('M-21 -2L0 -44L22 -2M0 -42V-28',1.7);
+   path('M-10 -27H10L7 -18H-7Z',1.7,paper);
+   path('M-15 -1L0 -43L16 -1',1.2)
+  })
+ }
+ if(loft)local(375,114,.75,()=>roomWindow(0,0,false));
+ if(wear)path('M79 94l7 7 -5 6 7 3M390 154l-8 8 4 8 -7 7M147 64l5 -10 10 8',1.55);
+ if(band>=2){
+  local(high?83:loft?97:85,high?135:202,loft&&!high?.64:.85,()=>{
+   path('M-22 0V-22Q-12 -29 20 -23V0ZM-22 -16H20M-16 -19V-1M14 -20V0',1.6,paper);
+   path('M-3 -18H3V-10H-3Z',1.5,ink)
+  });
+  if(high)roomCandle(302,139,t)
+ }
+ if(band>=1||level){
+  const x=loft?48:361;
+  local(x,loft?177:131,.92,()=>{
+   line([-13,0,20,0,20,-2,-13,-2],2.1);
+   for(let j=0;j<Math.min(3,band+level);j++)local(-8+j*11,-3,.86,()=>{
+    path('M-4 0Q-8 -7 -2 -10L-3 -14H3L2 -10Q9 -5 4 0ZM3 -9Q12 -9 5 -4',1.5,paper)
+   })
+  })
+ }
+ const x=loft?48:358,y=loft?202:203;
+ local(x,y,loft?.5:.89,()=>{
+  if(shop){
+   local(3,-4,1.19,saltBarrel);path('M-18 -40H25M-18 -42V0M25 -42V0M-13 -48H17V-41H-13Z',1.8,paper);
+   for(let j=0;j<3;j++)line([-10+j*10,-48,-10+j*10,-41],1.2)
+  }else if(i===0){for(let j=0;j<3;j++)local(-12+j*13,-4,1,()=>path('M-5 0Q-13 -19 -3 -21L-5 -29H5L2 -21Q14 -4 6 0ZM-4 -20H4',1.7,paper))}
+  else if(i===1||i===6)path('M-21 -2L-6 -33L-18 -39L5 -28M5 -1L18 -33L11 -36L9 -30L24 -23L27 -29L17 -34',2.25,paper);
+  else if(i===2)path('M-20 -1V-42M20 -1V-42M-23 -30H25M-23 -16H25M-6 -29Q-15 -47 2 -46Q18 -44 7 -21L-3 -15Z',2,paper);
+  else if(i===3){for(let j=0;j<3;j++)local(-15+j*5,-4-8*j,1,()=>{path('M0 0H29V-7H0Z',1.56,paper);dot(0,-3,4);dot(0,-3,2.4,paper)})}
+  else if(i===4)local(0,-3,1.25,saltBarrel);
+  else path('M-14 -4L-21 -44M-10 -3L-7 -51M-3 -3L6 -42M3 -4L8 -39M-22 -16H8L4 0H-15Z',1.9,paper)
+ })
+ if(high&&band>=2)path('M326 78V117L336 111L344 116V77M328 86H342M328 91H342',1.6,paper,verm)
+}
+function houseDetails(v,key){
+ const h=homeProfile(v,key),z=v.build,offer=houseOffer(v,key);
+ let text=row(h.style,extensionsOfHome[h.level])+row('가구 재산 '+h.money.total+'닢',h.money.family.length?['빠듯함','보통','넉넉함','부유함'][h.band]:'빈집');
+ if(z?.key===key)text+=row(z.change||'신축',buildingSteps[houseStep(z)]+'　›','homeWork');
+ else if(h.wear)text+=row('지붕과 벽','보수 필요');
+ else if(offer){
+  const min=offer.target;
+  const condition=houseLimit(v)<min?['','농촌 · 강철 끌','장터 마을 · 수차','성곽 도시 · 숯가마'][min]+'부터':
+   h.band<min?['','보통','넉넉함','부유함'][min]+' 이상 필요':
+   offer.m.spare<offer.bill[2]?'성인 여윳돈 '+offer.bill[2]+'닢 필요':
+   offer.eligible?'자재와 일손 대기':'다음 공사 대기';
+  text+='<small>다음 증축 · '+extensionsOfHome[min]+'　'+condition+'</small>'
+ }
+ return text
+}
+
+;
+// Atlas distances are schematic. Every roof has the same address and
+// construction state as the street view. Cache the dry ink, never the lights.
+const mapCentres=[[771,479],[279,320],[866,208],[1384,285],[1154,686],[471,721],[201,509]];
+const villagePrints=new WeakMap();
+const atlasLots=[[-53,6],[53,5],[-20,31],[-76,3],[20,32],[76,3],[-48,30],[48,30],[-73,28],[73,28],[-43,-19],[43,-19]];
+const atlasTrades={mill:[-98,25],market:[-29,10],barn:[-67,-16],forge:[67,-16],tower:[97,0],book:[29,10]};
+function atlasScale(v,h){return Math.min(.42,(v.b.market||v.b.fence||v.b.h5 ? .275 : .39)/(h.wide*h.scale))}
+function atlasLotsFor(v){
+ const keys=homeKeys(v),z=v.build;
+ if(dwellingKey(z?.key)&&!keys.includes(z.key))keys.push(z.key);
+ return keys.map(k=>{
+  const h=homeProfile(v,k),state=v.damage?.[k],work=z?.key===k&&!state;
+  return {key:k,h,pos:atlasLots[h.n-1],work,status:state?(state.out?'burnt':'fire'):work?'frame':v.abandoned[k]?'empty':'home'}
+ })
+}
+function atlasRing(level,front,gap){
+ const stone=level>=3,width=level>=4?111:93,dy=level>=4?50:43;
+ const pts=front?[[-width,0],[-width+20,dy-8],[-15,dy],[15,dy],[width-22,dy-8],[width,0]]:[[-width,0],[-width+24,-35],[0,-45],[width-23,-33],[width,0]];
+ for(let j=1;j<pts.length;j++){
+  if(front&&j===3)continue;
+  const [x,y]=pts[j-1],[u,v]=pts[j],n=Math.ceil(dist([x,y],[u,v])/(stone?11:6));
+  const height=stone?10:6;
+  path('M'+x+' '+y+'L'+u+' '+v+'v-'+height+'L'+x+' '+(y-height)+'Z',1.55,paper);
+  for(let k=0;k<n;k++){
+   const f=(k+.5)/n;
+   local(tween(x,u,f),tween(y,v,f),1,()=>path(stone?'M-3 -10V-14H3V-10':'M0 0V-9',1.43,paper))
+  }
+ }
+ if(front&&!gap){
+  local(0,dy,1,()=>{
+   path('M-15 0V-15L0 -23L16 -15V0Z',1.65,paper);
+   path('M-6 0V-7Q0 -17 6 -7V0Z',1.6,ink)
+  })
+ }else if(front)path('M-14 42l7 -4 4 5 6 -4 7 5',1.8)
+}
+function atlasSeat(v,level){
+ const i=v.i;
+ if(level<3){
+  const scale=level===2?1.12:1;
+  if(i===3)lodge(0,2,.68*scale);
+  else if(i===5)stilts(0,0,.74*scale);
+  else croft(0,0,.84*scale);
+  if(level===2)path('M-10 1V-27L0 -37L10 -27V1ZM-4 -1V-13H4V0Z',1.55,paper);
+  return 44*scale
+ }
+ if(i===4){
+  path('M-17 1L-10 -55H10L18 0ZM-16 -55V-68L0 -84L16 -68V-55ZM-16 -68H16M-7 -68V-56M6 -68V-56M-12 -48H11M-13 -38H13M-14 -19H15',1.9,paper);
+  path('M-5 0V-12Q0 -22 5 -12V0Z',1.7,ink);return 84
+ }
+ if(i===0||i===2&&level===5){
+  keep(0,1,level===5?.58:.47);return level===5?76:63
+ }
+ if(i===2){manor(0,0,.56);return 51}
+ if(i!==6){
+  const size=level===3?.81:level===4?.94:1.07;
+  local(0,0,size,()=>{
+   path('M-21 -1V-45L-25 -45L-10 -68H9L25 -45H21V-1Z',1.9,paper);
+   shadeRoof('M-10 -68H9L25 -45H6Z',-10,-68,25,-45);
+   path('M-20 -44H20M-10 -67L5 -44V-22M-14 -38V-31M-4 -38V-31M12 -38V-31',1.8);
+   if(i===1)path('M11 -65V-74H17V-56Z',1.65,paper);
+   path('M-29 0V-26H-20V-21H-11V-26H-3V-21H5V-26H12V-21H21V-26H29V0Z',1.65,paper);
+   path('M-6 0V-9Q0 -21 6 -9V0Z',1.5,ink)
+  });
+  return 68*size
+ }
+ path('M-22 2L-19 -44L-22 -49V-63H-12V-55H-4V-64H6V-55H14V-63H22V-49L19 -44L22 1ZM-21 -47H20M-8 -34V-25M8 -34V-25',1.8,paper);
+ path('M-6 1V-12Q0 -23 6 -12V1Z',1.4,ink);return 63
+}
+function atlasShop(k,x,y){
+ if(k==='mill')return local(x,y,.61,()=>path('M-19 0l6 -45 12 -18 12 18 8 45ZM-12 -44L13 -44M-4 0v-15h8V0Z',2.4,paper));
+ if(k==='tower')return local(x,y,.5,()=>path('M-14 0l3 -37H13L17 0M-14 0l26 -36M17 0l-27 -36M-19 -36V-50L0 -61L18 -50V-36ZM-17 -49H18M0 -49V-36',2.4,paper));
+ if(k==='market')return local(x,y,.5,()=>path('M-23 0V-19H21V0ZM-27 -13L-16 -28H16L26 -14ZM-13 -13L-9 -28M0 -14V-28M14 -14L10 -28M-21 -6H21',2,paper));
+ house(x,y,.282,k)
+}
+function settlementPlate(v,lots,t){
+ const level=fortLevel(v),dead=ruins.has(v),z=v.build;
+ const stamp=[level,dead,!!v.gap,z?.key,z?.done,...Object.keys(v.b).filter(k=>v.b[k]).sort(),...Object.values(v.damage||{}).map(f=>f.key+!!f.out),
+  ...lots.map(a=>[a.key,a.h.level,a.h.band,a.h.shop,a.h.wear,a.status].join('/'))].join('|');
+ const cached=villagePrints.get(v);
+ if(cached?.stamp===stamp)return cached;
+ const pen=c,canvas=document.createElement('canvas'),result={canvas,stamp,level,dead};
+ canvas.width=750;canvas.height=516;
+ try{
+  c=canvas.getContext('2d');c.scale(3,3);c.translate(125,103);c.lineCap=c.lineJoin='round';
+  if(!dead&&level===5)path('M-114 0L-92 -40L0 -53L89 -40L115 -1L94 48L18 57M-16 57L-95 47L-114 0',4.5,'', [1,3,6].includes(v.i)?'#c8b699':'#aabfbd');
+  if(level>=2&&!dead)atlasRing(level,false);
+  const draw=[];
+  const stampAt=(y,fn)=>draw.push({y,fn});
+  stampAt(0,()=>{if(dead){local(0,0,.73,fallenFrame);return}result.mast=atlasSeat(v,level)});
+  for(const [key,[x,y]] of Object.entries(atlasTrades)){
+   if(v.b[key])stampAt(key==='mill'||key==='tower'?57:y,()=>dead||v.damage?.[key]?.out?local(x,y,.39,fallenFrame):atlasShop(key,x,y));
+   else if(z?.key===key)stampAt(y,()=>path('M'+(x-12)+' '+y+'v-17l12 -9 12 9v17m-24 -16l24 16m-24 0l24 -16',1.4))
+  }
+  if(v.i===4)stampAt(58,()=>{croft(105,28,.35);local(99,32,.37,saltBarrel)});
+  for(const a of lots){
+   const [x,y]=a.pos;
+   if(!a.work)stampAt(y,()=>{
+    if(dead||a.status==='empty'||a.status==='burnt')local(x,y,.29,fallenFrame);
+    else homePrint(a.h,x,y,atlasScale(v,a.h))
+   })
+  }
+  if(level>=2&&!dead)stampAt(55,()=>atlasRing(level,true,!!v.gap));
+  for(const a of draw.sort((a,b)=>a.y-b.y))a.fn();
+  if((z?.key==='wall'||z?.key==='fence')&&!dead){
+   for(let j=0;j<Math.ceil(9*z.done/z.need);j++)local(-76+j*18,48,1,()=>path('M0 0V-12H16V0ZM0 -12L16 0',1.38,paper))
+  }
+  villagePrints.set(v,result);return result
+ }finally{c=pen}
+}
+function atlasDistricts(){
+ const t=clock()+acc;
+ for(const v of world.v)local(...mapCentres[v.i],1,()=>{
+  const lots=atlasLotsFor(v),plate=settlementPlate(v,lots,t);
+  c.drawImage(plate.canvas,-125,-103,250,172);
+  if(plate.dead)return;
+  standard(armsOf(v.i),0,-plate.mast,.78,t,!!conflict(v.i));
+  if(working(v,'mill'))local(...atlasTrades.mill,.61,()=>{
+   c.translate(0,-43);c.rotate(.56+millAngle(t));
+   for(let k=0;k<4;k++)local(0,0,1,()=>{c.rotate(k*Math.PI/2);path('M0 0V-42H11V-14H0M1 -23H11M1 -32H11',2,paper)});dot(0,0,4)
+  });
+  for(const a of lots)if(a.work)raisingFrame(v,...a.pos,atlasScale(v,a.h),t,true);
+  for(const f of Object.values(v.damage||{})){
+   const pt=atlasTrades[f.key]||atlasLots[+f.key.slice(1)-1];if(!pt)continue;
+   if(!f.out)smallFlame(pt[0],pt[1]-9,.87,t);
+   else if(f.builder)line([pt[0]-10,pt[1]-4,pt[0]-10,pt[1]-20,pt[0]+10,pt[1]-20,pt[0]+10,pt[1]],1.5)
+  }
+ })
+}
+function districtLights(t){
+ for(const v of world.v)if(!ruins.has(v))local(...mapCentres[v.i],1,()=>{
+  candle(0,-15,22,3,5);
+  for(const a of atlasLotsFor(v)){
+   if(a.status!=='home'||!sleepersAt(v,a.key).some(p=>indoors(v,p)))continue;
+   const [x,y]=a.pos;
+   candle(x+4,y-5,14+sin(2*t+x),2.7,3.4)
+  }
+ })
+}
+
+;
 function theftPose(z,t){
  if(t<z.gone){
   const taking=t>=z.at&&t<z.hit;
@@ -7437,27 +8016,6 @@ function gradedRoads(d){
   }
  }
  c.restore()
-}
-function streetShop(x,y,i){
- local(x,y,.84,()=>{
-  path('M-36 -32L-35 -3L9 1L37 -4V-34ZM-42 -31L-19 -66L19 -68L43 -35L9 -30Z',2.15,paper);
-  shadeRoof('M-19 -66L19 -68L43 -35L9 -30Z',-20,-68,45,-30);
-  path('M-41 -31L-18 -66L10 -30V1M-34 -24L8 -22M-30 -25V-32M-5 -23V-31',1.8);
-  path('M-25 -2V-16Q-19 -25 -13 -16V-1ZM16 -25H28V-15H16Z',1.65,ink);
-  path('M-38 -17L-32 -25H5L11 -16ZM-36 -17V-4M8 -16V1',1.8,paper);
-  for(let j=0;j<5;j++)line([-30+j*8,-24,-34+j*9,-17],j%2?3:1.5);
-  local(28,-34,.55,()=>{line([0,0,23,0,23,9],2);shield(armsOf(i),23,19,.73)})
- })
-}
-function atlasDistricts(){
- for(const [i,[x,y]] of towns.entries()){
-  const v=V(i),n=homeKeys(v).filter(k=>!v.abandoned[k]).length;
-  if(ruins.has(v))continue;
-  for(let j=0;j<Math.min(5,Math.floor((n-3)/1.7));j++){
-   const k=j%2===0?1:-1;
-   local(x+k*(58+Math.floor(j/2)*20),y+44+Math.floor(j/2)*8,.37,()=>croft(0,0,1))
-  }
- }
 }
 function townReport(v){
  const b=v.borough,old=b?.years?.[5],n=count(v),diff=old?n-old.n:0;
@@ -9268,13 +9826,7 @@ function build(k){
  if(k==='market')return local(x,y,1,()=>{path('M-32 -34L-31 0M30 -35L29 -1M-35 -16L34 -16L34 0L-35 0Z M-38 -31L-26 -51L26 -51L38 -31Z',1.9,paper);for(let j=-3;j<=3;j++)line([j*10,-32,j*7,-50],j%2?4:1);for(let j=-2;j<3;j++)dot(j*9,-19,3.7)})
  if(k[0]==='h'){
   if(s.abandoned[k])return local(x,y,1,()=>path('M-34 0V-25L-13 -38L-8 -22L7 -15L16 -30L31 -20L33 -2ZM-33 -19L-8 -3M-8 -18L-27 1M12 -14L19 -8L12 -3',2,paper));
-  if(Number(k.slice(1))>=9)return streetShop(x,y,chosen);
-  if(capacities[k]===2)return croft(x,y,.65);
-  if(capacities[k]>=6)return manor(x,y,capacities[k]===8?.8:.68);
-  if(chosen===2)return croft(x,y,.91);
-  if(chosen===3)return lodge(x,y,.82);
-  if(chosen===5)return stilts(x,y,.96);
-  if(chosen===6)path('M'+(x-33)+' '+y+'l-2 8 37 4 32 -6v-10',1.6,paper);
+  return homePrint(homeProfile(s,k),x,y)
  }
  if(chosen===2&&(k==='barn'||k==='book')){
    house(x,y,1.03,k);return;
@@ -9327,7 +9879,7 @@ function localRender(factor){
  if(visible(...d.hall,170,245)||chosen===2)layer(d.hall[1],()=>townCenter(chosen));
  if(visible(...d.shrine,50,96))layer(d.shrine[1],altar);
  for(const k in s.b){
-  if(k==='wall'||k==='fence'||k==='tower'&&s.b.wall)continue;
+  if(k==='wall'||k==='fence'||k==='tower'&&s.b.wall||s.build?.key===k&&dwellingKey(k)&&!s.damage?.[k])continue;
   const [x,y]=site(k);
   if(!visible(x,y-56,100,101))continue;
   layer(y,()=>{
@@ -9336,7 +9888,9 @@ function localRender(factor){
    if(k==='mill'&&damage)local(x,y,1,fallenFrame);
    else if(k==='mill')blade(x,y);
    else build(k);
-   if(!damage&&k[0]==='h'&&!s.abandoned[k]&&occupants(s,k).length&&(season()===3||k==='h1'||k==='h3'))smoke(x+12,y-(chosen===5?59:chosen===3?54:52));
+   if(!damage&&k[0]==='h'&&!s.abandoned[k]&&occupants(s,k).length&&(season()===3||k==='h1'||k==='h3')){
+    const h=homeProfile(s,k);smoke(x+(h.loft?12:-6)*h.scale,y-(h.cap+(h.loft?14:0))*h.scale)
+   }
    if(k==='tower')flag(...offset(d.tower,0,-95),s.t,.77)
   })
  }
@@ -9344,7 +9898,8 @@ function localRender(factor){
   const [x,y]=tentSite(s,k);
   if(visible(x,y,48,62))layer(y,()=>tentMark(x,y,s.t+acc))
  }
- if(s.build&&!s.build.yard&&visible(s.build.x,s.build.y,50,60)){
+ if(dwellingKey(s.build?.key)){if(!s.damage?.[s.build.key])stockAndFrame(s,layer,clock()+acc)}
+ else if(s.build&&!s.build.yard&&visible(s.build.x,s.build.y,50,60)){
   let {x,y,done,need}=s.build;layer(y,()=>local(x,y,1,()=>{path('M-32 -2L-32 -31M30 -4L30 -39M-31 -23L31 -26M-30 -2L30 -4M-20 -1L-18 -29M25 -4L-16 -21',1.7);for(let j=0;j<done/need*6;j++)line([-31,-3-j*4,29,-4-j*4],2)}))
  }
  workInk.traces(d,layer,visible,s.t+acc);
@@ -9464,6 +10019,7 @@ function walkingSpace(p){
  if(role==='field')r=92;
  if(k==='catch'&&p.phase===2)l=94;
  if(k==='catch'&&(work||p.phase===3)||k==='train'&&work)r=108;
+ if(k==='house'){l=16;r=p.phase===2?33:work&&a.step===1?45:19}
  if(k==='mason'){l=a.cargo?56:16;r=a.cargo?52:work?(a.action==='quarry'?66:39):15}
  if((work&&a?a.dir:p.dir)<0)[l,r]=[r,l];
  const z=1-(p.turn||0);
@@ -9864,6 +10420,7 @@ function handCart(t){
  })
 }
 function villager(p){
+ if(p.job===4&&dwellingKey(p.task)&&s.build?.key===p.task)return workInk.builder(p);
  if(p.outwork?.kind==='mason'&&p.job===4)return workInk.mason(p);
  if(p.job===4&&p.phase===1&&s.build?.timber>0&&p.sawAt!=null)return workInk.saw(p);
  if(p.outwork&&p.job===p.outwork.job&&workInk.draw(p))return;
@@ -11544,16 +12101,15 @@ function twilight(map,visible){
  c.globalAlpha=alpha*limit(shade*1.5-.43,0,1);
  const event=world.dusk.records[0];
  if(map){
-  const lights=[[[706,469],[830,469],[768,498],[871,513]],[[295,340],[243,356],[354,358]],[[862,202],[885,201],[803,228],[943,225]],[[1400,283],[1337,313],[1453,308]],[[1207,602],[1156,696],[1103,708]],[[469,729],[402,750],[524,742]],[[196,497],[196,529]]];
-  for(const [i,set] of lights.entries())for(const [j,[x,y]] of set.entries())candle(x,y,(i===event?.i&&t-event.t<6?53:29)+sin(t*2.4+i+j)*2,6,8);
+  districtLights(t)
  }else{
   const d=estate(),i=chosen;
   for(const [key,[x,y]] of Object.entries(d.sites)){
-   if(s.abandoned[key]||!s.b[key]||key[0]!=='h'||!visible(x,y,60,64))continue;
+   if(s.abandoned[key]||s.damage?.[key]||!s.b[key]||key[0]!=='h'||!visible(x,y,60,64))continue;
    const n=Number(key.slice(1)),family=sleepersAt(s,key).filter(p=>indoors(s,p));
    if(!family.length)continue;
    const sleepingHouse=family.every(p=>homeAct(s,p,t)==='sleep');
-   const [dx,dy]=i===5?[12,-26]:i===3?[13,-14]:i===2?[23,-11]:[13,-12];
+   const h=homeProfile(s,key),[dx,dy]=homeLight(h);
    candle(x+dx,y+dy,sleepingHouse?13:31+sin(t*2+n)*2,sleepingHouse?2.8:5.7,sleepingHouse?3:5.6)
   }
   const hallLights=[[[0,-12],[-62,-43],[61,-43]],[[24,-22],[-63,-10],[88,-12]],[[24,-27],[-35,-27],[0,-15]],[[27,-27]],[[0,-124],[-44,-10]],[[21,-46]],[[0,-17],[-60,-39],[60,-39]]];
@@ -11610,10 +12166,7 @@ function drawLand(){
   }finally{c=pen;seed=oldSeed}
  }
  c.drawImage(atlasPaper,0,0,aw,ah);
- currents(true);atlasDistricts();windmillAtlas();
- for(const [i,x,y] of [[0,768,373],[1,252,270],[2,870,165],[3,1467,226],[4,1207,592],[5,454,687],[6,196,459]]){
-  standard(armsOf(i),x,y,.85,clock()+acc,!!conflict(i));
- }
+ currents(true);atlasDistricts()
 }
 function grove(x,y,rx,ry,n,z=1,stamp=pine){
  const points=[];
@@ -11671,47 +12224,19 @@ function landscape(){
  [978,825,56,32,7,.84],[975,358,48,33,6,.76]])grove(...p);
 }
 function settlements(){
- // River keep and windmill
- keep(768,511,1.02);
- house(864,520,.56);house(688,530,.51,'barn');
+ // Fields, water, mine entrances and docks belong to the land.
  strip(704,553,.95);strip(762,560,1.1);strip(819,565,.76);
- local(655,508,.84,()=>{
-  path('M-19 0l6 -45 12 -18 12 18 8 45ZM-12 -44L13 -44M-4 0v-15h8V0Z',2.4,paper);
-
- });
  local(901,515,1,()=>{path('M-35 5Q1 -35 35 7L35 21Q1 -19 -35 19Z',2,paper);path('M-26 0v11M-16 -7V5M-5 -10V2M7 -10V3M17 -6V6M26 0v10',1.4)});
  // Iron mine and timber supports
- local(295,355,1,()=>{
+ local(217,309,.7,()=>{
   path('M-92 0l16 -17 19 -7 14 -22 12 -6 10 -22 13 -5 18 21 26 9 8 19 16 6 18 23Z',2,paper);
-  path('M-3 -70l7 19 19 11 7 17M-30 -46l-12 15 -19 12M-8 -56l-10 18M46 -18l6 10M13 -47l6 4',1.6);
   path('M-16 0V-20Q0 -42 16 -20V0Z',2,ink);
   path('M-23 -1V-27L0 -38L22 -27V0M-9 -5l-13 17M9 -5l14 16M-14 5L18 4',2.4);
  });
- house(236,363,.55,'forge');house(347,364,.49);
- manor(872,219,.61);croft(812,236,.54);croft(926,232,.61);
- house(1386,298,1.05,'book');house(1327,322,.69);house(1445,316,.6,'barn');
- local(1467,279,.88,()=>path('M-14 0l3 -37H13L17 0M-14 0l26 -36M17 0l-27 -36M-19 -36V-50L0 -61L18 -50V-36ZM-17 -49H18M0 -49V-36',2.4,paper));
- local(1207,710,.89,()=>{
-  path('M-28 0L-13 -95H14L28 0ZM-20 -95V-112L0 -134L20 -112V-95ZM-22 -112H22M-8 -110V-95M8 -110V-95M-15 -78H16M-17 -69H17M-21 -40H21M-22 -31H22',2.45,paper);
-  path('M-7 0V-17Q-1 -27 7 -17V0Z',1.5,ink)
- });
- house(1144,708,.84);house(1096,715,.52,'barn');
  for(let i=0;i<3;i++)local(1099+i*37,735+i*3,.58,()=>path('M-32 0L-2 -34L31 1Z M-14 -19l7 6 5 -8 13 4',2,paper));
  path('M1233 706l88 19 -2 9 -87 -20M1250 706v19M1270 708v22M1290 714v18M1313 718v21',2.4,paper);
- house(455,743,1.03,'barn');house(393,758,.66);house(516,750,.62);
  strip(466,772,.74);strip(519,774,.8);
- local(196,536,.82,()=>{
-  path('M-32 0L-22 -64L-29 -68V-91H-17V-80H-6V-92H7V-80H18V-91H29V-67L22 -64L32 0ZM-21 -64H22M0 -52v11',2.6,paper);
-  path('M-8 0V-16Q0 -29 8 -16V0Z',2,ink)
- });
- house(244,540,.61);
  for(const [x,y] of [[159,567],[197,571],[179,555],[238,565]])local(x,y,.82,()=>path('M-17 0v-15l11 -5H17V-4L6 1ZM-16 -14H6L17 -20M6 -14V0',2,paper));
-}
-function windmillAtlas(){
- local(655,508,.84,()=>{
- c.translate(0,-43);c.rotate(.56+millAngle(clock()+acc));
- for(let k=0;k<4;k++)local(0,0,1,()=>{c.rotate(k*Math.PI/2);path('M0 0V-42H11V-14H0M1 -23H11M1 -32H11',2,paper)});dot(0,0,4)
- })
 }
 
 ;
@@ -12044,9 +12569,10 @@ function indoors(v,p){
 }
 function housePlate(key,t,life){
  const abandoned=s.abandoned[key],here=life.people;
- const loft=life.group.length>4;
+ const h=homeProfile(s,key),loft=h.loft||life.group.length>4;
+ life.home=h;
  const rise=[38,31,48,56,36,43,33][chosen];
- const eave=loft?71:87;
+ const eave=loft?Math.max(71,14+rise):88;
  line([6,209,97,208,168,209,270,207,386,209,435,208],2.1);
  path('M32 207L34 '+eave+'L218 '+(eave-rise)+'L406 '+eave+'L408 208Z',2.25,paper);
  line([20,eave+3,218,eave-rise-8,419,eave+2],3.6);
@@ -12069,12 +12595,7 @@ function housePlate(key,t,life){
   line([31,215,124,214,249,215,407,214],1.55)
  }
  if(abandoned){path('M32 112L89 204M30 195L90 120M254 100L278 125L264 140L298 176',2.4);return}
- line([32,loftFloor,330,loftFloor],2.6);
- staircase(66,hearthFloor,106,loftFloor,8);
- roomWindow(63,135,chosen===1||chosen===6);
- roomWindow(376,134,false);
- hearthDrawing(365,hearthFloor,t,!!here.length&&!life.asleep&&!s.damage?.[key]);
- local(220,eave-34,.66,()=>hangingShield(0,0,chosen,t));
+ cottageRoom(h,life,t);
  const f=s.damage?.[key];
  if(!f)drawHousehold(life,t);
  else if(f.out){
@@ -12129,9 +12650,9 @@ function familyLine(f,t){
   return '모두 나갔어요. 해 질 무렵 돌아와요.'
  }
  if(f.asleep)return '식구들이 잠들었어요.';
- if(people.some(a=>a.act==='rise'))return '하루를 시작하러 아래층으로 내려와요.';
+ if(people.some(a=>a.act==='rise'))return dwellingKey(f.key)&&dwelling(s,f.key).level<2?'잠자리에서 일어나요.':'하루를 시작하러 아래층으로 내려와요.';
  if(people.some(a=>a.act==='enter'))return SIM.josa(people.find(a=>a.act==='enter').p.name+'이(가) 문을 열고 들어와요.');
- if(!voice&&people.some(a=>a.act==='bed'))return '잠을 자러 다락으로 올라가요.';
+ if(!voice&&people.some(a=>a.act==='bed'))return dwellingKey(f.key)&&dwelling(s,f.key).level<2?'불을 줄이고 잠자리에 들어요.':'잠을 자러 다락으로 올라가요.';
  if(voice){
   const who=voice.p;
   const lines=s.hunger||!s.food?['곳간에 곡식이 얼마나 남았을까?','내일은 숲에 가 볼까?']:
@@ -12292,7 +12813,8 @@ function householdRoute(x,bx,by,q){
 }
 function drawHousehold(f,t){
  const n=Math.max(1,f.group.length),{people}=f;
- const {large,seat,bed,span}=homeLayout(n),z=large?.8:1.13;
+ const layout=homeLayout(n),{large,seat,span}=layout,z=large?.8:1.13;
+ const bed=f.home&&!f.home.loft?i=>[[118,168,270,320][i%4],145-(i>3?26:0)]:layout.bed;
  const face=a=>{
   if(f.awake.length<2)return seat(a.slot)<218?1:-1;
   const other=f.voice&&a!==f.voice?f.voice:f.awake[f.awake.indexOf(a)+1]||f.awake[f.awake.length-2];
@@ -12300,10 +12822,11 @@ function drawHousehold(f,t){
  };
  for(let i=0;i<n;i++){
   const [x,y]=bed(i),a=people.find(a=>a.slot===i);
-  if(i>3){
+  if(i>3&&(!f.home||f.home.loft)){
    line([x-24,y,x-24,loftFloor],1.6);line([x+23,y,x+23,loftFloor],1.6)
   }
-  restingBed(x,y,.76,t,a?.act==='sleep')
+  if(f.home&&!f.home.loft)rushPallet(x,y,t,a?.act==='sleep',f.home.band>=2);
+  else restingBed(x,y,.76,t,a?.act==='sleep')
  }
  for(const a of people){
   const {p,slot:i,act}=a,x=seat(i);
@@ -12317,7 +12840,8 @@ function drawHousehold(f,t){
   }else if(act==='bed'||act==='rise'){
    const {bed:when,hour}=restTime(p,t),down=act==='rise';
    const q=down?1-limit((hour-riseFrom(p))/(wakeAt(p)-riseFrom(p)),0,1):limit((hour-when+1.42)/1.42,0,1);
-   const [u,v,dir]=householdRoute(down?319:x,...bed(i),q);
+   const [bx,by]=bed(i),from=down?319:x;
+   const [u,v,dir]=f.home&&!f.home.loft?[tween(from,bx,q),tween(hearthFloor,by,q),bx>from?1:-1]:householdRoute(from,bx,by,q);
    walkingGuest(p,u,v,Math.min(z,.83+smooth(140,202,v)*.22),down?-dir:dir,t)
   }
  }
@@ -12437,7 +12961,8 @@ function roomMemberArt(){
 function updateRoomList(el,life,t){
  const l=leader(chosen);
  const info=life.key==='housing'?aidList():'';
- const signature=[info,fortLevel(s),!!s.occupation,s.alarm?.chapel,...refugeGuests(s,life.key).map(p=>'refuge'+p.uid),s.relief?.stamp,s.relief?.vote.t,s.b.wall,s.damage?.[life.key]?.out,s.damage?.[life.key]?.paid,life.demo,life.worker?.house,s.styles.wave,s.lodging,s.abandoned[life.key],!!s.damage?.[life.key],...life.group.map(p=>p.uid+'/'+p.id+'/'+ageOf(p)),holder(chosen),l.gen,l.seat,Math.floor(l.age),Math.floor(l.heir?.age)].join('|');
+ const domestic=dwellingKey(life.key)?houseDetails(s,life.key):'';
+ const signature=[domestic,info,fortLevel(s),!!s.occupation,s.alarm?.chapel,...refugeGuests(s,life.key).map(p=>'refuge'+p.uid),s.relief?.stamp,s.relief?.vote.t,s.b.wall,s.damage?.[life.key]?.out,s.damage?.[life.key]?.paid,life.demo,life.worker?.house,s.styles.wave,s.lodging,s.abandoned[life.key],!!s.damage?.[life.key],...life.group.map(p=>p.uid+'/'+p.id+'/'+ageOf(p)),holder(chosen),l.gen,l.seat,Math.floor(l.age),Math.floor(l.heir?.age)].join('|');
  if(el.members!==signature){
   // Do not replace an active touch target just as a birth or departure occurs.
   if(director.held.size&&el.members)return;
@@ -13151,13 +13676,22 @@ function buildingRows(){
   if(f.out)html+='<small>'+(f.paid?'쓴 비용　':'필요한 비용　')+costLine(amount)+'</small>'
  }
  const k=s.build?.key||s.goal;
- if(k&&!ruins.has(s))html+=row(projectName(k),s.build?'짓는 중　'+s.build.done+' / '+s.build.need:'지을 준비 중')+'<small>'+(s.build?'쓴 비용　':'필요한 비용　')+costLine(buildings[k].slice(3))+'</small>';
+ if(dwellingKey(s.build?.key)&&!ruins.has(s)){
+  const z=s.build,p=homeBuildProgress(s,s.t).p;
+  html+=row(projectName(k)+' '+(z.change||'신축'),buildingSteps[houseStep(z)]+'　›','homeWork');
+  html+='<small>'+(z.change?'가구 부담　':'마을 부담　')+costLine(z.bill||buildings[k].slice(3))+'</small>';
+  if(p)html+=row(p.name,duty(p)+'　›','trail'+p.id)
+ }else if(k&&!ruins.has(s))html+=row(projectName(k),s.build?'짓는 중　'+s.build.done+' / '+s.build.need:'지을 준비 중')+'<small>'+(s.build?'쓴 비용　':'필요한 비용　')+costLine(buildings[k].slice(3))+'</small>';
  html+='<h3>지금 가진 것</h3>'+row('마을 창고','나무 '+s.wood+' · 돌 '+s.stone+' · 금화 '+s.gold)+
   row('숲과 채석장','벌목 '+num(1)+'명 · 채석 '+num(2)+'명');
  for(const {trip:z} of world.roads)if(z?.b===s.i&&[3,6].includes(z.g))
   html+=row(villages[z.a]+'에서 오는 중',items[z.g]+' '+z.n+' · 금화 '+z.fee);
  html+='<small>숲에서 나무를 베고 바위를 깨서 돌을 모아요. 모자라면 이웃에게 사 와요. 수레가 도착해야 쓸 수 있어요.</small>';
  if(s.buildLedger?.length)html+='<h3>최근 공사비</h3>'+s.buildLedger.map(e=>row(projectName(e.key)+' '+e.kind,costLine(e.bill))).join('');
+ html+='<h3>가구별 살림</h3>'+homeKeys(s).map(key=>{
+  const h=homeProfile(s,key);
+  return row(projectName(key),s.abandoned[key]?'빈집　›':h.money.total+'닢 · '+(h.wear?'보수 필요':extensionsOfHome[h.level])+'　›','room'+key)
+ }).join('');
  return html
 }
 function aidList(){
@@ -13203,7 +13737,11 @@ function housingPlate(t,{f,k,wagon}){
   for(let i=0;i<Math.min(5,Math.ceil(s.stone/4));i++)local(232+21*(i%2),188-12*Math.floor(i/2),1,()=>path('M-10 0L-8 -11H7L10 0Z',1.65,paper))
  }
  const x=345,y=189;
- if(f||s.build){
+ if(!f&&dwellingKey(s.build?.key)){
+  raisingFrame(s,x,y,1.27,t);
+  const hand=homeBuildProgress(s,t).p;
+  if(hand&&(hand.phase===3||hand.phase===1&&!s.build.steps))workInk.builder({...hand,x:x-29,y})
+ }else if(f||s.build){
   const u=f?f.work:s.build.done/s.build.need;
   local(x,y,1.38,()=>{
    if(!f||f.out){
@@ -13262,6 +13800,7 @@ function roomRoster(key,life){
  const chief=leader(chosen),present=chief.seat===chosen;
  let right=guestRows(key);
  if(s.damage?.[key])return right;
+ if(dwellingKey(key)&&!s.abandoned[key])right+=houseDetails(s,key);
  if(hall){
   right+=row(gaolName(s),'<span id="gaolCount"></span>','roomgaol')+row('성곽 '+fortLevel(s)+'단계',fortNames[fortLevel(s)])+'<h3>성 안의 하루</h3>'+row('성주와 관리','<span id="hostDuty"></span>')+row('경비','<span id="guardDuty"></span>')+
    '<h3>평의회 · <span id="agenda"></span></h3>'+row('세 모임이 아홉 표를 나눠 가져요.','기록　›','rule'+chosen)+'<h3>'+(present?'이 성의 주인':'이곳을 다스리는 가문')+'</h3>'+
@@ -13802,6 +14341,8 @@ function traces(d,layer,visible,t){
 const titles={catch:'야생마 포획',train:'망아지 조련',salt:'소금 생산',timber:'벌목',stone:'채석',sow:'파종',wheat:'밀 수확',hunt:'사냥'};
 function duty(p){
  if(p.outwork?.kind==='mason')return sectionName(p.outwork.lot)+' · '+masonSteps[p.outwork.action][0];
+ if(p.job===4&&p.outwork?.kind==='house')return handTask(p);
+ if(p.job===4&&dwellingKey(p.task)&&s.build?.key===p.task)return buildingSteps[houseStep(s.build)];
  if(p.job===4)return p.phase===1&&s.build?.timber?'판재 켜기':'건축';
  const a=p.outwork,k=a.kind,h=mountFor(s,p);
  if(k==='catch')return ['야생마 찾기','올가미 던지기','목장으로 인도','말 길들이기'][p.phase];
@@ -13827,13 +14368,14 @@ function panel(){
  for(const r of world.roads)if(r.trip?.horse&&r.trip.a===s.i)html+=row('운송마 · '+items[r.trip.g],'교역로 따라보기　›','wagon'+r.id);
  return html+wide('home','마을로 돌아가기')
 }
+function builder(p){who=p;builderInk(p,actor,flecks)}
 function mason(p){
  who=p;const a=p.outwork;
  if(p.phase===1&&a.action==='quarry'){T=.91+4.74*limit((s.t+acc-a.at)/a.span,0,1);return local(p.x,p.y,1,()=>{c.scale(a.dir,1);c.translate(30,0);hardWork(false)})}
  if(p.phase===1&&a.action==='saw')return saw({...p,dir:a.dir});
  drawMason(p,actor,wagon,rag,flecks)
 }
-return {draw,traces,duty,panel,carriage,courier,saw,mason}
+return {draw,traces,duty,panel,carriage,courier,saw,mason,builder}
 })();
 
 ;
@@ -14046,7 +14588,11 @@ function tap(x,y){
  for(const k of camps(s))if(dist(pt,offset(tentSite(s,k),0,-16))<32)return openPane('room',k);
  if(near&&near[1]<23&&s.people.find(p=>p.id===near[0])?.job===8)return openPane('bio',s.people.find(p=>p.id===near[0]));
  if(dist(pt,offset(d.hall,0,-54))<70)return openPane('home','hall');
- for(const k of homeKeys(s))if(dist(pt,offset(site(k),0,-29))<36)return openPane('room',k);
+ if(dwellingKey(s.build?.key)&&!s.b[s.build.key]&&dist(pt,[s.build.x,s.build.y-24])<40)return openPane('room','housing');
+ for(const k of homeKeys(s)){
+  const h=homeProfile(s,k),[x,y]=site(k);
+  if(Math.abs(pt[0]-x)<40*h.scale*h.wide&&pt[1]<=y+5&&pt[1]>=y-h.cap*h.scale-3)return openPane('room',k)
+ }
  if(dist(pt,offset(d.shrine,0,-30))<48)return openPane('room','chapel');
  const shop=shopHit(pt);if(shop)return openPane('room',shop);
  if(near&&near[1]<31)return openPane('bio',s.people.find(p=>p.id===near[0]))
@@ -14078,6 +14624,10 @@ function command(k){
  if(k==='insideHouse'){
   const weight=k=>s.damage?.[k]?-1:sleepersAt(s,k).reduce((n,p)=>n+(indoors(s,p)?20:1),0);
   return openPane('room',homeKeys(s).sort((a,b)=>weight(b)-weight(a))[0]||'hall')
+ }
+ if(k==='homeWork'){
+  const z=s.build;if(!z||!dwellingKey(z.key))return openPane('room','housing');
+  hide();zoom=2.75;cx=z.x;cy=z.y-24;bound();hud();render();return
  }
  if(k==='evacuate'||k==='watchRaid'&&(!nearbyCare()||s.alarm?.inner)&&s.alarm)return observeFlight();
  if(k==='watchRaid')return nearbyCare()?watchAction(null,nearbyCare()):followRaid(chosen);

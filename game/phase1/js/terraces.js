@@ -60,27 +60,6 @@ function gradedRoads(d){
  }
  c.restore()
 }
-function streetShop(x,y,i){
- local(x,y,.84,()=>{
-  path('M-36 -32L-35 -3L9 1L37 -4V-34ZM-42 -31L-19 -66L19 -68L43 -35L9 -30Z',2.15,paper);
-  shadeRoof('M-19 -66L19 -68L43 -35L9 -30Z',-20,-68,45,-30);
-  path('M-41 -31L-18 -66L10 -30V1M-34 -24L8 -22M-30 -25V-32M-5 -23V-31',1.8);
-  path('M-25 -2V-16Q-19 -25 -13 -16V-1ZM16 -25H28V-15H16Z',1.65,ink);
-  path('M-38 -17L-32 -25H5L11 -16ZM-36 -17V-4M8 -16V1',1.8,paper);
-  for(let j=0;j<5;j++)line([-30+j*8,-24,-34+j*9,-17],j%2?3:1.5);
-  local(28,-34,.55,()=>{line([0,0,23,0,23,9],2);shield(armsOf(i),23,19,.73)})
- })
-}
-function atlasDistricts(){
- for(const [i,[x,y]] of towns.entries()){
-  const v=V(i),n=homeKeys(v).filter(k=>!v.abandoned[k]).length;
-  if(ruins.has(v))continue;
-  for(let j=0;j<Math.min(5,Math.floor((n-3)/1.7));j++){
-   const k=j%2===0?1:-1;
-   local(x+k*(58+Math.floor(j/2)*20),y+44+Math.floor(j/2)*8,.37,()=>croft(0,0,1))
-  }
- }
-}
 function townReport(v){
  const b=v.borough,old=b?.years?.[5],n=count(v),diff=old?n-old.n:0;
  let out='<h3>'+townRanks[townRank(v)]+' · 주민 '+n+'명</h3>';

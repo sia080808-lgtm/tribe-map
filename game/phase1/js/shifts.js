@@ -75,7 +75,7 @@ function shiftTick(p,h){
  if(p.phase!==1)return false;
  if(p.benchAt==null||s.shifts?.[k]?.uid!==p.uid)clockIn(p);
  if(p.until<=s.t){
-  s.shifts[k].count++;p.work++;
+  s.shifts[k].count++;p.work++;p.shopDays=(p.shopDays||0)+1;
   // A page replaces the old generic scribe task. Other building bonuses
   // are still applied once at harvest, trade, storage or mobilisation.
   if(k==='mill'){

@@ -100,6 +100,7 @@ function handCart(t){
  })
 }
 function villager(p){
+ if(p.job===4&&dwellingKey(p.task)&&s.build?.key===p.task)return workInk.builder(p);
  if(p.outwork?.kind==='mason'&&p.job===4)return workInk.mason(p);
  if(p.job===4&&p.phase===1&&s.build?.timber>0&&p.sawAt!=null)return workInk.saw(p);
  if(p.outwork&&p.job===p.outwork.job&&workInk.draw(p))return;
