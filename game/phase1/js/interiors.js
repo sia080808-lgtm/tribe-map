@@ -105,24 +105,24 @@ function indoors(v,p){
 }
 function housePlate(key,t,life){
  const abandoned=s.abandoned[key],here=life.people;
- const h=homeProfile(s,key),loft=h.loft||life.group.length>4;
+ const h=homeProfile(s,key),loft=h.loft;
  life.home=h;
  const rise=[38,31,48,56,36,43,33][chosen];
  const eave=loft?Math.max(71,14+rise):88;
  line([6,209,97,208,168,209,270,207,386,209,435,208],2.1);
  path('M32 207L34 '+eave+'L218 '+(eave-rise)+'L406 '+eave+'L408 208Z',2.25,paper);
- line([20,eave+3,218,eave-rise-8,419,eave+2],3.6);
+ line([20,eave+3,218,eave-rise-6,419,eave+2],3.35);
  line([28,eave+4,403,eave+3],2.6);
  for(const side of [-1,1])local(218,eave,1,()=>{
   c.scale(side,1);
   line([0,-rise,0,0,78,-rise*.57],2.1);
   line([170,4,170,99+(108-eave),178,99+(108-eave)],2.7);
   if(chosen===6||chosen===1)for(let j=0;j<6;j++)line([172,15+j*14,183,14+j*14],1.1);
-  for(let j=0;j<10;j++)line([j*17,-rise-8+(rise+7)*j*.087,j*17+5,-rise+1+(rise+7)*j*.087],1.15)
+  for(let j=0;j<11;j++)line([j*17,-rise-6+(rise+9)*j*17/199,j*17+4,-rise+(rise+1)*j*17/184],1.1)
  });
  // Timber braces in the forest, plank floors in the marsh and salt port,
  // dressed masonry and narrow windows along the western ridge.
- if(chosen===2||chosen===3){
+ if(loft&&(chosen===2||chosen===3)){
   line([45,eave+42,89,eave+4],2.6);line([390,eave+47,344,eave+4],2.6);
   if(chosen===3)for(const edge of [52,386])line([edge,eave+6,edge,195],1.45)
  }
@@ -131,6 +131,9 @@ function housePlate(key,t,life){
   line([31,215,124,214,249,215,407,214],1.55)
  }
  if(abandoned){path('M32 112L89 204M30 195L90 120M254 100L278 125L264 140L298 176',2.4);return}
+ // A cut sill and short contact marks ground the objects on one floor.
+ path('M34 207H407V211H34Z',1.55,'#e8dfcf');
+ for(const x of [57,88,131,160,249,284,331,362])line([x,206,x+15,206],1.45,'#867764');
  cottageRoom(h,life,t);
  const f=s.damage?.[key];
  if(!f)drawHousehold(life,t);

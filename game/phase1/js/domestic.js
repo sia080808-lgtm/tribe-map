@@ -38,9 +38,9 @@ function familyLine(f,t){
   return '모두 나갔어요. 해 질 무렵 돌아와요.'
  }
  if(f.asleep)return '식구들이 잠들었어요.';
- if(people.some(a=>a.act==='rise'))return dwellingKey(f.key)&&dwelling(s,f.key).level<2?'잠자리에서 일어나요.':'하루를 시작하러 아래층으로 내려와요.';
+ if(people.some(a=>a.act==='rise'))return dwellingKey(f.key)&&dwelling(s,f.key).level<2?'자리에서 일어나 침구를 걷어요.':'하루를 시작하러 아래층으로 내려와요.';
  if(people.some(a=>a.act==='enter'))return SIM.josa(people.find(a=>a.act==='enter').p.name+'이(가) 문을 열고 들어와요.');
- if(!voice&&people.some(a=>a.act==='bed'))return dwellingKey(f.key)&&dwelling(s,f.key).level<2?'불을 줄이고 잠자리에 들어요.':'잠을 자러 다락으로 올라가요.';
+ if(!voice&&people.some(a=>a.act==='bed'))return dwellingKey(f.key)&&dwelling(s,f.key).level<2?'바닥에 자리를 펴고 누워요.':'잠을 자러 다락으로 올라가요.';
  if(voice){
   const who=voice.p;
   const lines=s.hunger||!s.food?['곳간에 곡식이 얼마나 남았을까?','내일은 숲에 가 볼까?']:
@@ -136,9 +136,19 @@ function supperHand(t,i){
  line([x+3,y+3,x-2,y-1],1.25);
  dot(x-2,y-1,1.8)
 }
-function diningTable(x,y,span){
+function diningTable(x,y,span,fold=0){
  local(x,y,1,()=>{
   const r=span/2;
+  if(fold>0){
+   const top=-17*(1-fold)-1;
+   for(const d of [-1,1]){
+    const foot=r-5-16*fold;
+    line([d*(r-20),top,d*foot,0],2);
+    line([d*(r-8),top,d*(r-17+11*fold),0],2.3)
+   }
+   path('M-'+r+' '+(top-4)+'h'+span+'v4h-'+span+'Z',1.65,paper);
+   return
+  }
   line([-r+8,-17,-r+17,-1],2.5);line([r-8,-17,r-17,-1],2.5);
   path('M-'+r+' -20L'+r+' -21v5L-'+r+' -15Z',1.9,paper);
   for(const i of [-1,1])line([i*(r-20),-16,i*(r-5),-1],1.8)
@@ -182,16 +192,16 @@ function walkingGuest(p,x,y,z,dir,t){
   c.translate(0,-Math.abs(step)*1.6);dressResident(p);line([6,-20,10+step*4,-13],2)
  })
 }
-// The floor and table never move. The left-hand stair is the only route
+// The table stays on the ground. The left-hand stair is the only route
 // between the dining room and the sleeping loft, in both directions.
 const hearthFloor=206,loftFloor=140;
 function homeLayout(n,places=n){
- const large=n>4,seat=j=>218+(j-(n-1)/2)*Math.min(54,196/Math.max(1,n-1));
+ const large=n>4,seat=j=>218+(j-(n-1)/2)*Math.min(48,187/Math.max(1,n-1));
  // The upper bunks must stay between the landing and the chimney.
  const columns=Math.max(4,Math.ceil(places/2)),pitch=210/columns;
  const size=Math.min(.75,(pitch-3)/64);
  const bed=i=>[108+pitch*(.5+i%columns),loftFloor-(i>=columns?32:0)];
- return {large,seat,bed,size,span:Math.min(226,Math.max(90,seat(n-1)-seat(0)+38))}
+ return {large,seat,bed,size,span:Math.min(210,Math.max(90,seat(n-1)-seat(0)+34))}
 }
 function householdRoute(x,bx,by,q){
  if(q<.34)return [tween(x,66,q/.34),hearthFloor,-1];
@@ -202,45 +212,126 @@ function householdRoute(x,bx,by,q){
  const f=limit((q-.68)/.32,0,1);
  return [tween(106,bx,Math.min(1,f*(by===loftFloor?1:1.35))),tween(loftFloor,by,smooth(.74,1,f)),1]
 }
+// The family lowers the trestles for the night. In the morning, the
+// bedding is rolled up before the table is set again.
+function hallFold(t,f){
+ if(!f.people.length)return 0;
+ const hour=dayTime(t);
+ // The last person up puts the hall back in order before leaving.
+ const latest=Math.max(...f.people.map(a=>wakeAt(a.p)));
+ return smooth(29.75,30.6,hour)-smooth(latest-.48,latest,hour)
+}
+function groundSlot(n,i){
+ const spacing=Math.min(54,211/n);
+ return {x:218+(i-(n-1)/2)*spacing,y:hearthFloor,size:Math.min(1,(spacing-2)/45)}
+}
+function floorSleeping(p,t,act){
+ if(act==='sleep')return 1;
+ const {hour,bed}=restTime(p,t);
+ if(act==='bed')return smooth(bed-1.42,bed,hour);
+ if(act==='rise')return 1-smooth(riseFrom(p),wakeAt(p),hour);
+ return 0
+}
+function layBedding(a,t,n,from,rich){
+ const {p,act,slot}=a,{x,y,size}=groundSlot(n,slot);
+ const q=floorSleeping(p,t,act),up=act==='rise';
+ const dir=slot<n/2?1:-1;
+ const step=smooth(0,.32,q);
+ if(q<.32){
+  const start=up?305:from;
+  const pos=tween(start,x-dir*6*size,step);
+  walkingGuest(p,pos,y,Math.min(size,ageOf(p)<12?.73:1),((x-dir*6*size)>=start?1:-1)*(up?-1:1),t);
+  return
+ }
+ local(x,y,size,()=>{
+  c.scale(dir,1);
+  const spread=smooth(.32,.69,q),rest=smooth(.69,1,q),reach=-16+33*spread;
+  path('M-21 0L-19 -6H'+reach+'L'+(reach+3)+' 0Z',1.45,'#dfcfae');
+  for(let j=-17;j<reach-3;j+=5)line([j,-1,j+3,-5],1,'#8c7658');
+  if(spread<1){
+   dot(reach,-5,5.5);dot(reach,-5,4,paper);dot(reach,-5,1.35)
+  }
+  if(spread>.65)path('M-20 -6Q-23 -14 -17 -14L-10 -13Q-6 -10 -8 -6Z',1.35,paper);
+  if(q<.69){
+   const stoop=smooth(.32,.52,q)-smooth(.56,.69,q);
+   local(-6,-2,ageOf(p)<12?.77:1,()=>{
+    line([-5,-8,-10,-1,-5,2,3,-2,10,2],2.1);
+    local(0,-7,1,()=>{
+     c.rotate(stoop*.95);c.translate(0,10);dressResident(p);
+    });
+    line([stoop*7,-16+stoop*3,Math.min(18,reach+6),-5],2.2)
+   });
+   return
+  }
+  const breath=.58*sin(2.12*t+p.id);
+  const head=tween(-4,-13,rest),top=tween(-28,-12,rest)+breath;
+  // A seated figure settles back into the pillow, keeping its hips down.
+  path('M-5 -5L'+(head-4)+' '+(top+4)+'L'+(head+4)+' '+(top+4)+'L6 -10L17 -8V-5Z',1.5,paper);
+  local(head,top,1,()=>{
+   dot(0,0,6.2);dot(0,0,4.85,paper);
+   path('M-5 -1Q-2 -4 -4 -6Q-10 -4 -5 3Z',1.1,ink);
+   if(rest>.55)line([1,-1,4,-1],1.2);else dot(2,-1,1.12)
+  });
+  const hem=tween(0,-8,rest);
+  local(0,breath,1,()=>{
+   path('M'+hem+' -5L'+hem+' -13Q1 -18 10 -12L18 -9L19 -5Z',1.55,paper);
+   line([hem+3,-13,hem+3,-6],rich?1.65:1.1,rich?verm:ink);
+   line([hem+6,-12,hem+6,-6],1.05)
+  })
+ })
+}
+
 function drawHousehold(f,t){
  const n=Math.max(1,f.group.length),{people}=f;
  const places=f.home?.loft?Math.max(n,beds(s,f.key)):n;
  const layout=homeLayout(n,places),{large,seat,span}=layout,z=large?Math.min(.8,6.5/n):1.13;
- const bed=f.home&&!f.home.loft?i=>[[118,168,270,320][i%4],145-(i>3?26:0)]:layout.bed;
+ const bed=layout.bed,flat=!f.home.loft,door=flat?305:315;
  const face=a=>{
   if(f.awake.length<2)return seat(a.slot)<218?1:-1;
   const other=f.voice&&a!==f.voice?f.voice:f.awake[f.awake.indexOf(a)+1]||f.awake[f.awake.length-2];
   return other.slot>a.slot?1:-1
  };
- for(let i=0;i<places;i++){
+ if(!flat)for(let i=0;i<places;i++){
   const [x,y]=bed(i),a=people.find(a=>a.slot===i);
-  if(y<loftFloor&&(!f.home||f.home.loft)){
+  if(y<loftFloor){
    const r=layout.size*31;
    line([x-r,y,x-r,loftFloor],1.6);line([x+r,y,x+r,loftFloor],1.6)
   }
-  if(f.home&&!f.home.loft)rushPallet(x,y,t,a?.act==='sleep',f.home.band>=2);
-  else restingBed(x,y,layout.size,t,a?.act==='sleep')
+  restingBed(x,y,layout.size,t,a?.act==='sleep')
  }
  for(const a of people){
   const {p,slot:i,act}=a,x=seat(i);
   if(atTable(act))atSupper(a,t,x,hearthFloor,z,face(a),f.voice===a);
   else if(act==='play'){
    const ball=sin(t*2.2+p.id);
-   likeness(p,109+ball*12,hearthFloor,.9,t);
-   dot(127+ball*14,202-Math.abs(cos(t*2.2))*5,3.8)
+   const playX=flat?seat(i):109;
+   likeness(p,playX+ball*7,hearthFloor,.9,t);
+   dot(playX+15+ball*9,202-Math.abs(cos(t*2.2))*5,3.8)
   }else if(act==='enter'){
-   walkingGuest(p,tween(319,x,smooth(0,.85,t-(p.homeSince??t-dayTime(t)+25))),hearthFloor,z,-1,t)
-  }else if(act==='bed'||act==='rise'){
+   walkingGuest(p,tween(door,x,smooth(0,.85,t-(p.homeSince??t-dayTime(t)+25))),hearthFloor,z,-1,t)
+  }else if(!flat&&(act==='bed'||act==='rise')){
    const {bed:when,hour}=restTime(p,t),down=act==='rise';
    const q=down?1-limit((hour-riseFrom(p))/(wakeAt(p)-riseFrom(p)),0,1):limit((hour-when+1.42)/1.42,0,1);
-   const [bx,by]=bed(i),from=down?319:x;
-   const [u,v,dir]=f.home&&!f.home.loft?[tween(from,bx,q),tween(hearthFloor,by,q),bx>from?1:-1]:householdRoute(from,bx,by,q);
+   const [bx,by]=bed(i),from=down?door:x;
+   const [u,v,dir]=householdRoute(from,bx,by,q);
    walkingGuest(p,u,v,Math.min(z,.83+smooth(140,202,v)*.22),down?-dir:dir,t)
   }
  }
- diningTable(218,hearthFloor,span);
- for(const a of f.awake)if(a.act==='eat'){
-  local(seat(a.slot)+face(a)*(large?z*10:16),hearthFloor-21,large?z*.8:1,()=>path('M-8 -4Q0 5 8 -4ZM-3 -7q-3 -4 0 -7',1.2,paper))
+ const fold=flat?hallFold(t,f):0;
+ const tableScale=large?Math.max(.62,z):1;
+ c.save();c.translate(0,hearthFloor*(1-tableScale));c.scale(1,tableScale);
+ diningTable(218,hearthFloor,span,fold);
+ c.restore();
+ if(flat){
+  if(!people.length&&!fold){
+   local(214,hearthFloor-21*tableScale,1,()=>{
+    path('M-9 -6H9L6 0H-6ZM13 0V-8H20V0Z',1.4,paper)
+   })
+  }
+  for(const a of people)if(['sleep','bed','rise'].includes(a.act))layBedding(a,t,n,seat(a.slot),f.home.band>=2)
+ }
+ for(const a of f.awake)if(a.act==='eat'&&fold<.05){
+  local(seat(a.slot)+face(a)*(large?z*10:16),hearthFloor-21*tableScale,large?z*.8:1,()=>path('M-8 -4Q0 5 8 -4ZM-3 -7q-3 -4 0 -7',1.2,paper))
  }
 }
 function drawLodging(f,t){

@@ -7593,84 +7593,138 @@ function builderInk(p,actor,flakes){
   })
  })
 }
-function rushPallet(x,y,t,sleep,rich){
- local(x,y,1,()=>{
-  path('M-22 -2L-18 -11L17 -12L22 -4L18 -1Z',1.35,'#e7dac1');
-  for(let j=0;j<7;j++)line([-19+j*5,-3,-15+j*5,-9],1.06,'#997e57');
-  if(sleep){
-   local(-12,-12+.48*sin(2*t+x),.85,()=>{
-    dot(0,0,6.2);dot(0,0,4.8,paper);line([2,-1,4,-1],1.4)
-   });
-   path('M-8 -6Q-7 -20 5 -17L17 -12L18 -5Z',1.56,paper);
-   if(rich)line([-4,-15,-3,-6],2,verm)
-  }else path('M-19 -8V-15Q-12 -19 -7 -14L-6 -8Z',1.4,paper)
+// Only a completed loft has an elevated floor. In the open hall all the
+// furniture, the fire and the rolled-out bedding share the foot line.
+function hearthStones(t,lit){
+ local(82,hearthFloor,1,()=>{
+  path('M-26 0L-23 -6L17 -7L26 -2L23 0Z',1.6,'#e5dcc9');
+  path('M-18 -4L13 -8M-13 -8L15 -4M-13 -4V0M1 -5V0M15 -5V0',1.7);
+  if(lit){
+   smallFlame(0,-6,.54,t);
+   for(let j=0;j<3;j++){
+    const q=(t*.32+j/3)%1;
+    local(4*sin(t+q*6)+q*q*23,-43-q*65,1,()=>{
+     c.globalAlpha*=.55*(1-q);
+     path('M1 0q-7 -6 0 -10t-1 -11',1.35)
+    })
+   }
+  }
+  // Crossed poles with a kettle suspended over the coals.
+  path('M-23 -3L3 -57M22 -2L-3 -57M0 -50L-9 -5M-4 -49L4 -51M0 -49V-40',2);
+  path('M-11 -32Q0 -49 11 -32M-11 -32Q-16 -19 -4 -18H4Q16 -19 11 -32Z',1.75,paper);
+  path('M-13 -32H13M-8 -27L-6 -23',1.7);
  })
 }
+function hallWall(h){
+ const {i,level,stone}=h,oak=level||i===3;
+ for(const side of [-1,1])local(218,0,1,()=>{
+  c.scale(side,1);
+  path('M166 206Q169 120 121 94M161 146L119 94',oak?3:2);
+  if(level)path('M161 205V99M156 100H168',1.85);
+  if(stone)for(const [x,y] of [[104,108],[89,150],[126,143],[60,169],[27,103]]){
+   local(x,y,.87,()=>path('M-9 0H6V-5M-2 0V6H12',1.22,'','#978774'))
+  }
+ });
+ // A shuttered opening, a plank door and wall pegs give the room scale.
+ for(const x of [139,255]){
+  local(x,146,.97,()=>{
+   path('M-26 -29L-16 -31V0L-26 -3ZM16 -31L26 -29L26 -3L16 0ZM-26 -23L-16 -25M16 -7L25 -9',1.35,paper);
+   roomWindow(0,0,false);
+   line([-19,2,19,2],2.15)
+  })
+ }
+ local(305,hearthFloor,1,()=>{
+  path('M-20 0V-57L-12 -66H12L20 -57V0ZM-16 0V-55L-10 -62H10L16 -55V0',2,paper);
+  for(const x of [-8,0,8])line([x,-60,x,0],1.12,'#887963');
+  path('M-16 -48H-4M-16 -9H-4',2.1);
+  dot(10,-28,2.2)
+ });
+ // No mid-height line across the room. Only short shelves with corbels.
+ path('M171 134H226V137H171ZM175 137V147L186 137M222 137V147L211 137',1.65,paper);
+ local(184,133,.93,()=>{
+  path('M-5 0Q-10 -10 -3 -13V-18H3V-13Q11 -4 5 0ZM4 -13Q14 -12 7 -5',1.65,paper)
+ });
+ path('M199 128H217L213 133H203ZM199 124H217L213 128H203Z',1.5,paper);
+ if(h.band>=2)path('M190 133V122H197V133M191 125H196',1.4,paper);
+ if(oak){
+  line([169,93,169,110],1.4);
+  path('M166 111L170 106L174 110M170 108Q159 105 160 119L169 112Q163 124 170 125L172 112Q176 122 180 119L175 109Z',1.25,'#e7decd')
+ }
+ path('M330 129H369V133H330ZM335 133V137M361 133V137',1.45,paper)
+}
+function beddingBox(h,fold){
+ local(355,hearthFloor,1,()=>{
+  if(h.band>=2){
+   path('M-24 0V-22Q-13 -30 23 -23V0ZM-24 -17H23M-17 -19V-1M16 -19V0',1.8,paper);
+   path('M-3 -19H3V-11H-3Z',1.45,ink)
+  }else{
+   path('M-21 0L-25 -19H22L18 0ZM-23 -14H20M-22 -6H19M-12 -18L-10 -1M0 -18V-1M12 -18L10 -1',1.6,'#e9ddc5')
+  }
+  if(fold>=1)return;
+  local(0,h.band>=2?-26:-19,1,()=>{
+   c.scale(1,1-fold);
+   path('M-18 0Q-25 -4 -20 -10H15Q24 -6 17 0ZM-13 -10Q-18 -15 -12 -19H13Q20 -14 14 -10Z',1.55,paper);
+   path('M-13 -1Q-19 -9 -13 -9Q-9 -7 -13 -5M-8 -11Q-13 -18 -7 -18M6 -10V0M2 -19V-11',1.35);
+   if(h.band>=2)line([9,-9,9,0],1.5,verm)
+  })
+ })
+}
+function timberLoft(h,t){
+ // Both edges of the joist meet a post. The stair lands on its top edge.
+ path('M43 206V139H49V206M320 206V139H326V206M320 173L294 146H301L320 164ZM49 171L74 146H67L49 162Z',1.9,paper);
+ path('M40 140H332V146H40Z',2,'#e9dfcb');
+ for(const x of [49,108,157,208,263,322])dot(x,143,1.15);
+ for(const x of [127,212,286])line([x,143,x+12,143],.95,'#96856f');
+ staircase(66,hearthFloor,106,loftFloor,8);
+ if(h.high){
+  path('M45 74H327V139H320V76M108 76V138M49 133L103 76',2);
+  local(76,116,.78,()=>roomWindow(0,0,true));
+  if(h.band>=2)path('M331 76V111L339 106L348 110V76M333 84H346M333 88H346',1.5,paper,verm)
+ }else{
+  path('M48 139L100 76M104 76V139',1.9);
+  local(77,128,.77,()=>roomWindow(0,0,h.stone))
+ }
+ if(h.band>=2){
+  local(74,139,.78,()=>{
+   path('M-23 0V-19Q-10 -26 21 -20V0ZM-23 -14H21M-17 -14V0M14 -14V0',1.7,paper);
+   path('M-3 -16H3V-8H-3Z',1.35,ink)
+  });
+  if(h.high)roomCandle(98,139,t)
+ }
+ local(375,111,.74,()=>roomWindow(0,0,false));
+ path('M52 172H78V175H52ZM53 176V183L62 175M55 172Q51 164 58 161V156H64V161Q70 166 65 172Z',1.5,paper)
+}
+
 function cottageRoom(h,f,t){
- const {i,level,band,high,loft,wear,shop}=h,lit=!!f.people.length&&!f.asleep&&!s.damage?.[f.key];
+ const {i,loft,wear,shop}=h,lit=!!f.people.length&&!f.asleep&&!s.damage?.[f.key];
  if(loft){
-  line([32,loftFloor,331,loftFloor],2.6);staircase(66,hearthFloor,106,loftFloor,8);
-  if(high){
-   path('M33 74L330 74V140H317V76M106 76V138M37 139L100 78',2);
-   local(69,125,.93,()=>roomWindow(0,0,true));
-   if(beds(s,f.key)<=4)path('M265 78Q288 105 301 85L311 78L308 88L315 104',1.45);
-   line([44,149,321,149],1.5)
-  }else local(63,132,.73,()=>roomWindow(0,0,h.stone));
+  timberLoft(h,t);
   hearthDrawing(365,hearthFloor,t,lit)
  }else{
-  // A single high hall, rush bedding along its back wall, and a vent.
-  path('M201 49L219 40L235 49M205 51H232M35 141L40 148H391L404 141',1.6);
-  for(const side of [-1,1])local(218,0,1,()=>{
-   c.scale(side,1);path('M166 206Q177 95 130 77L91 65M163 108L120 119',level||i===3?3.1:2);
-   if(level)line([159,103,159,187],1.7)
-  });
-  local(79,139,.85,()=>roomWindow(0,0,false));
-  local(220,157,1,()=>{
-   path('M-25 0L-16 -6H13L25 0L12 3H-14Z',1.6,'#ded3bd');
-   path('M-11 -4L10 0M-7 0L9 -4',2.2);
-   if(lit){
-    local(0,-3,.55,()=>smallFlame(0,0,.8,t));
-    for(let j=0;j<3;j++){
-     const q=(t*.36+j/3)%1;
-     local(3*sin(t+q*6),-20-q*72,1,()=>{c.globalAlpha*=(1-q)*.6;path('M1 0q-7 -6 0 -10t-1 -11',1.4)})
-    }
-   }
-   path('M-21 -2L0 -44L22 -2M0 -42V-28',1.7);
-   path('M-10 -27H10L7 -18H-7Z',1.7,paper);
-   path('M-15 -1L0 -43L16 -1',1.2)
-  })
+  hallWall(h);hearthStones(t,lit);beddingBox(h,hallFold(t,f))
  }
- if(loft)local(375,114,.75,()=>roomWindow(0,0,false));
  if(wear)path('M79 94l7 7 -5 6 7 3M390 154l-8 8 4 8 -7 7M147 64l5 -10 10 8',1.55);
- if(band>=2){
-  local(high?83:loft?97:85,high?135:202,loft&&!high?.64:.85,()=>{
-   path('M-22 0V-22Q-12 -29 20 -23V0ZM-22 -16H20M-16 -19V-1M14 -20V0',1.6,paper);
-   path('M-3 -18H3V-10H-3Z',1.5,ink)
-  });
-  if(high)roomCandle(96,136,t)
- }
- if(band>=1||level){
-  const x=loft?48:361;
-  local(x,loft?177:131,.92,()=>{
-   line([-13,0,20,0,20,-2,-13,-2],2.1);
-   for(let j=0;j<Math.min(3,band+level);j++)local(-8+j*11,-3,.86,()=>{
-    path('M-4 0Q-8 -7 -2 -10L-3 -14H3L2 -10Q9 -5 4 0ZM3 -9Q12 -9 5 -4',1.5,paper)
-   })
-  })
- }
- const x=loft?48:358,y=loft?202:203;
- local(x,y,loft?.5:.89,()=>{
+ const x=loft?58:349,y=loft?hearthFloor:156;
+ local(x,y,loft?.44:.66,()=>{
+  if(!loft){
+   // Gear hangs from the rail. Loads sit on a bracketed ledge.
+   if(i===1||i===6)path('M-8 -40V-29M15 -40V-29',2);
+   else path('M-33 -2H35V2H-33ZM-27 2V13L-14 2M30 2V13L17 2',2,paper)
+  }
   if(shop){
    local(3,-4,1.19,saltBarrel);path('M-18 -40H25M-18 -42V0M25 -42V0M-13 -48H17V-41H-13Z',1.8,paper);
    for(let j=0;j<3;j++)line([-10+j*10,-48,-10+j*10,-41],1.2)
   }else if(i===0){for(let j=0;j<3;j++)local(-12+j*13,-4,1,()=>path('M-5 0Q-13 -19 -3 -21L-5 -29H5L2 -21Q14 -4 6 0ZM-4 -20H4',1.7,paper))}
-  else if(i===1||i===6)path('M-21 -2L-6 -33L-18 -39L5 -28M5 -1L18 -33L11 -36L9 -30L24 -23L27 -29L17 -34',2.25,paper);
+  else if(i===1||i===6){
+   path('M-19 0L-8 -32M-25 -38Q-6 -36 6 -25M7 0L16 -33',2.7);
+   path('M9 -37L27 -31L24 -24L6 -30Z',2,paper)
+  }
   else if(i===2)path('M-20 -1V-42M20 -1V-42M-23 -30H25M-23 -16H25M-6 -29Q-15 -47 2 -46Q18 -44 7 -21L-3 -15Z',2,paper);
   else if(i===3){for(let j=0;j<3;j++)local(-15+j*5,-4-8*j,1,()=>{path('M0 0H29V-7H0Z',1.56,paper);dot(0,-3,4);dot(0,-3,2.4,paper)})}
   else if(i===4)local(0,-3,1.25,saltBarrel);
   else path('M-14 -4L-21 -44M-10 -3L-7 -51M-3 -3L6 -42M3 -4L8 -39M-22 -16H8L4 0H-15Z',1.9,paper)
  })
- if(high&&band>=2)path('M326 78V117L336 111L344 116V77M328 86H342M328 91H342',1.6,paper,verm)
+
 }
 function houseDetails(v,key){
  const h=homeProfile(v,key),z=v.build,offer=houseOffer(v,key);
@@ -12668,24 +12722,24 @@ function indoors(v,p){
 }
 function housePlate(key,t,life){
  const abandoned=s.abandoned[key],here=life.people;
- const h=homeProfile(s,key),loft=h.loft||life.group.length>4;
+ const h=homeProfile(s,key),loft=h.loft;
  life.home=h;
  const rise=[38,31,48,56,36,43,33][chosen];
  const eave=loft?Math.max(71,14+rise):88;
  line([6,209,97,208,168,209,270,207,386,209,435,208],2.1);
  path('M32 207L34 '+eave+'L218 '+(eave-rise)+'L406 '+eave+'L408 208Z',2.25,paper);
- line([20,eave+3,218,eave-rise-8,419,eave+2],3.6);
+ line([20,eave+3,218,eave-rise-6,419,eave+2],3.35);
  line([28,eave+4,403,eave+3],2.6);
  for(const side of [-1,1])local(218,eave,1,()=>{
   c.scale(side,1);
   line([0,-rise,0,0,78,-rise*.57],2.1);
   line([170,4,170,99+(108-eave),178,99+(108-eave)],2.7);
   if(chosen===6||chosen===1)for(let j=0;j<6;j++)line([172,15+j*14,183,14+j*14],1.1);
-  for(let j=0;j<10;j++)line([j*17,-rise-8+(rise+7)*j*.087,j*17+5,-rise+1+(rise+7)*j*.087],1.15)
+  for(let j=0;j<11;j++)line([j*17,-rise-6+(rise+9)*j*17/199,j*17+4,-rise+(rise+1)*j*17/184],1.1)
  });
  // Timber braces in the forest, plank floors in the marsh and salt port,
  // dressed masonry and narrow windows along the western ridge.
- if(chosen===2||chosen===3){
+ if(loft&&(chosen===2||chosen===3)){
   line([45,eave+42,89,eave+4],2.6);line([390,eave+47,344,eave+4],2.6);
   if(chosen===3)for(const edge of [52,386])line([edge,eave+6,edge,195],1.45)
  }
@@ -12694,6 +12748,9 @@ function housePlate(key,t,life){
   line([31,215,124,214,249,215,407,214],1.55)
  }
  if(abandoned){path('M32 112L89 204M30 195L90 120M254 100L278 125L264 140L298 176',2.4);return}
+ // A cut sill and short contact marks ground the objects on one floor.
+ path('M34 207H407V211H34Z',1.55,'#e8dfcf');
+ for(const x of [57,88,131,160,249,284,331,362])line([x,206,x+15,206],1.45,'#867764');
  cottageRoom(h,life,t);
  const f=s.damage?.[key];
  if(!f)drawHousehold(life,t);
@@ -12749,9 +12806,9 @@ function familyLine(f,t){
   return '모두 나갔어요. 해 질 무렵 돌아와요.'
  }
  if(f.asleep)return '식구들이 잠들었어요.';
- if(people.some(a=>a.act==='rise'))return dwellingKey(f.key)&&dwelling(s,f.key).level<2?'잠자리에서 일어나요.':'하루를 시작하러 아래층으로 내려와요.';
+ if(people.some(a=>a.act==='rise'))return dwellingKey(f.key)&&dwelling(s,f.key).level<2?'자리에서 일어나 침구를 걷어요.':'하루를 시작하러 아래층으로 내려와요.';
  if(people.some(a=>a.act==='enter'))return SIM.josa(people.find(a=>a.act==='enter').p.name+'이(가) 문을 열고 들어와요.');
- if(!voice&&people.some(a=>a.act==='bed'))return dwellingKey(f.key)&&dwelling(s,f.key).level<2?'불을 줄이고 잠자리에 들어요.':'잠을 자러 다락으로 올라가요.';
+ if(!voice&&people.some(a=>a.act==='bed'))return dwellingKey(f.key)&&dwelling(s,f.key).level<2?'바닥에 자리를 펴고 누워요.':'잠을 자러 다락으로 올라가요.';
  if(voice){
   const who=voice.p;
   const lines=s.hunger||!s.food?['곳간에 곡식이 얼마나 남았을까?','내일은 숲에 가 볼까?']:
@@ -12847,9 +12904,19 @@ function supperHand(t,i){
  line([x+3,y+3,x-2,y-1],1.25);
  dot(x-2,y-1,1.8)
 }
-function diningTable(x,y,span){
+function diningTable(x,y,span,fold=0){
  local(x,y,1,()=>{
   const r=span/2;
+  if(fold>0){
+   const top=-17*(1-fold)-1;
+   for(const d of [-1,1]){
+    const foot=r-5-16*fold;
+    line([d*(r-20),top,d*foot,0],2);
+    line([d*(r-8),top,d*(r-17+11*fold),0],2.3)
+   }
+   path('M-'+r+' '+(top-4)+'h'+span+'v4h-'+span+'Z',1.65,paper);
+   return
+  }
   line([-r+8,-17,-r+17,-1],2.5);line([r-8,-17,r-17,-1],2.5);
   path('M-'+r+' -20L'+r+' -21v5L-'+r+' -15Z',1.9,paper);
   for(const i of [-1,1])line([i*(r-20),-16,i*(r-5),-1],1.8)
@@ -12893,16 +12960,16 @@ function walkingGuest(p,x,y,z,dir,t){
   c.translate(0,-Math.abs(step)*1.6);dressResident(p);line([6,-20,10+step*4,-13],2)
  })
 }
-// The floor and table never move. The left-hand stair is the only route
+// The table stays on the ground. The left-hand stair is the only route
 // between the dining room and the sleeping loft, in both directions.
 const hearthFloor=206,loftFloor=140;
 function homeLayout(n,places=n){
- const large=n>4,seat=j=>218+(j-(n-1)/2)*Math.min(54,196/Math.max(1,n-1));
+ const large=n>4,seat=j=>218+(j-(n-1)/2)*Math.min(48,187/Math.max(1,n-1));
  // The upper bunks must stay between the landing and the chimney.
  const columns=Math.max(4,Math.ceil(places/2)),pitch=210/columns;
  const size=Math.min(.75,(pitch-3)/64);
  const bed=i=>[108+pitch*(.5+i%columns),loftFloor-(i>=columns?32:0)];
- return {large,seat,bed,size,span:Math.min(226,Math.max(90,seat(n-1)-seat(0)+38))}
+ return {large,seat,bed,size,span:Math.min(210,Math.max(90,seat(n-1)-seat(0)+34))}
 }
 function householdRoute(x,bx,by,q){
  if(q<.34)return [tween(x,66,q/.34),hearthFloor,-1];
@@ -12913,45 +12980,126 @@ function householdRoute(x,bx,by,q){
  const f=limit((q-.68)/.32,0,1);
  return [tween(106,bx,Math.min(1,f*(by===loftFloor?1:1.35))),tween(loftFloor,by,smooth(.74,1,f)),1]
 }
+// The family lowers the trestles for the night. In the morning, the
+// bedding is rolled up before the table is set again.
+function hallFold(t,f){
+ if(!f.people.length)return 0;
+ const hour=dayTime(t);
+ // The last person up puts the hall back in order before leaving.
+ const latest=Math.max(...f.people.map(a=>wakeAt(a.p)));
+ return smooth(29.75,30.6,hour)-smooth(latest-.48,latest,hour)
+}
+function groundSlot(n,i){
+ const spacing=Math.min(54,211/n);
+ return {x:218+(i-(n-1)/2)*spacing,y:hearthFloor,size:Math.min(1,(spacing-2)/45)}
+}
+function floorSleeping(p,t,act){
+ if(act==='sleep')return 1;
+ const {hour,bed}=restTime(p,t);
+ if(act==='bed')return smooth(bed-1.42,bed,hour);
+ if(act==='rise')return 1-smooth(riseFrom(p),wakeAt(p),hour);
+ return 0
+}
+function layBedding(a,t,n,from,rich){
+ const {p,act,slot}=a,{x,y,size}=groundSlot(n,slot);
+ const q=floorSleeping(p,t,act),up=act==='rise';
+ const dir=slot<n/2?1:-1;
+ const step=smooth(0,.32,q);
+ if(q<.32){
+  const start=up?305:from;
+  const pos=tween(start,x-dir*6*size,step);
+  walkingGuest(p,pos,y,Math.min(size,ageOf(p)<12?.73:1),((x-dir*6*size)>=start?1:-1)*(up?-1:1),t);
+  return
+ }
+ local(x,y,size,()=>{
+  c.scale(dir,1);
+  const spread=smooth(.32,.69,q),rest=smooth(.69,1,q),reach=-16+33*spread;
+  path('M-21 0L-19 -6H'+reach+'L'+(reach+3)+' 0Z',1.45,'#dfcfae');
+  for(let j=-17;j<reach-3;j+=5)line([j,-1,j+3,-5],1,'#8c7658');
+  if(spread<1){
+   dot(reach,-5,5.5);dot(reach,-5,4,paper);dot(reach,-5,1.35)
+  }
+  if(spread>.65)path('M-20 -6Q-23 -14 -17 -14L-10 -13Q-6 -10 -8 -6Z',1.35,paper);
+  if(q<.69){
+   const stoop=smooth(.32,.52,q)-smooth(.56,.69,q);
+   local(-6,-2,ageOf(p)<12?.77:1,()=>{
+    line([-5,-8,-10,-1,-5,2,3,-2,10,2],2.1);
+    local(0,-7,1,()=>{
+     c.rotate(stoop*.95);c.translate(0,10);dressResident(p);
+    });
+    line([stoop*7,-16+stoop*3,Math.min(18,reach+6),-5],2.2)
+   });
+   return
+  }
+  const breath=.58*sin(2.12*t+p.id);
+  const head=tween(-4,-13,rest),top=tween(-28,-12,rest)+breath;
+  // A seated figure settles back into the pillow, keeping its hips down.
+  path('M-5 -5L'+(head-4)+' '+(top+4)+'L'+(head+4)+' '+(top+4)+'L6 -10L17 -8V-5Z',1.5,paper);
+  local(head,top,1,()=>{
+   dot(0,0,6.2);dot(0,0,4.85,paper);
+   path('M-5 -1Q-2 -4 -4 -6Q-10 -4 -5 3Z',1.1,ink);
+   if(rest>.55)line([1,-1,4,-1],1.2);else dot(2,-1,1.12)
+  });
+  const hem=tween(0,-8,rest);
+  local(0,breath,1,()=>{
+   path('M'+hem+' -5L'+hem+' -13Q1 -18 10 -12L18 -9L19 -5Z',1.55,paper);
+   line([hem+3,-13,hem+3,-6],rich?1.65:1.1,rich?verm:ink);
+   line([hem+6,-12,hem+6,-6],1.05)
+  })
+ })
+}
+
 function drawHousehold(f,t){
  const n=Math.max(1,f.group.length),{people}=f;
  const places=f.home?.loft?Math.max(n,beds(s,f.key)):n;
  const layout=homeLayout(n,places),{large,seat,span}=layout,z=large?Math.min(.8,6.5/n):1.13;
- const bed=f.home&&!f.home.loft?i=>[[118,168,270,320][i%4],145-(i>3?26:0)]:layout.bed;
+ const bed=layout.bed,flat=!f.home.loft,door=flat?305:315;
  const face=a=>{
   if(f.awake.length<2)return seat(a.slot)<218?1:-1;
   const other=f.voice&&a!==f.voice?f.voice:f.awake[f.awake.indexOf(a)+1]||f.awake[f.awake.length-2];
   return other.slot>a.slot?1:-1
  };
- for(let i=0;i<places;i++){
+ if(!flat)for(let i=0;i<places;i++){
   const [x,y]=bed(i),a=people.find(a=>a.slot===i);
-  if(y<loftFloor&&(!f.home||f.home.loft)){
+  if(y<loftFloor){
    const r=layout.size*31;
    line([x-r,y,x-r,loftFloor],1.6);line([x+r,y,x+r,loftFloor],1.6)
   }
-  if(f.home&&!f.home.loft)rushPallet(x,y,t,a?.act==='sleep',f.home.band>=2);
-  else restingBed(x,y,layout.size,t,a?.act==='sleep')
+  restingBed(x,y,layout.size,t,a?.act==='sleep')
  }
  for(const a of people){
   const {p,slot:i,act}=a,x=seat(i);
   if(atTable(act))atSupper(a,t,x,hearthFloor,z,face(a),f.voice===a);
   else if(act==='play'){
    const ball=sin(t*2.2+p.id);
-   likeness(p,109+ball*12,hearthFloor,.9,t);
-   dot(127+ball*14,202-Math.abs(cos(t*2.2))*5,3.8)
+   const playX=flat?seat(i):109;
+   likeness(p,playX+ball*7,hearthFloor,.9,t);
+   dot(playX+15+ball*9,202-Math.abs(cos(t*2.2))*5,3.8)
   }else if(act==='enter'){
-   walkingGuest(p,tween(319,x,smooth(0,.85,t-(p.homeSince??t-dayTime(t)+25))),hearthFloor,z,-1,t)
-  }else if(act==='bed'||act==='rise'){
+   walkingGuest(p,tween(door,x,smooth(0,.85,t-(p.homeSince??t-dayTime(t)+25))),hearthFloor,z,-1,t)
+  }else if(!flat&&(act==='bed'||act==='rise')){
    const {bed:when,hour}=restTime(p,t),down=act==='rise';
    const q=down?1-limit((hour-riseFrom(p))/(wakeAt(p)-riseFrom(p)),0,1):limit((hour-when+1.42)/1.42,0,1);
-   const [bx,by]=bed(i),from=down?319:x;
-   const [u,v,dir]=f.home&&!f.home.loft?[tween(from,bx,q),tween(hearthFloor,by,q),bx>from?1:-1]:householdRoute(from,bx,by,q);
+   const [bx,by]=bed(i),from=down?door:x;
+   const [u,v,dir]=householdRoute(from,bx,by,q);
    walkingGuest(p,u,v,Math.min(z,.83+smooth(140,202,v)*.22),down?-dir:dir,t)
   }
  }
- diningTable(218,hearthFloor,span);
- for(const a of f.awake)if(a.act==='eat'){
-  local(seat(a.slot)+face(a)*(large?z*10:16),hearthFloor-21,large?z*.8:1,()=>path('M-8 -4Q0 5 8 -4ZM-3 -7q-3 -4 0 -7',1.2,paper))
+ const fold=flat?hallFold(t,f):0;
+ const tableScale=large?Math.max(.62,z):1;
+ c.save();c.translate(0,hearthFloor*(1-tableScale));c.scale(1,tableScale);
+ diningTable(218,hearthFloor,span,fold);
+ c.restore();
+ if(flat){
+  if(!people.length&&!fold){
+   local(214,hearthFloor-21*tableScale,1,()=>{
+    path('M-9 -6H9L6 0H-6ZM13 0V-8H20V0Z',1.4,paper)
+   })
+  }
+  for(const a of people)if(['sleep','bed','rise'].includes(a.act))layBedding(a,t,n,seat(a.slot),f.home.band>=2)
+ }
+ for(const a of f.awake)if(a.act==='eat'&&fold<.05){
+  local(seat(a.slot)+face(a)*(large?z*10:16),hearthFloor-21*tableScale,large?z*.8:1,()=>path('M-8 -4Q0 5 8 -4ZM-3 -7q-3 -4 0 -7',1.2,paper))
  }
 }
 function drawLodging(f,t){
