@@ -54,6 +54,8 @@ SIM.view = st => {
       virtues: { ...l.v }, faults: SIM.faults(l.v), ambition: r1(l.amb), faith: SIM.faithOf(l), faithName: l.faith ? st.faiths[l.faith].n : null, forcedBy: l.forced ?? null, house: l.house, silver: Math.round(l.tre), troops: { kn: l.kn, maa: l.maa, merc: l.merc, ha: l.ha }, lands: SIM.own(st, l).map(p => p.id) })),
     armies: lords.filter(l => l.army).map(l => { const a = l.army; return { lord: l.id, look: D.CULTURE[l.cul].look, at: a.at, next: a.path[0] ?? null, to: a.path.length ? a.path[a.path.length - 1] : a.at,
       mode: a.mode, men: SIM.men(a), kinds: { kn: a.kn, maa: a.maa, merc: a.merc, ha: a.ha, lev: a.lev }, morale: r1(a.mor), months: a.months, war: a.war }; }),
+    relations: lords.filter(l => l.liege == null).flatMap(a => lords.filter(b => b.liege == null && b.id > a.id).map(b => { const T = st.tr[SIM.key(a.id, b.id)] || {}, ab = Math.round(a.op[b.id] || 0), ba = Math.round(b.op[a.id] || 0), lo = Math.min(ab, ba);
+      return { a: a.id, b: b.id, ab, ba, tag: SIM.hostile(st, a.id, b.id) ? 'war' : T.marriage ? 'kin' : (T.ally || 0) > st.t ? 'ally' : lo <= -35 ? 'foe' : lo >= 35 ? 'friend' : 'neutral' }; })),   // 우두머리끼리의 사이
     hegemon: st.hegemon,                                                                              // 땅의 넷에 하나 넘게 쥔 나라의 우두머리 (없으면 null)
     exiles: st.exiles.map(e => ({ name: e.nm, home: e.home, years: Math.floor((st.t - e.t) / 12) })),   // 쫓겨나 떠도는 옛 주인들
     loans: st.loans.filter(x => !x.over).map(x => ({ from: x.from, to: x.to, left: Math.round(x.left), due: x.due })),

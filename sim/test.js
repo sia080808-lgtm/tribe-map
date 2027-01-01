@@ -142,4 +142,21 @@ const whole = st => { for (const p of st.prov) { const l = st.lords[p.owner]; as
   const c0 = SIM.living(st, st.prov[0]).cap; st.prov[0].cleared += 8; assert(SIM.living(st, st.prov[0]).cap > c0);
   ok('살림 밑천 (' + caps.map(Math.round).join(' ') + ')');
 }
+// 16. 계책: 바깥 모드에서는 켰을 때만 나오고, 싸움 없는 약탈은 엔진이 끝낸다
+{
+  const mk = on => { const st = SIM.create(5, 'seven'); st.ext = true; if (on) st.plans = true; SIM.step(st); for (let v = 0; v < 7; v++) SIM.sync(st, v, { silver: 900, attack: 15, defense: 12 }); for (const w of st.wars) w.over = 'none'; return st; };
+  const off = mk(false), w0 = SIM.declare(off, off.lords[0], off.lords[4], 'conquer', 4, '검사'); assert(w0 && !w0.plan && !SIM.feed(off).find(e => e.kind == 'war' && e.war == w0.id).plan, '켜지 않았는데 계책이 나왔다');
+  const seen = { a: new Set(), d: new Set() }; let field = 0;
+  for (let i = 0; i < 400; i++) { const st = mk(true); st.rs = 1000 + i * 7919; st.m = i % 12; const a = st.lords[i % 7], d = st.lords[(i + 1 + i % 5) % 7]; if (a.id == d.id) continue; const goal = i % 3 ? 'conquer' : 'raid', w = SIM.declare(st, a, d, goal, d.seat, '검사'); if (!w) continue;
+    const ev = SIM.feed(st).find(e => e.kind == 'war' && e.war == w.id), P = ev.plan; assert(P && SIM.PLAN[P.a] && SIM.COUNTER[P.d], '계책이 없다'); seen.a.add(P.a); seen.d.add(P.d);
+    assert(Number.isInteger(P.att) && Number.isInteger(P.def) && Math.abs(P.att) <= 8 && Math.abs(P.def) <= 8 && (P.walls === 0 || P.walls === 1) && ['day', 'night', 'dawn'].includes(P.when) && ['main', 'back', 'both'].includes(P.gate) && P.delay >= 0 && P.delay <= 4, JSON.stringify(P));
+    for (const f of ev.fx) assert(['gold', 'food', 'order', 'people'].includes(f.k), f.k); assert(ev.text.includes(SIM.PLAN[P.a]));
+    if (P.battle === false) { field++; assert(P.a == 'ravage'); for (let k = 0; k < 3; k++) SIM.step(st); assert(w.over == 'att', '싸움 없는 약탈이 끝나지 않았다'); assert(SIM.resolve(st, w.id, { win: 'attacker' }).ok === false); const pe = SIM.feed(st).find(e => e.kind == 'peace' && e.war == w.id); assert(pe && pe.field); }
+    else assert(SIM.resolve(st, w.id, { win: i % 2 ? 'attacker' : 'defender' }).ok); }
+  assert(seen.a.size == 6 && seen.d.size == 5, '안 나온 계책이 있다: ' + [...seen.a, ...seen.d].join(' ')); assert(field > 5);
+  const st = SIM.create(2, 'feudal'); let sab = 0; for (let i = 0; i < 12 * 120; i++) SIM.step(st); for (const e of st.log) if (e.kind == 'sabotage') { sab++; assert(e.sub && e.by != null); } assert(sab > 0, '방해 공작이 없다');
+  const R = SIM.view(st).relations; assert(Array.isArray(R) && R.every(r => ['war', 'kin', 'ally', 'friend', 'foe', 'neutral'].includes(r.tag)));
+  assert(st.log.filter(e => ['rise', 'works', 'loan', 'faith'].includes(e.kind)).every(e => e.sub), '세부 종류가 빠진 사건');
+  ok('계책과 방해 공작, 사이 (' + field + '번은 싸움 없이 끝남)');
+}
 console.log('모두 통과');
