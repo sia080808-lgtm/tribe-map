@@ -51,10 +51,7 @@ function launchAgent(pick){
  const id=++world.politics.serial;
  const z={...pick,id,name:givenName(a,id+15),at:clock(),arrive:clock()+months*8,end:clock()+(months+1)*8,
   source:holder(a),target:holder(b)};
- const d=estates[b],nav=paths(d),start=nav.snap(d.exit);
- z.approach=[start,...nav.pathFrom(start,nav.snap(offset(d.hall,0,38)))];
- z.lens=[0];
- for(let j=1;j<z.approach.length;j++)z.lens.push(z.lens[j-1]+dist(z.approach[j-1],z.approach[j]));
+ planApproach(z);
  world.politics.agents.push(z);
  v.gold-=agentFees[kind];q.nextSpy=st.t+8+Math.floor(rollCourt()*7);
  if(kind==='strike')t.lastAttack=st.t;
@@ -99,7 +96,8 @@ function resolveAgent(z){
   minute(a,'귀환',z.name+' · 통치자가 바뀌어 임무를 중단했다.');return
  }
  const linked=sourceLink(a,b);
- const risk=limit(({scout:.09,fund:.19,strike:.34})[kind]+watchStrength(u)*.066-(linked?.09:0)-(a===3&&v.wood>=8?.10:0)-(l.v.ji-5)*.015,.04,.88);
+ const night=darkAt(clock())?(watchStrength(u)<2?-.09:.07):0;
+ const risk=limit(night+({scout:.09,fund:.19,strike:.34})[kind]+watchStrength(u)*.066-(linked?.09:0)-(a===3&&v.wood>=8?.10:0)-(l.v.ji-5)*.015,.04,.88);
  if(rollCourt()<risk){detain(z,agentTypes[kind]);return}
  if(kind==='scout'){
   const text='금화 '+u.gold+' · 경비 '+watchmen(u)+'명 · '+successionLabel(m);

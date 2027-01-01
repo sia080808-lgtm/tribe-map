@@ -122,6 +122,6 @@ function decodeGame(raw){
   const engine=SIM.load(data.engine);
   if(!engine.ext||engine.world!=='seven'||engine.t!==Math.floor(data.world.v[0].t/8)||
      data.world.lastId>=engine.nextEv)return null;
-  world=data.world;st=engine;chosen=data.chosen;s=V(chosen);restoreEstates();adaptNames();polityInit();
+  world=data.world;st=engine;chosen=data.chosen;s=V(chosen);restoreEstates();adaptNames();polityInit();setWatch();
   return data;
 }

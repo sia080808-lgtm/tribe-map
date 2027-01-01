@@ -42,7 +42,10 @@ function minute(i,kind,text,other=-1,publicEvent=false){
   const list=V(j).council.minutes;list.unshift(e);if(list.length>32)list.pop();
  }
  const all=world.politics.history;all.unshift(e);if(all.length>90)all.pop();
- if(publicEvent)broadcast(villages[i]+' · '+e.text,kind,i,other)
+ if(publicEvent){
+  broadcast(villages[i]+' · '+e.text,kind,i,other);
+  if(world.dusk&&darkAt(e.t)&&['체포','암살','습격'].includes(kind))nightRecord(V(i),kind,e.text,estates[i].hall)
+ }
 }
 function calm(v,n){v.order=limit(v.order+n,0,100)}
 function activeLaw(v,k){return v.council?.law===k&&v.council.until>st.t}

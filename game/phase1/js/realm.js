@@ -25,7 +25,7 @@ function createWorld(seed=9243){
    world.v.push(s);
  }
  s=V(0);
- startPolitics(seed);polityInit();
+ startPolitics(seed);polityInit();setWatch();
  for(let i of [0,8,10]){let r=world.roads[i];dispatch(r,r.a,r.b,r.a)}
 }
 const involved=(r,i)=>r.a===i||r.b===i,partner=(r,i)=>r.a===i?r.b:r.a;
@@ -139,5 +139,6 @@ function worldTick(){
  }
  if(Math.round(clock()*10)%80===0)advanceMonth();
  if(world.pending.length)dispatchPending();
- if(clock()>=world.nextSale){exchange();world.nextSale=clock()+5}
+ nightEvent();
+ if(!curfew(clock())&&clock()>=world.nextSale){exchange();world.nextSale=clock()+5}
 }

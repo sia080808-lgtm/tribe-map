@@ -64,24 +64,6 @@ function blade(x,y){local(x,y,1,()=>{
  c.translate(0,-56);c.rotate(s.t*.69);
  for(let i=0;i<4;i++){c.rotate(Math.PI/2);path('M0 0L-1 -48L-12 -48L-10 -18L0 -16',1.9,paper);for(let j=0;j<4;j++)line([0,-23-j*6,-10,-24-j*6],1)}dot(0,0,4)
 })}
-function wall(stone){for(let q of estate().segments){
- let [x,y,u,v]=q,n=Math.ceil(Math.hypot(u-x,v-y)/(stone?22:11));
- for(let i=0;i<n;i++)local(x+(u-x)*i/n,y+(v-y)*i/n,1,()=>{let a=(u-x)/n,b=(v-y)/n;
- if(stone&&[2,3,5].includes(chosen)){
-   const high=chosen===3?32:chosen===5?17:21;
-   if(chosen!==5)path('M0 0V-8l'+a+' '+b+'v8Z',1.3,paper);
-   for(const t of [0,.5])local(a*t,b*t,1,()=>{
-    line([0,-3,0,-high],2.1);
-    if(chosen===3)path('M-3 -8L-3 -29L0 -35L3 -29L3 -9Z',1.45,paper)
-   });
-   for(const h of [9,high-4])line([0,-h,a,b-h],1.5);
-   if(chosen===2&&i%3===0)line([0,-8,a,b-high+3],1.3)
- }else if(stone&&Math.abs(a)<7){
-   path('M-5 0l'+a+' '+b+'h9l'+(-a)+' '+(-b)+'Z',1.5,paper);
-   line([-4,-20,a-4,b-20],1.9);line([0,0,0,-21],1.4)
- }else if(stone){path('M0 0L'+a+' '+b+'v-29l'+(-a/2)+' '+(-b/2)+'v7l'+(-a/2)+' '+(-b/2)+'Z',1.4,paper);line([0,-10,a,b-10],1)}
- else{line([0,-7,a,b-7],1.5);line([0,1,1,-19],2);line([-1,-17,1,-21,3,-17],1)}
- })}}
 function field(x,y,i){
  local(x,y,.93,()=>{path('M-72 0L-11 -38L69 -9L10 32Z',1.2,paper);
  for(let j=0;j<10;j++){
@@ -186,20 +168,32 @@ function localRender(factor){
  c=ctx;c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle=paper;c.fillRect(0,0,w,h);c.translate(w/2,h/2);c.scale(sc*zoom*factor,sc*zoom*factor);c.translate(-cx,-cy);c.lineJoin=c.lineCap='round';
  const d=estate();
  c.drawImage(surface,0,0,W,H);
- if(s.b.fence)wall(!!s.b.wall)
  for(let i=0;i<4;i++)field(...d.fields[i],i);
- if(s.b.mill)blade(...d.mill);
- townCenter(chosen);altar();
- for(let k in s.b){build(k);let [x,y]=site(k);if(k[0]==='h'&&(season()===3||k==='h1'||k==='h3'))smoke(x+14,y-49)}
- if(s.b.tower)flag(...offset(d.tower,0,-95),s.t,.77)
- if(s.build){
- let {x,y,done,need}=s.build;local(x,y,1,()=>{path('M-32 -2L-32 -31M30 -4L30 -39M-31 -23L31 -26M-30 -2L30 -4M-20 -1L-18 -29M25 -4L-16 -21',1.7);for(let j=0;j<done/need*6;j++)line([-31,-3-j*4,29,-4-j*4],2)})
+ const layers=[],posts=[];
+ const layer=(y,draw,post=false)=>(post?posts:layers).push({y,draw});
+ queueWalls(d,layer);
+ for(const p of posts)layers.push(p);
+ layer(d.hall[1],()=>townCenter(chosen));
+ layer(d.shrine[1],altar);
+ for(const k in s.b){
+  if(k==='wall'||k==='fence'||k==='tower'&&s.b.wall)continue;
+  const [x,y]=site(k);
+  layer(y,()=>{
+   if(k==='mill')blade(x,y);
+   else build(k);
+   if(k[0]==='h'&&(season()===3||k==='h1'||k==='h3'))smoke(x+14,y-49);
+   if(k==='tower')flag(...offset(d.tower,0,-95),s.t,.77)
+  })
  }
- for(let i=0;i<3;i++)deer(d.hunt[0]-55+i*50+sin(s.t*.32+i)*17,d.hunt[1]+i%2*24,.63+i*.08)
- for(let i=0;i<4;i++)local((s.t*12+i*37+272)%1550,122+sin(s.t*.7+i)*13+i*4,.85,()=>{let v=sin(s.t*3+i)*4;path('M-12 '+(v-3)+'Q-5 -7 0 0Q4 -6 12 '+(v-4),1.7)})
- if(leader(chosen).seat===chosen)local(...stewardPosition(d),1.05,()=>lordFigure(armsOf(chosen),s.t));
- visitors();
- for(let p of s.people.slice().sort((a,b)=>a.y-b.y))villager(p)
+ if(s.build){
+  let {x,y,done,need}=s.build;layer(y,()=>local(x,y,1,()=>{path('M-32 -2L-32 -31M30 -4L30 -39M-31 -23L31 -26M-30 -2L30 -4M-20 -1L-18 -29M25 -4L-16 -21',1.7);for(let j=0;j<done/need*6;j++)line([-31,-3-j*4,29,-4-j*4],2)}))
+ }
+ for(let i=0;i<3;i++)layer(d.hunt[1],()=>deer(d.hunt[0]-55+i*50+sin(s.t*.32+i)*17,d.hunt[1]+i%2*24,.63+i*.08));
+ if(!curfew(s.t))for(let i=0;i<4;i++)local((s.t*12+i*37+272)%1550,122+sin(s.t*.7+i)*13+i*4,.85,()=>{let v=sin(s.t*3+i)*4;path('M-12 '+(v-3)+'Q-5 -7 0 0Q4 -6 12 '+(v-4),1.7)});
+ if(!darkAt(s.t)&&leader(chosen).seat===chosen)layer(d.hall[1]+27,()=>local(...stewardPosition(d),1.05,()=>lordFigure(armsOf(chosen),s.t)));
+ visitors(layer);
+ for(const p of s.people)if(!p.station&&!sleeping(p))layer(p.y,()=>villager(p));
+ for(const item of layers.sort((a,b)=>a.y-b.y))item.draw()
  if(s.feud>s.t){local(...offset(d.square,0,-30),1,()=>path('M0 -1L-2 -12M7 1L13 -6M-10 0L-17 -7',2.1))}
  
  if(s.raid)drawAssault(d);
@@ -207,7 +201,8 @@ function localRender(factor){
  c.fillStyle='#e4eef52b';c.fillRect(0,0,W,H)
  for(let i=0;i<190;i++){let x=(i*71.42+sin(i*31)*7+sin(s.t+i)*15)%W,y=(i*i*71.37+s.t*29)%H;c.globalAlpha=.3;dot(x,y,1.9,'#797e82')}
  c.globalAlpha=1}
- if(focus>=0){let p=s.people.find(p=>p.id===focus);if(p){c.textAlign='center';c.font='21px Book';c.fillStyle=paper;c.fillRect(p.x-101,p.y-85,202,32);c.fillStyle=ink;c.fillText(p.name+' · '+jobs[p.job],p.x,p.y-62,196)}}
+ twilight(false);
+ if(focus>=0){let p=s.people.find(p=>p.id===focus);if(p){c.textAlign='center';c.font='21px Book';c.fillStyle=paper;c.fillRect(p.x-101,p.y-85,202,32);c.fillStyle=ink;c.fillText(p.name+' · '+duty(p),p.x,p.y-62,196)}}
 }
 function bound(){cx=limit(cx,W/(2*zoom),W-W/(2*zoom));cy=limit(cy,H/(2*zoom),H-H/(2*zoom))}
 function resize(){

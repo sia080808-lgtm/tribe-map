@@ -72,6 +72,27 @@ small{font-size:.82em;color:#695e51;line-height:1.65}
 @media(max-aspect-ratio:17/10){#event{max-width:30%}}
 #pane .protest{color:#873e29}
 #event{bottom:1.75%}
+#date{pointer-events:auto;gap:0;top:1.9%}
+#sundial{gap:.28em;min-height:2.6em;letter-spacing:.025em;white-space:nowrap}
+#date i{width:92%}
+#date b{background:currentColor}
+#hud>div,#crest,#return{background:transparent}
+#hud>div:before,#crest:before{opacity:calc(1 - var(--shade,0))}
+
+
+.moonlit #pause{border-color:currentColor}
+.moonlit #date i{background:#5f7489}
+.nightEntry{display:block;text-align:left;width:100%;padding:.68em 0;line-height:1.55;font-size:.92em;border-bottom:1px solid #d7cebe}
+.nightEntry small{display:block}
+#main #hud>div::before,#main #crest::before{opacity:calc(1 - var(--shade,0));background:radial-gradient(ellipse closest-side,#fcf8f0f5 54%,transparent)}
+#main.moonlit #hud>div::before,#main.moonlit #crest::before{opacity:1;background:radial-gradient(ellipse closest-side,#15253bf0 49%,#16263b00)}
+#main.moonlit #hud,#main.moonlit #return{color:#fcf1d9;text-shadow:0 1px 3px #112237}
+#main.moonlit #hud button{color:inherit;text-shadow:inherit}
+#main.moonlit #crest svg path{fill:#20334a}
+#main.moonlit #prayer.mark:after{background:#ffc46e}
+#main #hud>div,#main #crest,#main #return{transition:none}
+#main #crest svg{display:block;flex:0 0 3em;min-width:3em;min-height:3em;overflow:visible}
+#main #event{bottom:2.6%}
 </style><main id=main><canvas id=land></canvas><div id=hud><button id=crest title="게임 방법"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="20"/><path d="M16 16l32 32M48 16L16 48M32 1L37 27L60 32L37 37L32 63L27 37L4 32L27 27Z" fill="#fcf7ef"/><path d="M32 1L32 32L27 27Z M60 32L32 32L37 27Z M32 63V32L37 37Z M4 32H32L27 37Z" fill="currentColor"/><circle cx="32" cy="32" r="2.6" fill="#fcf7ef"/></svg><div><small>TRIBE MAP</small><strong>웨일스 변경</strong></div></button>
 
 <div id=date></div><div id=stats></div><div id=tools></div><div id=event></div><div id=tempo></div>
@@ -1390,62 +1411,92 @@ function waterAt(i,x,y){
 }
 // Reuse a coarse walkability grid for every resident in an estate. The fields,
 // gates, water and bridge spans use the same ground coordinates as the drawing.
+// A footprint covers the foundation plus walking clearance. Roofs project
+// upwards in screen space and occlude people who pass behind them.
+function foundations(d){
+ const blocks=[];
+ const put=([x,y],w,h,front=8)=>blocks.push([x-w,y-h,x+w,y+front]);
+ put(d.hall,[93,124,82,103,53,82,99][d.i],54,10);
+ if(d.i===4)put(offset(d.hall,-56,0),39,32);
+ put(d.shrine,45,37);
+ for(const [k,p] of Object.entries(d.sites)){
+  if(k==='wall'||k==='fence')continue;
+  if(k[0]==='h')put(p,d.i===3?54:46,d.i===5?44:35,d.i===6?15:8);
+  else if(k==='tower'||k==='mill')put(p,30,31);
+  else put(p,k==='barn'&&d.i===3?61:50,39)
+ }
+ return blocks
+}
 function navigatorFor(d){
- const cols=81,rows=46,N=cols*rows,free=new Uint8Array(N),cache=new Map();
- const point=k=>[k%cols*20,Math.floor(k/cols)*20];
+ const cols=161,N=cols*91,free=new Uint8Array(N),cache=new Map(),blocks=foundations(d);
+ const point=k=>[k%cols*10,Math.floor(k/cols)*10];
  for(let n=0;n<N;n++){
   const [x,y]=point(n);
   if(x<30||x>1570||y<70||y>880||waterAt(d.i,x,y))continue;
-  if(Math.abs(x-d.hall[0])<80&&y>d.hall[1]-68&&y<=d.hall[1]+2)continue;
+  if(d.i===5&&[[-3,3],[3,3],[-3,-3],[3,-3]].some(([u,v])=>waterAt(d.i,x+u,y+v)))continue;
+  if(blocks.some(([a,b,u,v])=>x>=a&&x<=u&&y>=b&&y<=v))continue;
   if(d.segments.some(([a,b,u,v])=>{
-    const dx=u-a,dy=v-b,t=limit(((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy),0,1);
-    return (x-a-t*dx)**2+(y-b-t*dy)**2<14**2;
+   const dx=u-a,dy=v-b,t=limit(((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy),0,1);
+   return (x-a-t*dx)**2+(y-b-t*dy)**2<13**2;
   }))continue;
-  if(Object.entries(d.sites).some(([key,[a,b]])=>key!=='wall'&&key!=='fence'&&Math.abs(x-a)<29&&y>b-24&&y<=b))continue;
-  free[n]=1;
+  free[n]=1
  }
- const edges=Array.from(free,(open,k)=>open?[1,-1,cols,-cols,cols+1,cols-1,1-cols,-1-cols].filter(a=>
-  free[k+a]&&(Math.abs(a)===1||Math.abs(a)===cols||free[k+Math.sign(a)*cols]&&free[k+a-Math.sign(a)*cols])
- ).map(a=>a+k):[]);
- const cells=new Int32Array(N);
+ const steps=[1,-1,cols,-cols,cols+1,cols-1,1-cols,-1-cols];
+ const edges=new Uint16Array(N*8),degree=new Uint8Array(N);
+ for(let k=0;k<N;k++)if(free[k])for(const a of steps){
+  if(!free[k+a])continue;
+  if(Math.abs(a)!==1&&Math.abs(a)!==cols&&(!free[k+Math.sign(a)*cols]||!free[k+a-Math.sign(a)*cols]))continue;
+  edges[8*k+degree[k]++]=k+a
+ }
+ const cells=new Uint16Array(N);
  function flood(origin){
-  const via=new Int16Array(N);via[origin]=origin;cells[0]=origin;
+  const via=new Uint16Array(N);via[origin]=origin;cells[0]=origin;
   let end=1;
-  for(let i=0;i<end;i++)for(const k of edges[cells[i]])if(free[k]&&!via[k]){via[k]=cells[i];cells[end++]=k}
-  return via;
+  for(let i=0;i<end;i++){
+   const p=cells[i];
+   for(let j=0;j<degree[p];j++){
+    const k=edges[8*p+j];if(via[k])continue;
+    via[k]=p;cells[end++]=k
+   }
+  }
+  return via
  }
  function snap([x,y]){
-  const k=Math.round(y/20)*cols+Math.round(x/20);
-  if(free[k])return k;
+  const X=limit(Math.round(x/10),0,160),Y=limit(Math.round(y/10),0,90);
+  if(free[Y*cols+X])return Y*cols+X;
   let best=Infinity,index=0;
-  for(let r=1;r<=12;r++){
-   for(let a=-r;a<=r;a++)for(let b=-r;b<=r;b++){
-    const j=k+a+b*cols;
-    if(!free[j])continue;
-    const delta=(j%cols*20-x)**2+(Math.floor(j/cols)*20-y)**2;
+  for(let r=1;r<=160;r++){
+   for(let b=Math.max(0,Y-r);b<=Math.min(90,Y+r);b++)for(let a=Math.max(0,X-r);a<=Math.min(160,X+r);a++){
+    const j=b*cols+a;
+    if(!free[j]||Math.max(Math.abs(a-X),Math.abs(b-Y))!==r)continue;
+    const delta=(a*10-x)**2+(b*10-y)**2;
     if(delta<best){best=delta;index=j}
    }
-   if(index)return index;
+   if(index&&best<((r+.5)*10)**2)return index;
   }
-  throw Error('No accessible land at '+[d.name,x,y]);
+  throw Error('No accessible land at '+[d.name,x,y])
  }
  const reached=flood(snap(d.square));
  for(let k=0;k<N;k++)if(!reached[k])free[k]=0;
  function pathFrom(a,b){
   const end=snap(b);let k=snap(a);
-  if(!cache.has(end))cache.set(end,flood(end));
+  if(!cache.has(end)){
+   if(cache.size>=60)cache.delete(cache.keys().next().value);
+   cache.set(end,flood(end))
+  }
   const via=cache.get(end),out=[];
+  const start=point(k);
+  if(dist(start,a)>1)out.push(start);
+  // Prefer a straight run among equal-length paths, never cut a corner.
   let step;
   while(k!==end){
-   if(via[k]===0)throw Error('Disconnected path in '+d.name);
+   if(!via[k])throw Error('Disconnected path in '+d.name);
    if(step!==undefined&&via[k]-k!==step)out.push(point(k));
-   step=via[k]-k;k=via[k];
+   step=via[k]-k;k=via[k]
   }
-  if(out.length&&dist(out.at(-1),b)<13)out.pop();
-  out.push(b);
-  return out;
+  out.push(point(end));return out
  }
- return {snap:p=>point(snap(p)),pathFrom};
+ return {snap:p=>point(snap(p)),pathFrom}
 }
 function paths(d){return d.nav||(d.nav=navigatorFor(d))}
 function restoreEstates(){
@@ -1468,7 +1519,7 @@ function restoreEstates(){
 }
 
 ;
-const seasons=['봄','여름','가을','겨울'], jobs=['농사','벌목','채석','사냥','건축','장사','기록','예배','경비','휴식','다툼','놀이','장작 패기','원정','특산물 생산'];
+const seasons=['봄','여름','가을','겨울'], jobs=['농사','벌목','채석','사냥','건축','장사','기록','예배','경비','휴식','다툼','놀이','장작 패기','원정','특산물 생산','귀가'];
 const techs=[[5,'강철 끌','사냥과 채석 수확이 1 늘어난다.'],[12,'물길 내기','농사 한 번당 씨앗을 1 더 심는다.'],[23,'수차','방앗간을 지을 수 있다.'],[36,'석공술','돌 성벽을 쌓을 수 있다.'],[56,'숯가마','벌목과 경비대의 힘이 늘어난다.'],[88,'양피지 필사','서기가 더 빨리 기록한다.']];
 const buildings={
  h1:['민가',605,427,0,0,0],h2:['민가',698,546,0,0,0],h3:['민가',871,572,0,0,0],
@@ -1480,7 +1531,7 @@ const season=()=>Math.floor(s.t/24)%4,year=()=>Math.floor(s.t/96)+1,pop=()=>s.pe
 function random(){s.seed=(1664525*s.seed+1013904223)>>>0;return s.seed/4294967296}
 function add(text,kind='생활'){s.log.unshift({text,kind,t:s.t});s.log.length=Math.min(180,s.log.length)}
 function person(child=false){
- const base=estate().square;let id=s.id++,p={id,home:s.i,name:givenName(s.i,id),x:base[0]-36+random()*72,y:base[1]-24+random()*48,job:9,phase:0,until:s.t+.2,child:child?s.t+96:0,born:s.t,work:0,aim:base,path:[base],task:'',action:''};s.people.push(p);return p
+ const base=estate().square;let id=s.id++,p={id,home:s.i,name:givenName(s.i,id),x:base[0]-36+random()*72,y:base[1]-24+random()*48,job:9,phase:0,until:s.t+.2,child:child?s.t+96:0,born:s.t,work:0,aim:base,path:[base],task:'',action:''};[p.x,p.y]=paths(estate()).snap([p.x,p.y]);s.people.push(p);return p
 }
 function start(seed,i){
  s={seed,i,stores:Array(8).fill(0),t:0,id:0,people:[],b:{h1:1,h2:1,h3:1},gold:16,food:48,wood:7,stone:2,order:81,lore:0,faith:0,crops:0,log:[],build:null,pray:null,bless:'',until:0,ritual:0,raid:null,feud:0,risk:0,miss:0,records:[],years:[],harvest:0,sold:0,hides:0,def:0,weather:'온화한 봄',factor:1,raidAt:250,history:[],hunger:0};
@@ -1503,11 +1554,11 @@ function plan(){
 }
 function walkTo(p,pt){
  const nav=paths(estates[p.home]);
- p.aim=waterAt(p.home,...pt)?nav.snap(pt):pt;p.path=nav.pathFrom([p.x,p.y],p.aim);
+ p.aim=nav.snap(pt);p.path=nav.pathFrom([p.x,p.y],p.aim);
 }
 function around(pt,w,h){return offset(pt,(random()-.5)*w,(random()-.5)*h)}
 function assign(p){
- if(p.mission)return;
+ if(p.mission||nightShift(p))return;
  const d=estate(),fields=d.fields;let j=9,i=p.id,pt=around(d.square,84,39),f=season(),b=s.b,n=pop(),risk=s.food<n*1.6;
  p.phase=0;p.task='';p.job=-1;
  if(p.child>s.t){j=11;pt=around(d.square,127,52)}
@@ -1536,11 +1587,11 @@ function complete(p){
  p.work++;
  if(j===0){
  if(f<2)s.crops+=(s.i===0?5:3)+Number(know(1))+(boost==='rain'?2:0);
- if(f===2){let w=Math.min(s.crops,6);s.crops-=w;let amount=Math.ceil(w*s.factor*(b.mill?1.28:1));s.harvest+=amount;s.food+=amount}
+ if(f===2){let w=Math.min(s.crops,9);s.crops-=w;let amount=Math.ceil(w*s.factor*(b.mill?1.28:1));s.harvest+=amount;s.food+=amount}
  }
  if(j===1)s.wood+=(know(4)?4:3)+(s.i===3?2:0);
  if(j===2)s.stone+=(know(0)?3:2)+(s.i===6?2:0);
- if(j===3&&random()<(f===3?.6:.75)){s.food+=know(0)?4:3;s.hides=Math.min(60,s.hides+1);if(!s.firstHunt){s.firstHunt=true;add(p.name+' · 첫 사냥에서 고기와 가죽을 가져왔다.','사냥')}}
+ if(j===3&&random()<(f===3?.6:.75)){s.food+=know(0)?5:4;s.hides=Math.min(60,s.hides+1);if(!s.firstHunt){s.firstHunt=true;add(p.name+' · 첫 사냥에서 고기와 가죽을 가져왔다.','사냥')}}
  if(j===4&&s.build&&p.task===s.build.key){
  let z=s.build;z.done++;
  if(z.done>=z.need){b[z.key]=1;s.build=null;s.order+=4;let title=buildings[z.key][0];add(title+' 완공'+(z.key[0]==='h'?' · 이제 '+cap()+'명까지 살 수 있다.':' · '+effects[z.key]),'건축')}
@@ -1605,7 +1656,7 @@ function turn(){
  for(let p of s.people.slice(-6))if(p.child<=s.t&&num(10)<2)assign(p);
  }
  if((f===1||f===3)&&!s.raid)rite();
- if(b.book){let rec=s.log.find(o=>o.t>s.t-24&&['인구','기술','습격','방어','건축','갈등','흉년','응답','추모'].includes(o.kind))||s.log[0];s.records.unshift([s.t,rec.text]);s.records.length=Math.min(100,s.records.length)}
+ if(b.book){let rec=s.log.find(o=>o.t>s.t-24&&['인구','기술','습격','방어','건축','갈등','흉년','응답','추모','야간'].includes(o.kind))||s.log[0];s.records.unshift([s.t,rec.text]);s.records.length=Math.min(100,s.records.length)}
  s.order=limit(s.order,0,100);
 }
 function tick(){
@@ -1615,19 +1666,20 @@ function tick(){
 
  if(s.feud&&s.t>=s.feud){s.feud=0;s.gold=Math.max(0,s.gold-3);s.order=Math.min(100,s.order+6);add('마을 어른들이 중재해 두 집안이 화해했다.','갈등')}
  if(s.pray&&(s.t-s.pray.at>38||s.pray.ask==='rain'&&season()!==1||s.pray.ask==='peace'&&!s.feud&&s.order>57))s.pray=null;
- if(Math.floor(s.t*10)%10===0)plan();
+ const daytime=dayTime(s.t);
+ if(!curfew(s.t)&&Math.floor(s.t*10)%10===0)plan();
  for(let p of s.people){
- if(p.station)continue;
+ if(p.station||watchTick(p,daytime))continue;
  if(p.phase===1){
  if(s.t<p.until&&!(p.job===10&&!s.feud)&&!(p.job===8&&!s.raid&&p.until>s.t+7))continue;
  if([0,1,2,3,5].includes(p.job)){p.phase=2;walkTo(p,p.job===5?offset(estate().market,0,20):offset(s.b.barn?estate().barn:estate().square,random()*46-23,s.b.barn?20:0))}
  else{complete(p);continue}
  }
  let [x,y]=p.path[0]||p.aim;
- let d=Math.hypot(x-p.x,y-p.y),v=(p.job===8||p.job===7?9.4:p.job===5?7:6.4)+(p.id%5)*.4;
+ let d=Math.hypot(x-p.x,y-p.y),v=(p.job===15?10.4:p.job===8||p.job===7?9.4:p.job===5?7:8.1)+(p.id%5)*.4;
  if(d<=v){p.x=x;p.y=y;p.path.shift();if(p.path.length)continue;if(p.mission){p.station=true;continue}
  if(p.phase===2)complete(p);
- else{p.phase=1;p.until=p.job===7?s.ritual:p.job===10?s.feud:p.job===8&&s.raid?s.raid.at+21:s.t+(p.job===6?9:3)+random()*2}}
+ else{p.phase=1;p.until=p.job===7?s.ritual:p.job===10?s.feud:p.job===8&&s.raid?s.raid.at+21:s.t+(p.job===6?6:p.job===8?2.4:1.85)+random()*1.25}}
  else{p.dir=x<p.x?-1:1;p.x+=(x-p.x)*v/d;p.y+=(y-p.y)*v/d}
  }
 }
@@ -1660,7 +1712,7 @@ function createWorld(seed=9243){
    world.v.push(s);
  }
  s=V(0);
- startPolitics(seed);polityInit();
+ startPolitics(seed);polityInit();setWatch();
  for(let i of [0,8,10]){let r=world.roads[i];dispatch(r,r.a,r.b,r.a)}
 }
 const involved=(r,i)=>r.a===i||r.b===i,partner=(r,i)=>r.a===i?r.b:r.a;
@@ -1774,7 +1826,8 @@ function worldTick(){
  }
  if(Math.round(clock()*10)%80===0)advanceMonth();
  if(world.pending.length)dispatchPending();
- if(clock()>=world.nextSale){exchange();world.nextSale=clock()+5}
+ nightEvent();
+ if(!curfew(clock())&&clock()>=world.nextSale){exchange();world.nextSale=clock()+5}
 }
 
 ;
@@ -1902,7 +1955,7 @@ function decodeGame(raw){
   const engine=SIM.load(data.engine);
   if(!engine.ext||engine.world!=='seven'||engine.t!==Math.floor(data.world.v[0].t/8)||
      data.world.lastId>=engine.nextEv)return null;
-  world=data.world;st=engine;chosen=data.chosen;s=V(chosen);restoreEstates();adaptNames();polityInit();
+  world=data.world;st=engine;chosen=data.chosen;s=V(chosen);restoreEstates();adaptNames();polityInit();setWatch();
   return data;
 }
 
@@ -1951,7 +2004,10 @@ function minute(i,kind,text,other=-1,publicEvent=false){
   const list=V(j).council.minutes;list.unshift(e);if(list.length>32)list.pop();
  }
  const all=world.politics.history;all.unshift(e);if(all.length>90)all.pop();
- if(publicEvent)broadcast(villages[i]+' · '+e.text,kind,i,other)
+ if(publicEvent){
+  broadcast(villages[i]+' · '+e.text,kind,i,other);
+  if(world.dusk&&darkAt(e.t)&&['체포','암살','습격'].includes(kind))nightRecord(V(i),kind,e.text,estates[i].hall)
+ }
 }
 function calm(v,n){v.order=limit(v.order+n,0,100)}
 function activeLaw(v,k){return v.council?.law===k&&v.council.until>st.t}
@@ -2159,10 +2215,7 @@ function launchAgent(pick){
  const id=++world.politics.serial;
  const z={...pick,id,name:givenName(a,id+15),at:clock(),arrive:clock()+months*8,end:clock()+(months+1)*8,
   source:holder(a),target:holder(b)};
- const d=estates[b],nav=paths(d),start=nav.snap(d.exit);
- z.approach=[start,...nav.pathFrom(start,nav.snap(offset(d.hall,0,38)))];
- z.lens=[0];
- for(let j=1;j<z.approach.length;j++)z.lens.push(z.lens[j-1]+dist(z.approach[j-1],z.approach[j]));
+ planApproach(z);
  world.politics.agents.push(z);
  v.gold-=agentFees[kind];q.nextSpy=st.t+8+Math.floor(rollCourt()*7);
  if(kind==='strike')t.lastAttack=st.t;
@@ -2207,7 +2260,8 @@ function resolveAgent(z){
   minute(a,'귀환',z.name+' · 통치자가 바뀌어 임무를 중단했다.');return
  }
  const linked=sourceLink(a,b);
- const risk=limit(({scout:.09,fund:.19,strike:.34})[kind]+watchStrength(u)*.066-(linked?.09:0)-(a===3&&v.wood>=8?.10:0)-(l.v.ji-5)*.015,.04,.88);
+ const night=darkAt(clock())?(watchStrength(u)<2?-.09:.07):0;
+ const risk=limit(night+({scout:.09,fund:.19,strike:.34})[kind]+watchStrength(u)*.066-(linked?.09:0)-(a===3&&v.wood>=8?.10:0)-(l.v.ji-5)*.015,.04,.88);
  if(rollCourt()<risk){detain(z,agentTypes[kind]);return}
  if(kind==='scout'){
   const text='금화 '+u.gold+' · 경비 '+watchmen(u)+'명 · '+successionLabel(m);
@@ -2245,6 +2299,116 @@ function moveAgents(){
   if(clock()>=z.end)resolveAgent(z);else remaining.push(z)
  }
  world.politics.agents=remaining
+}
+
+;
+// One compressed vignette per five simulation months. Keep the economic
+// clock, harvests and diplomacy in the original units, including older saves.
+const dayLength=40,dayTime=t=>t%dayLength;
+function hourName(t){
+ const a=dayTime(t);
+ return a<20?'낮':a<26?'해질녘':a<36?'밤':'새벽'
+}
+function darkAt(t){const a=dayTime(t);return a>=26&&a<36}
+const curfew=t=>dayTime(t)>=21&&dayTime(t)<37;
+function darkness(t){
+ const a=dayTime(t),x=limit(Math.min((a-20)/6,(40-a)/4),0,1);
+ return x*x*(3-2*x)
+}
+function setWatch(){
+ if(world.dusk)return;
+ world.dusk={records:[],last:-1,seed:(world.seed^3853123)>>>0};
+ // Migrate paths from the previous grid, retaining all orders and cargo.
+ for(const v of world.v){
+  const nav=paths(estates[v.i]);
+  for(const p of v.people){
+   [p.x,p.y]=nav.snap([p.x,p.y]);walkTo(p,p.aim||estates[v.i].square)
+  }
+ }
+ for(const z of world.politics.agents)planApproach(z)
+}
+function planApproach(z){
+ const d=estates[z.b],nav=paths(d),start=nav.snap(d.exit);
+ z.approach=[start,...nav.pathFrom(start,offset(d.hall,0,38))];
+ z.lens=[0];
+ for(let j=1;j<z.approach.length;j++)z.lens.push(z.lens[j-1]+dist(z.approach[j-1],z.approach[j]));
+ if(z.kind==='strike'&&!darkAt(z.end))z.end+=((32-dayTime(z.end))+dayLength)%dayLength
+}
+function nightRand(){
+ const n=world.dusk;n.seed=(Math.imul(n.seed,1664525)+1013904223)>>>0;
+ return n.seed/4294967296
+}
+function sleeping(p){return p.job===15&&p.phase===1}
+function doorOf(v,p){
+ const homes=Object.keys(v.b).filter(k=>k[0]==='h');
+ return offset(estates[v.i].sites[homes[p.id%homes.length]],v.i===3?-22:-16,16)
+}
+function nightShift(p){
+ const a=dayTime(s.t),d=estate();
+ if(s.raid||s.raidAt-s.t<6||p.mission)return false;
+ if(a<21+(p.id%7)*.37||a>=36+(p.id%6)*.53)return false;
+ // Finish bringing the harvest home before going indoors.
+ if(p.phase===2&&p.path.length&&[0,1,2,3].includes(p.job))return false;
+ const quota=Math.max(1,s.council?.guards||0);
+ if(p.child<=s.t&&(p.job===8?num(8)<=quota:num(8)<quota)){
+  p.job=8;p.phase=0;p.task='';
+  p.round=(p.round||0)+1;
+  walkTo(p,front(d,-23-(p.id%2)*14,(p.round%2?1:-1)*20));
+  return true
+ }
+ p.job=15;p.phase=0;p.task='';
+ walkTo(p,doorOf(s,p));return true
+}
+function watchTick(p,a){
+ if(p.mission)return false;
+ if(p.job===15){
+  if(s.raid||s.raidAt-s.t<6||a<19||a>=36+(p.id%6)*.53){assign(p);return true}
+  return sleeping(p)
+ }
+ if(a>=21&&a<36&&p.job!==8&&a>=21+(p.id%7)*.37){
+  if(p.phase===1&&p.until<=s.t&&[0,1,2,3,4,6,14].includes(p.job))return false;
+  if(nightShift(p))return true
+ }
+ return false
+}
+function nightRecord(v,kind,text,pt){
+ const e={t:clock(),i:v.i,kind,text,pt};
+ const a=world.dusk.records;
+ a.unshift(e);if(a.length>36)a.pop();
+}
+function nightNotice(v,kind,text,pt){
+ nightRecord(v,kind,text,pt);
+ broadcast(villages[v.i]+' · '+text,'야간',v.i);
+}
+function nightEvent(){
+ const cycle=Math.floor(clock()/dayLength),n=world.dusk;
+ if(n.last===cycle||dayTime(clock())!==30)return;
+ n.last=cycle;
+ // Leave quiet nights, especially when an assassin has already arrived.
+ if(cycle&& (nightRand()<.24||n.records[0]?.t>clock()-6))return;
+ const last=n.records[0]?.i,choices=world.v.filter(v=>v.i!==last&&!v.raid&&!conflict(v.i));
+ if(!choices.length)return;
+ const v=choices[Math.floor(nightRand()*choices.length)],d=estates[v.i];
+ const q=v.council,watch=watchStrength(v),luck=nightRand();
+ const guarded=nightRand()<Math.min(.94,.14+watch*.20);
+ if(luck<.34&&v.food>=5){
+  if(guarded){calm(v,3);nightNotice(v,'야경','순찰대가 곡물 도둑을 쫓아냈다. 평온 +3',v.b.barn?d.barn:d.hall)}
+  else{v.food-=5;calm(v,-4);q.alarm=st.t+5;nightNotice(v,'도난','밤사이 밀 다섯 자루가 사라졌다. 경계 강화',v.b.barn?d.barn:d.hall)}
+ }else if(luck<.54&&v.wood>=3){
+  if(guarded){v.wood--;nightNotice(v,'불씨','경비병이 지붕에 튄 불씨를 껐다. 목재 −1',d.homes[0])}
+  else{v.wood-=3;calm(v,-4);nightNotice(v,'화재','부엌 불이 번져 땔감을 잃었다. 목재 −3',d.homes[0])}
+ }else if(luck<.8&&v.gold>=2&&v.food<count(v)*2.5){
+  v.gold-=2;v.food+=7;nightNotice(v,'야시장','늦게 도착한 행상에게 밀을 샀다. 금화 −2 · 식량 +7',d.gate)
+ }else if(v.i===5&&stock(v,5)>0){
+  change(v,5,-1);calm(v,7);nightNotice(v,'간병','약초상이 밤새 환자를 돌봤다. 약초 −1 · 평온 +7',d.shrine)
+ }else if(q.links.length){
+  const x=q.links[0];q.alarm=st.t+4;
+  if(guarded){q.cases.push({a:x.a,source:x.source,target:holder(v.i),kind:'fund',name:'외국 밀사',party:x.party,crime:'비밀 후원',due:st.t+2});
+   nightNotice(v,'밀서',villages[x.a]+'의 밀서가 경비대 손에 들어갔다. 두 달 뒤 심리',d.gate)}
+  else{q.anger[x.party]=Math.min(100,q.anger[x.party]+10);nightNotice(v,'밀회',estatesOfPower[v.i][x.party]+'의 비밀 모임이 열렸다. 불만 +10',d.hall)}
+ }else{
+  v.faith=Math.min(9,v.faith+1);calm(v,3);nightNotice(v,'밤기도','예배당의 밤기도로 마을이 안정을 되찾았다.',d.shrine)
+ }
 }
 
 ;
@@ -2393,7 +2557,6 @@ function terrain(d){
  if(d.i===2)meadow();
  if(d.i===3){
   for(const [x,y] of [[251,336],[294,381],[345,288],[1317,642],[1412,578]])logs(x,y,1.17);
-  for(const x of [754,847])local(x,310,1,()=>path('M-6 0L-4 -66L0 -79L5 -66L6 0ZM-7 -59L6 -60M-5 -52L4 -51',1.8,paper))
  }
  if(d.i===4)estuary(d);
  if(d.i===5)wetlands();
@@ -2427,7 +2590,7 @@ function townCenter(i){
   }
   if(i===2){
    manor(0,0,1.03);flag(2,-91,s.t,.9);
-   for(const x of [762,838])flag(x-d.hall[0],745-d.hall[1],s.t,1.12);
+   if(!s.b.wall)for(const x of [762,838])flag(x-d.hall[0],745-d.hall[1],s.t,1.12);
   }
   if(i===3){lodge(0,0,1.66);flag(-48,-112,s.t,.82)}
   if(i===4){
@@ -2609,14 +2772,15 @@ function mapLabel(i){
  local(u,v,z,()=>{
  c.font='25px Book';let tx=villages[i],ww=c.measureText(tx).width;
  c.font='19px Book';let lv=c.measureText(val).width,total=ww+lv+63,left=-total/2;
- c.shadowColor=paper;c.shadowBlur=7;badge(0,0,total+5,43,paper);c.shadowBlur=0;
- if(main)badge(0,0,total,42,ink);
- let fg=main?paper:ink;
+ const night=darkness(clock()+acc)>.78,bg=night?'#20334a':paper,fgInk=night?'#e4eff6':ink;
+ c.shadowColor=bg;c.shadowBlur=7;badge(0,0,total+5,43,bg);c.shadowBlur=0;
+ if(main)badge(0,0,total,42,night?'#ffe2a8':ink);
+ let fg=main?(night?'#172435':paper):fgInk;
  c.font='25px Book';c.textAlign='left';c.textBaseline='middle';c.fillStyle=fg;c.fillText(tx,left+9,0);
  line([left+ww+16,-11,left+ww+16,11],1,fg);
  local(left+ww+21,-11,.68,()=>path(iconPaths[atlasMode?marks[i]:'people'],2.05,'',fg))
  c.font='19px Book';c.fillStyle=fg;c.fillText(val,left+ww+48,.2)
- if(a.pray){local(total/2+12,0,.55,()=>{path('M0 -17Q1 -2 12 0Q2 3 0 16Q-2 3 -12 0Q-1 -3 0 -17Z',1.6,'#805436','#805436')})}
+ if(a.pray){local(total/2+12,0,.55,()=>{path('M0 -17Q1 -2 12 0Q2 3 0 16Q-2 3 -12 0Q-1 -3 0 -17Z',1.6,night?'#ffcd89':'#805436',night?'#ffcd89':'#805436')})}
  })
 }
 
@@ -2626,6 +2790,7 @@ function atlasRender(progress=0){
  c.translate(w/2,h/2);c.scale(sc*W/aw*z,sc*H/ah*z);c.translate(-(aw/2+(x-aw/2)*p),-(ah/2+(y-ah/2)*p));
  c.lineCap=c.lineJoin='round';drawLand();drawTravelers();
  for(const agent of world.politics.agents)if(clock()<agent.arrive)inkAgent(agent,...agentPoint(agent),1.12);
+ twilight(true);
  if(!bare&&p<.67)for(let i=0;i<7;i++)mapLabel(i);
 }
 function setView(map,i=chosen,animate=true){
@@ -2848,24 +3013,6 @@ function blade(x,y){local(x,y,1,()=>{
  c.translate(0,-56);c.rotate(s.t*.69);
  for(let i=0;i<4;i++){c.rotate(Math.PI/2);path('M0 0L-1 -48L-12 -48L-10 -18L0 -16',1.9,paper);for(let j=0;j<4;j++)line([0,-23-j*6,-10,-24-j*6],1)}dot(0,0,4)
 })}
-function wall(stone){for(let q of estate().segments){
- let [x,y,u,v]=q,n=Math.ceil(Math.hypot(u-x,v-y)/(stone?22:11));
- for(let i=0;i<n;i++)local(x+(u-x)*i/n,y+(v-y)*i/n,1,()=>{let a=(u-x)/n,b=(v-y)/n;
- if(stone&&[2,3,5].includes(chosen)){
-   const high=chosen===3?32:chosen===5?17:21;
-   if(chosen!==5)path('M0 0V-8l'+a+' '+b+'v8Z',1.3,paper);
-   for(const t of [0,.5])local(a*t,b*t,1,()=>{
-    line([0,-3,0,-high],2.1);
-    if(chosen===3)path('M-3 -8L-3 -29L0 -35L3 -29L3 -9Z',1.45,paper)
-   });
-   for(const h of [9,high-4])line([0,-h,a,b-h],1.5);
-   if(chosen===2&&i%3===0)line([0,-8,a,b-high+3],1.3)
- }else if(stone&&Math.abs(a)<7){
-   path('M-5 0l'+a+' '+b+'h9l'+(-a)+' '+(-b)+'Z',1.5,paper);
-   line([-4,-20,a-4,b-20],1.9);line([0,0,0,-21],1.4)
- }else if(stone){path('M0 0L'+a+' '+b+'v-29l'+(-a/2)+' '+(-b/2)+'v7l'+(-a/2)+' '+(-b/2)+'Z',1.4,paper);line([0,-10,a,b-10],1)}
- else{line([0,-7,a,b-7],1.5);line([0,1,1,-19],2);line([-1,-17,1,-21,3,-17],1)}
- })}}
 function field(x,y,i){
  local(x,y,.93,()=>{path('M-72 0L-11 -38L69 -9L10 32Z',1.2,paper);
  for(let j=0;j<10;j++){
@@ -2970,20 +3117,32 @@ function localRender(factor){
  c=ctx;c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle=paper;c.fillRect(0,0,w,h);c.translate(w/2,h/2);c.scale(sc*zoom*factor,sc*zoom*factor);c.translate(-cx,-cy);c.lineJoin=c.lineCap='round';
  const d=estate();
  c.drawImage(surface,0,0,W,H);
- if(s.b.fence)wall(!!s.b.wall)
  for(let i=0;i<4;i++)field(...d.fields[i],i);
- if(s.b.mill)blade(...d.mill);
- townCenter(chosen);altar();
- for(let k in s.b){build(k);let [x,y]=site(k);if(k[0]==='h'&&(season()===3||k==='h1'||k==='h3'))smoke(x+14,y-49)}
- if(s.b.tower)flag(...offset(d.tower,0,-95),s.t,.77)
- if(s.build){
- let {x,y,done,need}=s.build;local(x,y,1,()=>{path('M-32 -2L-32 -31M30 -4L30 -39M-31 -23L31 -26M-30 -2L30 -4M-20 -1L-18 -29M25 -4L-16 -21',1.7);for(let j=0;j<done/need*6;j++)line([-31,-3-j*4,29,-4-j*4],2)})
+ const layers=[],posts=[];
+ const layer=(y,draw,post=false)=>(post?posts:layers).push({y,draw});
+ queueWalls(d,layer);
+ for(const p of posts)layers.push(p);
+ layer(d.hall[1],()=>townCenter(chosen));
+ layer(d.shrine[1],altar);
+ for(const k in s.b){
+  if(k==='wall'||k==='fence'||k==='tower'&&s.b.wall)continue;
+  const [x,y]=site(k);
+  layer(y,()=>{
+   if(k==='mill')blade(x,y);
+   else build(k);
+   if(k[0]==='h'&&(season()===3||k==='h1'||k==='h3'))smoke(x+14,y-49);
+   if(k==='tower')flag(...offset(d.tower,0,-95),s.t,.77)
+  })
  }
- for(let i=0;i<3;i++)deer(d.hunt[0]-55+i*50+sin(s.t*.32+i)*17,d.hunt[1]+i%2*24,.63+i*.08)
- for(let i=0;i<4;i++)local((s.t*12+i*37+272)%1550,122+sin(s.t*.7+i)*13+i*4,.85,()=>{let v=sin(s.t*3+i)*4;path('M-12 '+(v-3)+'Q-5 -7 0 0Q4 -6 12 '+(v-4),1.7)})
- if(leader(chosen).seat===chosen)local(...stewardPosition(d),1.05,()=>lordFigure(armsOf(chosen),s.t));
- visitors();
- for(let p of s.people.slice().sort((a,b)=>a.y-b.y))villager(p)
+ if(s.build){
+  let {x,y,done,need}=s.build;layer(y,()=>local(x,y,1,()=>{path('M-32 -2L-32 -31M30 -4L30 -39M-31 -23L31 -26M-30 -2L30 -4M-20 -1L-18 -29M25 -4L-16 -21',1.7);for(let j=0;j<done/need*6;j++)line([-31,-3-j*4,29,-4-j*4],2)}))
+ }
+ for(let i=0;i<3;i++)layer(d.hunt[1],()=>deer(d.hunt[0]-55+i*50+sin(s.t*.32+i)*17,d.hunt[1]+i%2*24,.63+i*.08));
+ if(!curfew(s.t))for(let i=0;i<4;i++)local((s.t*12+i*37+272)%1550,122+sin(s.t*.7+i)*13+i*4,.85,()=>{let v=sin(s.t*3+i)*4;path('M-12 '+(v-3)+'Q-5 -7 0 0Q4 -6 12 '+(v-4),1.7)});
+ if(!darkAt(s.t)&&leader(chosen).seat===chosen)layer(d.hall[1]+27,()=>local(...stewardPosition(d),1.05,()=>lordFigure(armsOf(chosen),s.t)));
+ visitors(layer);
+ for(const p of s.people)if(!p.station&&!sleeping(p))layer(p.y,()=>villager(p));
+ for(const item of layers.sort((a,b)=>a.y-b.y))item.draw()
  if(s.feud>s.t){local(...offset(d.square,0,-30),1,()=>path('M0 -1L-2 -12M7 1L13 -6M-10 0L-17 -7',2.1))}
  
  if(s.raid)drawAssault(d);
@@ -2991,7 +3150,8 @@ function localRender(factor){
  c.fillStyle='#e4eef52b';c.fillRect(0,0,W,H)
  for(let i=0;i<190;i++){let x=(i*71.42+sin(i*31)*7+sin(s.t+i)*15)%W,y=(i*i*71.37+s.t*29)%H;c.globalAlpha=.3;dot(x,y,1.9,'#797e82')}
  c.globalAlpha=1}
- if(focus>=0){let p=s.people.find(p=>p.id===focus);if(p){c.textAlign='center';c.font='21px Book';c.fillStyle=paper;c.fillRect(p.x-101,p.y-85,202,32);c.fillStyle=ink;c.fillText(p.name+' · '+jobs[p.job],p.x,p.y-62,196)}}
+ twilight(false);
+ if(focus>=0){let p=s.people.find(p=>p.id===focus);if(p){c.textAlign='center';c.font='21px Book';c.fillStyle=paper;c.fillRect(p.x-101,p.y-85,202,32);c.fillStyle=ink;c.fillText(p.name+' · '+duty(p),p.x,p.y-62,196)}}
 }
 function bound(){cx=limit(cx,W/(2*zoom),W-W/(2*zoom));cy=limit(cy,H/(2*zoom),H-H/(2*zoom))}
 function resize(){
@@ -2999,6 +3159,192 @@ function resize(){
  main.style.width=w+'px';main.style.height=h+'px';main.style.transform=rot?'translateX('+h+'px) rotate(90deg)':'none';
  main.style.setProperty('--u',Math.min(w/1600,h/900)*(h<580?1.32:1.04)+'px');
  canvas.width=w*dpr;canvas.height=h*dpr;canvas.style.width=w+'px';canvas.style.height=h+'px';bound();if(ready)render()
+}
+
+;
+// Draw the wall as a continuous curtain with a cap of constant ground width.
+// The vertical faces narrow naturally as the wall turns away from the viewer.
+function curtain([x,y,u,v],stone){
+ if(x>u||x===u&&y>v){[x,u]=[u,x];[y,v]=[v,y]}
+ const dx=u-x,dy=v-y,len=Math.hypot(dx,dy),a=dx/len,b=dy/len;
+ const height=stone?[28,30,22,25,28,19,34][chosen]:17,thick=stone?6-3.5*a:2;
+ const p=(f,h=0,l=0)=>[x+dx*f-b*l,y+dy*f+a*l-h];
+ if(!stone){
+  const n=Math.max(1,Math.round(len/13));
+  for(const h of [5,13])line([...p(0,h),...p(1,h)],1.6);
+  for(let i=0;i<=n;i++){
+   const [sx,sy]=p(i/n),z=height+Math.sin(i*13.91+x)*1.7;
+   path('M'+(sx-1.9)+' '+sy+'v-'+z+'l2 -4 2.5 4v'+z+'Z',1.33,paper)
+  }
+  return
+ }
+ const poly=(pts,stroke=1.8,fill=paper)=>path('M'+pts.map(pt=>pt.join(' ')).join('L')+'Z',stroke,fill);
+ const H=height;
+ poly([p(0,0,thick),p(1,0,thick),p(1,H,thick),p(0,H,thick)]);
+ if(a<.22){
+  const side=b>0?1:0,front=1-side;
+  poly([p(front,0,thick),p(front,0,-thick),p(front,H,-thick),p(front,H,thick)]);
+ }
+ poly([p(0,H,thick),p(0,H,-thick),p(1,H,-thick),p(1,H,thick)],1.55,'#eee7d9');
+ const n=Math.max(2,Math.round(len/(chosen===6?29:34)));
+ if(a>.24){
+  line([...p(0,H-5,thick),...p(.5,H-5.7,thick),...p(1,H-5,thick)],1.2);
+  for(let i=0;i<n;i++){
+   const f=(i+.29)/n;
+   if(i%3===0){
+    const h=7+(i%2)*5;
+    line([...p(f,h,thick),...p(f+.34/n,h,thick)],1);
+    line([...p(f+.14/n,h,thick),...p(f+.14/n,h+4,thick)],1)
+   }
+  }
+ }
+ for(let i=0;i<n;i++){
+  const f=(i+.12)/n,g=(i+.64)/n,h=H+(chosen===5?8:12)+Math.sin(i+u)*.45;
+  if(a>.3){
+   poly([p(f,H,thick),p(f,h,thick),p(g,h,thick),p(g,H,thick)],1.6);
+   const t=b>0?g:f;
+   poly([p(t,H,thick),p(t,h,thick),p(t,h,-.25),p(t,H,-.25)],1.25);
+  }else{
+   poly([p(f,H,4.8),p(f,H,-4.8),p(g,H,-4.8),p(g,H,4.8)],1.25,paper);
+   line([...p(f,H,4.8),...p(g,H,4.8)],2.45)
+  }
+ }
+}
+function wallPost(x,y,gate,stone,watch){
+ local(x,y,gate?1:.74,()=>{
+  if(!stone){
+   path('M-4 0L-4 -27L0 -33L4 -27L4 0ZM-5 -22H5M-4 -17H4',1.8,paper);return
+  }
+  const h=gate?49:43;
+  path('M-14 1L-12 -'+(h-15)+'H12L14 1Q0 6 -14 1Z',2,paper);
+  local(0,-h,1,()=>{
+   if(watch||gate&&[2,3,5].includes(chosen)){
+    path('M-15 16V-3H15V16Q0 19 -15 16ZM-19 -2L0 -28L19 -2Q0 1 -19 -2Z',2,paper);
+    path('M0 -27L5 -1M-5 4L-5 11H5V4Z',1.4,ink)
+   }else path('M-16 13V-2L-10 -2V4H-3V-3H4V4H10V-2H16V13L12 17Q0 20 -12 17ZM-16 12Q0 16 16 12',2,paper);
+   line([0,23,0,30],3);
+  });
+  path('M-11 -9h8m-4 0v5M6 -13l6 -1',1.16)
+ })
+}
+function queueWalls(d,layer){
+ const stone=!!s.b.wall;
+ if(!stone&&!s.b.fence)return;
+ for(const seg of d.segments)layer((seg[1]+seg[3])/2,()=>curtain(seg,stone));
+ if(stone)for(const [j,run] of d.walls.entries()){
+  const A=run.at(-1),B=d.walls[(j+1)%d.walls.length][0];
+  const mainGate=dist(A,d.gate)<57;
+  if(Math.abs(A[0]-B[0])<38||d.i===5)continue;
+  const [[x,y],[u,v]]=A[0]<B[0]?[A,B]:[B,A],m=(x+u)/2,h=(y+v)/2;
+  const lift=mainGate?12:0;
+  layer(h,()=>{
+   const crest=h-35-lift;
+   path('M'+x+' '+(y-15-lift)+'L'+x+' '+(y-32-lift)+'L'+m+' '+crest+'L'+u+' '+(v-32-lift)+'V'+(v-15-lift)+'Q'+m+' '+(h-43-lift)+' '+x+' '+(y-15-lift)+'Z',1.7,paper);
+   line([x,y-28-lift,m,crest+4,u,v-28-lift],1.14);
+   if(mainGate)standard(armsOf(chosen),m,crest,.75,s.t)
+  })
+ }
+ let closest=null;
+ for(const run of d.walls)for(const end of [run[0],run.at(-1)]){
+  if(!closest||dist(end,d.tower)<dist(closest,d.tower))closest=end
+ }
+ for(const run of d.walls)for(const [idx,pt] of run.entries()){
+  const end=idx===0||idx===run.length-1,gate=dist(pt,d.gate)<57,watch=pt===closest&&s.b.tower;
+  if(end||stone){
+   const depth=Math.max(pt[1],...run.filter((_,i)=>Math.abs(idx-i)===1).map(a=>(a[1]+pt[1])/2));
+   layer(depth+1,()=>{
+    if(end||chosen===6)wallPost(...pt,gate,stone,watch);
+    else if(stone)local(...pt,1,()=>path('M-6 2L-6 -30L5 -30L6 2ZM-6 -26H6',1.5,paper));
+    if(watch)flag(...offset(pt,0,-76),s.t,.78)
+   },true)
+  }
+ }
+}
+
+;
+// Grade the parchment, then add small pools of candlelight in world coordinates.
+function candle(x,y,r,wide=4,high=6){
+ const glow=c.createRadialGradient(x,y,0,x,y,r);
+ glow.addColorStop(0,'#ffbd61b0');glow.addColorStop(.33,'#ec9a4547');glow.addColorStop(1,'#efa34900');
+ c.fillStyle=glow;c.fillRect(x-r,y-r,r*2,r*2);
+ c.fillStyle='#ffdf92';c.fillRect(x-wide/2,y-high/2,wide,high);
+ c.fillStyle='#fff3c0';c.fillRect(x-wide/2+1,y-high/2+1,Math.max(1,wide-2),Math.max(1,high-2))
+}
+function twilight(map){
+ const t=clock()+acc,shade=darkness(t);
+ if(shade<=.001)return;
+ c.save();
+ const alpha=c.globalAlpha;
+ c.save();c.setTransform(dpr,0,0,dpr,0,0);
+ const night=limit((shade-.59)*2.5,0,1);
+ // Move a soft edge across the valley. A uniform inversion would briefly
+ // turn every stroke on the entire map into the same middle grey.
+ if(night>0){
+  const x=(1.42*night-.21)*w;
+  const wash=(rgb,op)=>{
+   const ramp=c.createLinearGradient(x-.21*w,0,x+.21*w,0);
+   ramp.addColorStop(0,'rgba('+rgb+',1)');ramp.addColorStop(1,'rgba('+rgb+',0)');
+   c.globalCompositeOperation=op;c.fillStyle=ramp;c.fillRect(0,0,w,h)
+  };
+  wash('255,255,255','difference');wash('33,54,81','screen')
+ }
+ c.globalCompositeOperation='multiply';
+ const g=c.createRadialGradient(w*.48,h*.50,0,w*.5,h*.5,Math.hypot(w,h)*.53);
+ g.addColorStop(0,'#f4f8ff');g.addColorStop(.54,'#d6e4f6');g.addColorStop(1,'#829db8');
+ c.globalAlpha=alpha*shade;c.fillStyle=g;c.fillRect(0,0,w,h);
+ const sky=c.createLinearGradient(0,0,w,h*.18),dawn=dayTime(t)>35;
+ sky.addColorStop(dawn?0:1,'#ffb36d');sky.addColorStop(dawn?1:0,'#9287ae');
+ c.globalAlpha=alpha*shade*(1-shade)*2.85;c.fillStyle=sky;c.fillRect(0,0,w,h);
+ c.restore();
+ c.globalAlpha=alpha*limit(shade*1.5-.43,0,1);
+ const event=world.dusk.records[0];
+ if(map){
+  const lights=[[[706,469],[830,469],[768,498],[871,513]],[[295,340],[243,356],[354,358]],[[862,202],[885,201],[803,228],[943,225]],[[1400,283],[1337,313],[1453,308]],[[1207,602],[1156,696],[1103,708]],[[469,729],[402,750],[524,742]],[[196,497],[196,529]]];
+  for(const [i,set] of lights.entries())for(const [j,[x,y]] of set.entries())candle(x,y,(i===event?.i&&t-event.t<6?53:29)+sin(t*2.4+i+j)*2,6,8);
+ }else{
+  const d=estate(),i=chosen;
+  for(const [key,[x,y]] of Object.entries(d.sites)){
+   if(!s.b[key]||key[0]!=='h')continue;
+   const n=Number(key.slice(1)),occupied=s.people.some(p=>sleeping(p)&&p.id% (cap()/4)===n-1);
+   if(!occupied&&n%2===0)continue;
+   const [dx,dy]=i===5?[12,-26]:i===3?[13,-14]:i===2?[23,-11]:[13,-12];
+   candle(x+dx,y+dy,31+sin(t*2+n)*2,5.7,5.6)
+  }
+  const hallLights=[[[0,-12],[-62,-43],[61,-43]],[[24,-22],[-63,-10],[88,-12]],[[24,-27],[-35,-27],[0,-15]],[[27,-27]],[[0,-124],[-44,-10]],[[21,-46]],[[0,-17],[-60,-39],[60,-39]]];
+  for(const pt of hallLights[i])candle(...offset(d.hall,...pt),i===4?67:35,6,10);
+  candle(...offset(d.shrine,0,-53),25,4,7);
+  for(const p of s.people)if(p.job===8&&!p.station)candle(p.x+11*(estate().out[0]||1),p.y-18,28+2*sin(t*4+p.id),4,6);
+  if(s.b.fence)for(const a of [d.walls[0][0],d.walls.at(-1).at(-1)])candle(...offset(a,0,s.b.wall?-23:-13),25,4,6);
+  if(event?.i===chosen&&t-event.t<=6){
+   const [x,y]=event.pt;
+   candle(x,y-12,64+6*sin(t*3));
+   if(event.kind==='화재'||event.kind==='불씨')for(let j=0;j<6;j++)dot(x+8*sin(t*3+j),y-44-((t*12+j*6)%37),2,'#ffbb6c')
+  }
+ }
+ c.restore()
+}
+function timeBadge(){
+ const phase=hourName(clock()),night=phase==='밤',day=phase==='낮';
+ const symbol=night?'M20 3A13 13 0 1 0 29 22Q10 24 20 3ZM26 5V12M22.5 8.5H29.5':day?'M23 16A7 7 0 1 1 9 16A7 7 0 1 1 23 16M16 2V6M16 26V30M2 16H6M26 16H30M6 6L9 9M23 23L26 26M6 26L9 23M23 9L26 6':'M2 21H30M8 20A8 8 0 1 1 24 20M7 26H24M16 3V7M4 8L7 11M28 8L25 11';
+ return '<svg viewBox="0 0 32 32"><path d="'+symbol+'"/></svg>'+phase
+}
+function lightHUD(){
+ const d=darkness(clock());
+ main.style.setProperty('--shade',d);
+ main.classList.toggle('moonlit',d>.77);
+ if(!$('sundial'))$('date').innerHTML='<button id="sundial" aria-label="시간과 야간 기록"></button><i><b></b></i>';
+ $('sundial').innerHTML=date(s.t)+'　'+timeBadge();
+ $('date').querySelector('b').style.width=(dayTime(clock())/dayLength*100)+'%'
+}
+function nightBook(){
+ let html='<small>'+date(clock())+'　'+hourName(clock())+'</small>';
+ html+='<p>해가 지면 일손이 집으로 돌아가고 수레는 새로 출발하지 않습니다. 야경대가 성문을 지키는 동안 밀사가 움직입니다.</p>';
+ html+=row('지금 잠든 주민',world.v.reduce((n,v)=>n+v.people.filter(sleeping).length,0)+'명');
+ html+=row('야경·수비 근무',world.v.reduce((n,v)=>n+watchmen(v),0)+'명');
+ html+='<h3>밤에 일어난 일</h3>';
+ if(!world.dusk.records.length)html+='<p>아직 고요합니다.</p>';
+ for(const e of world.dusk.records)html+='<button class="nightEntry" data-do="enter'+e.i+'"><small>'+date(e.t).split(' · ')[0]+'　'+villages[e.i]+' · '+e.kind+'　›</small>'+esc(e.text)+'</button>';
+ return html
 }
 
 ;
@@ -3234,7 +3580,7 @@ function inkAgent(z,x,y,dir,scale,walking=true){
   }else{line([13,-30,12,-1],2.2);line([1,-20,11,-16],2)}
  })
 }
-function visitors(){
+function visitors(layer){
  for(const z of world.politics.agents){
   if(z.b!==chosen||clock()<z.arrive)continue;
   if(!z.approach)continue;
@@ -3242,7 +3588,7 @@ function visitors(){
   const p=z.approach,lens=z.lens,at=lens.at(-1)*f;
   let idx=0;while(idx<p.length-2&&lens[idx+1]<at)idx++;
   const t=(at-lens[idx])/(lens[idx+1]-lens[idx]||1);
-  const [x,y]=p[idx],[u,v]=p[idx+1];inkAgent(z,x+(u-x)*t,y+(v-y)*t,u<x?-1:1,1.02,f<1)
+  const [x,y]=p[idx],[u,v]=p[idx+1];layer(y+(v-y)*t,()=>inkAgent(z,x+(u-x)*t,y+(v-y)*t,u<x?-1:1,1.02,f<1))
  }
 }
 
@@ -3303,8 +3649,9 @@ function date(t){
 const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 function notice(x){flash=x;flashUntil=performance.now()+3200;hud()}
 function hide(){panelName='';$('pane').hidden=true;focus=-1;save();hud()}
+function duty(p){return sleeping(p)?'취침 중':p.job===8&&darkAt(clock())?'야간 순찰':jobs[p.job]}
 function hud(){
- $('date').innerHTML='<span>'+ic(['spring','summer','grain','winter'][season()])+date(s.t)+'</span><i><b style="width:'+s.t%24/24*100+'%"></b></i>';
+ lightHUD();
  let scope=view?'atlas':'town';
  if($('tools').dataset.scope!==scope){
  $('tools').dataset.scope=scope;
@@ -3312,14 +3659,15 @@ function hud(){
  $('stats').innerHTML=controls.map(([id,ico,title])=>button(id,ic(ico)+'<span></span>').replace('<button','<button aria-label="'+title+'"')).join('')+button('eye',ic('eye'));
  $('tools').innerHTML=view?button('atlasList',ic('map')+'영지')+button('prayer',ic('pray')+'기도')+button('network',ic('book')+'소식')+button('affairs',ic('crown')+'정무'):button('continent',ic('map')+'세계')+button('home',ic('home')+'마을')+button('prayer',ic('pray')+'기도')+button('log',ic('book'))
  }
- $('crest').querySelector('strong').textContent=view?'웨일스 변경':villages[chosen];
+ const title=$('crest').querySelector('strong'),label=view?'웨일스 변경':villages[chosen];
+ if(title.textContent!==label)title.textContent=label;
  for(let [k,v] of (view?[['people',world.v.reduce((n,v)=>n+count(v),0)],['sales',world.roads.filter(r=>r.trip).length],['wars',world.roads.filter(r=>r.war).length+world.pending.length]]:[['people',pop()],['food',s.food],['coin',s.gold]]))$(k).lastElementChild.textContent=v;
  $('prayer').className=(view?world.v.some(v=>v.pray):s.pray)?'mark':'';
  $('speed').textContent=speed+'×';$('pause').innerHTML=ic((paused||panelName)?'play':'pause');
  let detail=focus>=0?s.people.find(p=>p.id===focus):null;
  let war=conflict(chosen)?.war;
  let latest=world.news.find(o=>o.kind!=='교역'&&clock()-o.t<7)||world.news[0];
- let msg=detail?detail.name+' · '+jobs[detail.job]+'　'+(detail.mission?villages[world.roads[detail.route].war?.b??partner(world.roads[detail.route],chosen)]+' 방면':detail.phase===2?'돌아오는 길':detail.phase===1?'일하는 중':'이동 중'):performance.now()<flashUntil?flash:view?(latest?.text||'수레나 군대를 누르면 목적지로 이동합니다.'):s.raid?villages[s.raid.from]+' 침공　수비 '+defense()+' / 공격 '+s.raid.size:war?(war.a===chosen?villages[war.b]+' 원정 중':villages[war.a]+' 군대가 다가오고 있다.'):s.log[0]?.text;
+ let msg=detail?detail.name+' · '+duty(detail)+'　'+(sleeping(detail)?'집 안':detail.mission?villages[world.roads[detail.route].war?.b??partner(world.roads[detail.route],chosen)]+' 방면':detail.phase===2?'돌아오는 길':detail.phase===1?'일하는 중':'이동 중'):performance.now()<flashUntil?flash:view?(latest?.text||'수레나 군대를 누르면 목적지로 이동합니다.'):s.raid?villages[s.raid.from]+' 침공　수비 '+defense()+' / 공격 '+s.raid.size:war?(war.a===chosen?villages[war.b]+' 원정 중':villages[war.a]+' 군대가 다가오고 있다.'):s.log[0]?.text;
  if(!$('latest'))$('event').innerHTML=button('latest','');$('latest').textContent=msg
 }
 function row(a,b,act=''){return '<'+(act?'button data-do="'+act+'"':'div')+' class=row><span>'+a+'</span><span>'+b+'</span></'+(act?'button':'div')+'>'}
@@ -3327,7 +3675,7 @@ const wide=(a,b,c='')=>'<button class="wide '+c+'" data-do="'+a+'">'+b+'</button
 function openPane(k,extra=''){
  panelName=k;$('pane').hidden=false;$('pane').scrollTop=0;
  let t='',name='',b=s.b;
- if(/^(affairs|sealed|agent[0-9]+|(?:rule|forces|spies)[0-6])$/.test(k)){[name,t]=legislature(k)}else if(k==='atlasList'){
+ if(k==='sundial'){name='야간 기록';t=nightBook()}else if(/^(affairs|sealed|agent[0-9]+|(?:rule|forces|spies)[0-6])$/.test(k)){[name,t]=legislature(k)}else if(k==='atlasList'){
  name='일곱 영지';
  t='<small>1380년 3월 개막 · 잉글랜드 서부와 웨일스의 경계</small><p>와이강과 세번강 하구에서 영감을 얻은 가상의 일곱 영지입니다. 영주와 수비대는 같은 문장을 쓰고 주민은 지역에 따라 다른 옷을 입습니다.</p>';
  for(const h of houses){
@@ -3345,7 +3693,7 @@ function openPane(k,extra=''){
   const desc=r.war?z.reason+' · '+(s.t>=z.arrive?'교전 중':'행군 중'):items[z.g]+' '+z.n+' · '+Math.ceil(z.end-s.t)+'초';
   t+=row(heading,desc+'　›','enter'+z.b)
  }
- t+=wide('affairs','영지 정무 · 밀서와 판결')+'<h3>동맹과 통치</h3>';
+ t+=wide('sundial','야간 기록')+wide('affairs','영지 정무 · 밀서와 판결')+'<h3>동맹과 통치</h3>';
  for(const bond of world.bonds)t+=row(villages[bond.a]+' · '+villages[bond.b],bond.married?'혼인 동맹':'방어 동맹');
  for(const v of world.v){
   const l=leader(v.i),top=SIM.top(st,l);
@@ -3374,7 +3722,7 @@ function openPane(k,extra=''){
  if(next){let [label,x,y,w,r,g]=buildings[next];t+='<h3>'+label+(s.build?' 공사 중':' 건축 준비')+'</h3><p>'+(s.build?'공정 '+s.build.done+' / '+s.build.need:'필요한 자재　나무 '+w+' · 돌 '+r+' · 금화 '+g)+'</p>'}
  t+='<h3>마을 시설</h3><p>민가 '+cap()/4+'채 · '+(Object.keys(b).filter(j=>j[0]!=='h').map(j=>buildings[j][0]).join(' · ')||'성채 · 예배당')+'</p>'+wide('archive','기술과 기록')+wide('continent','세계 지도 보기')
  }else if(k==='folks'){
- name='마을 사람들';t='<small>주민 '+pop()+'명 · 빈자리 '+(cap()-pop())+'명</small><p>이름을 누르면 그 주민을 따라갑니다.</p>'+s.people.map(p=>row(esc(p.name),jobs[p.job]+'　›','watch'+p.id)).join('')
+ name='마을 사람들';t='<small>주민 '+pop()+'명 · 빈자리 '+(cap()-pop())+'명</small><p>이름을 누르면 그 주민을 따라갑니다.</p>'+s.people.map(p=>row(esc(p.name),duty(p)+'　›','watch'+p.id)).join('')
  }else if(k==='archive'){
  name='기록 보관소';t='<small>'+(s.b.book?'기록관 운영 중':'구전으로 전하는 시대')+'　·　지식 '+s.lore+'</small><p>계절이 바뀌면 경험이 쌓입니다. 기록관이 생기면 서기가 마을의 일을 글로 남겨 기술 발전을 앞당깁니다.</p>';
  t+=techs.map(([v,n,d])=>'<div class=log>'+n+'　'+(s.lore>=v?'습득':s.lore+' / '+v)+'<small>'+d+'</small></div>').join('')+'<h3>해마다 남긴 기록</h3>'+(s.years.map(y=>'<p>'+esc(y)+'</p>').join('')||'<p>첫 겨울을 기다리고 있습니다.</p>')+s.records.map(([a,u])=>'<div class=log><small>'+date(a)+'</small>'+esc(u)+'</div>').join('')
@@ -3398,11 +3746,11 @@ function follow(){let p=s.people.find(p=>p.id===focus);if(p?.station){focus=-1;s
 function tap(x,y){
  if(panelName){hide();return}
  if(bare)return;
- let pt=[cx+(x-w/2)/sc/zoom,cy+(y-h/2)/sc/zoom],near=s.people.map(p=>[p.id,dist(pt,[p.x,p.y-16])]).sort((a,b)=>a[1]-b[1])[0];
+ let pt=[cx+(x-w/2)/sc/zoom,cy+(y-h/2)/sc/zoom],near=s.people.filter(p=>!p.station&&!sleeping(p)).map(p=>[p.id,dist(pt,[p.x,p.y-16])]).sort((a,b)=>a[1]-b[1])[0];
  const d=estate();
- if(leader(chosen).seat===chosen&&dist(pt,offset(stewardPosition(d),0,-25))<25)return openPane('home');
+ if(!darkAt(clock())&&leader(chosen).seat===chosen&&dist(pt,offset(stewardPosition(d),0,-25))<25)return openPane('home');
  if(dist(pt,offset(d.shrine,0,-30))<48)return openPane('pray');
- if(near[1]<31)return focus===near[0]?(focus=-1,zoom=1,bound(),hud()):watch(near[0])
+ if(near&&near[1]<31)return focus===near[0]?(focus=-1,zoom=1,bound(),hud()):watch(near[0])
  if(dist(pt,offset(d.hall,0,-54))<74)return openPane('home');
  if(dist(pt,d.touch)<48||dist(pt,d.gate)<34)return openPane('place','bridge');
  if(d.fields.some(f=>dist(pt,f)<63))return openPane('place','farm')

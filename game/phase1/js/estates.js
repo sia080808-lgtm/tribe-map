@@ -85,62 +85,92 @@ function waterAt(i,x,y){
 }
 // Reuse a coarse walkability grid for every resident in an estate. The fields,
 // gates, water and bridge spans use the same ground coordinates as the drawing.
+// A footprint covers the foundation plus walking clearance. Roofs project
+// upwards in screen space and occlude people who pass behind them.
+function foundations(d){
+ const blocks=[];
+ const put=([x,y],w,h,front=8)=>blocks.push([x-w,y-h,x+w,y+front]);
+ put(d.hall,[93,124,82,103,53,82,99][d.i],54,10);
+ if(d.i===4)put(offset(d.hall,-56,0),39,32);
+ put(d.shrine,45,37);
+ for(const [k,p] of Object.entries(d.sites)){
+  if(k==='wall'||k==='fence')continue;
+  if(k[0]==='h')put(p,d.i===3?54:46,d.i===5?44:35,d.i===6?15:8);
+  else if(k==='tower'||k==='mill')put(p,30,31);
+  else put(p,k==='barn'&&d.i===3?61:50,39)
+ }
+ return blocks
+}
 function navigatorFor(d){
- const cols=81,rows=46,N=cols*rows,free=new Uint8Array(N),cache=new Map();
- const point=k=>[k%cols*20,Math.floor(k/cols)*20];
+ const cols=161,N=cols*91,free=new Uint8Array(N),cache=new Map(),blocks=foundations(d);
+ const point=k=>[k%cols*10,Math.floor(k/cols)*10];
  for(let n=0;n<N;n++){
   const [x,y]=point(n);
   if(x<30||x>1570||y<70||y>880||waterAt(d.i,x,y))continue;
-  if(Math.abs(x-d.hall[0])<80&&y>d.hall[1]-68&&y<=d.hall[1]+2)continue;
+  if(d.i===5&&[[-3,3],[3,3],[-3,-3],[3,-3]].some(([u,v])=>waterAt(d.i,x+u,y+v)))continue;
+  if(blocks.some(([a,b,u,v])=>x>=a&&x<=u&&y>=b&&y<=v))continue;
   if(d.segments.some(([a,b,u,v])=>{
-    const dx=u-a,dy=v-b,t=limit(((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy),0,1);
-    return (x-a-t*dx)**2+(y-b-t*dy)**2<14**2;
+   const dx=u-a,dy=v-b,t=limit(((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy),0,1);
+   return (x-a-t*dx)**2+(y-b-t*dy)**2<13**2;
   }))continue;
-  if(Object.entries(d.sites).some(([key,[a,b]])=>key!=='wall'&&key!=='fence'&&Math.abs(x-a)<29&&y>b-24&&y<=b))continue;
-  free[n]=1;
+  free[n]=1
  }
- const edges=Array.from(free,(open,k)=>open?[1,-1,cols,-cols,cols+1,cols-1,1-cols,-1-cols].filter(a=>
-  free[k+a]&&(Math.abs(a)===1||Math.abs(a)===cols||free[k+Math.sign(a)*cols]&&free[k+a-Math.sign(a)*cols])
- ).map(a=>a+k):[]);
- const cells=new Int32Array(N);
+ const steps=[1,-1,cols,-cols,cols+1,cols-1,1-cols,-1-cols];
+ const edges=new Uint16Array(N*8),degree=new Uint8Array(N);
+ for(let k=0;k<N;k++)if(free[k])for(const a of steps){
+  if(!free[k+a])continue;
+  if(Math.abs(a)!==1&&Math.abs(a)!==cols&&(!free[k+Math.sign(a)*cols]||!free[k+a-Math.sign(a)*cols]))continue;
+  edges[8*k+degree[k]++]=k+a
+ }
+ const cells=new Uint16Array(N);
  function flood(origin){
-  const via=new Int16Array(N);via[origin]=origin;cells[0]=origin;
+  const via=new Uint16Array(N);via[origin]=origin;cells[0]=origin;
   let end=1;
-  for(let i=0;i<end;i++)for(const k of edges[cells[i]])if(free[k]&&!via[k]){via[k]=cells[i];cells[end++]=k}
-  return via;
+  for(let i=0;i<end;i++){
+   const p=cells[i];
+   for(let j=0;j<degree[p];j++){
+    const k=edges[8*p+j];if(via[k])continue;
+    via[k]=p;cells[end++]=k
+   }
+  }
+  return via
  }
  function snap([x,y]){
-  const k=Math.round(y/20)*cols+Math.round(x/20);
-  if(free[k])return k;
+  const X=limit(Math.round(x/10),0,160),Y=limit(Math.round(y/10),0,90);
+  if(free[Y*cols+X])return Y*cols+X;
   let best=Infinity,index=0;
-  for(let r=1;r<=12;r++){
-   for(let a=-r;a<=r;a++)for(let b=-r;b<=r;b++){
-    const j=k+a+b*cols;
-    if(!free[j])continue;
-    const delta=(j%cols*20-x)**2+(Math.floor(j/cols)*20-y)**2;
+  for(let r=1;r<=160;r++){
+   for(let b=Math.max(0,Y-r);b<=Math.min(90,Y+r);b++)for(let a=Math.max(0,X-r);a<=Math.min(160,X+r);a++){
+    const j=b*cols+a;
+    if(!free[j]||Math.max(Math.abs(a-X),Math.abs(b-Y))!==r)continue;
+    const delta=(a*10-x)**2+(b*10-y)**2;
     if(delta<best){best=delta;index=j}
    }
-   if(index)return index;
+   if(index&&best<((r+.5)*10)**2)return index;
   }
-  throw Error('No accessible land at '+[d.name,x,y]);
+  throw Error('No accessible land at '+[d.name,x,y])
  }
  const reached=flood(snap(d.square));
  for(let k=0;k<N;k++)if(!reached[k])free[k]=0;
  function pathFrom(a,b){
   const end=snap(b);let k=snap(a);
-  if(!cache.has(end))cache.set(end,flood(end));
+  if(!cache.has(end)){
+   if(cache.size>=60)cache.delete(cache.keys().next().value);
+   cache.set(end,flood(end))
+  }
   const via=cache.get(end),out=[];
+  const start=point(k);
+  if(dist(start,a)>1)out.push(start);
+  // Prefer a straight run among equal-length paths, never cut a corner.
   let step;
   while(k!==end){
-   if(via[k]===0)throw Error('Disconnected path in '+d.name);
+   if(!via[k])throw Error('Disconnected path in '+d.name);
    if(step!==undefined&&via[k]-k!==step)out.push(point(k));
-   step=via[k]-k;k=via[k];
+   step=via[k]-k;k=via[k]
   }
-  if(out.length&&dist(out.at(-1),b)<13)out.pop();
-  out.push(b);
-  return out;
+  out.push(point(end));return out
  }
- return {snap:p=>point(snap(p)),pathFrom};
+ return {snap:p=>point(snap(p)),pathFrom}
 }
 function paths(d){return d.nav||(d.nav=navigatorFor(d))}
 function restoreEstates(){

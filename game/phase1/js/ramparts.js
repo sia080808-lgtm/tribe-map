@@ -1,0 +1,98 @@
+// Draw the wall as a continuous curtain with a cap of constant ground width.
+// The vertical faces narrow naturally as the wall turns away from the viewer.
+function curtain([x,y,u,v],stone){
+ if(x>u||x===u&&y>v){[x,u]=[u,x];[y,v]=[v,y]}
+ const dx=u-x,dy=v-y,len=Math.hypot(dx,dy),a=dx/len,b=dy/len;
+ const height=stone?[28,30,22,25,28,19,34][chosen]:17,thick=stone?6-3.5*a:2;
+ const p=(f,h=0,l=0)=>[x+dx*f-b*l,y+dy*f+a*l-h];
+ if(!stone){
+  const n=Math.max(1,Math.round(len/13));
+  for(const h of [5,13])line([...p(0,h),...p(1,h)],1.6);
+  for(let i=0;i<=n;i++){
+   const [sx,sy]=p(i/n),z=height+Math.sin(i*13.91+x)*1.7;
+   path('M'+(sx-1.9)+' '+sy+'v-'+z+'l2 -4 2.5 4v'+z+'Z',1.33,paper)
+  }
+  return
+ }
+ const poly=(pts,stroke=1.8,fill=paper)=>path('M'+pts.map(pt=>pt.join(' ')).join('L')+'Z',stroke,fill);
+ const H=height;
+ poly([p(0,0,thick),p(1,0,thick),p(1,H,thick),p(0,H,thick)]);
+ if(a<.22){
+  const side=b>0?1:0,front=1-side;
+  poly([p(front,0,thick),p(front,0,-thick),p(front,H,-thick),p(front,H,thick)]);
+ }
+ poly([p(0,H,thick),p(0,H,-thick),p(1,H,-thick),p(1,H,thick)],1.55,'#eee7d9');
+ const n=Math.max(2,Math.round(len/(chosen===6?29:34)));
+ if(a>.24){
+  line([...p(0,H-5,thick),...p(.5,H-5.7,thick),...p(1,H-5,thick)],1.2);
+  for(let i=0;i<n;i++){
+   const f=(i+.29)/n;
+   if(i%3===0){
+    const h=7+(i%2)*5;
+    line([...p(f,h,thick),...p(f+.34/n,h,thick)],1);
+    line([...p(f+.14/n,h,thick),...p(f+.14/n,h+4,thick)],1)
+   }
+  }
+ }
+ for(let i=0;i<n;i++){
+  const f=(i+.12)/n,g=(i+.64)/n,h=H+(chosen===5?8:12)+Math.sin(i+u)*.45;
+  if(a>.3){
+   poly([p(f,H,thick),p(f,h,thick),p(g,h,thick),p(g,H,thick)],1.6);
+   const t=b>0?g:f;
+   poly([p(t,H,thick),p(t,h,thick),p(t,h,-.25),p(t,H,-.25)],1.25);
+  }else{
+   poly([p(f,H,4.8),p(f,H,-4.8),p(g,H,-4.8),p(g,H,4.8)],1.25,paper);
+   line([...p(f,H,4.8),...p(g,H,4.8)],2.45)
+  }
+ }
+}
+function wallPost(x,y,gate,stone,watch){
+ local(x,y,gate?1:.74,()=>{
+  if(!stone){
+   path('M-4 0L-4 -27L0 -33L4 -27L4 0ZM-5 -22H5M-4 -17H4',1.8,paper);return
+  }
+  const h=gate?49:43;
+  path('M-14 1L-12 -'+(h-15)+'H12L14 1Q0 6 -14 1Z',2,paper);
+  local(0,-h,1,()=>{
+   if(watch||gate&&[2,3,5].includes(chosen)){
+    path('M-15 16V-3H15V16Q0 19 -15 16ZM-19 -2L0 -28L19 -2Q0 1 -19 -2Z',2,paper);
+    path('M0 -27L5 -1M-5 4L-5 11H5V4Z',1.4,ink)
+   }else path('M-16 13V-2L-10 -2V4H-3V-3H4V4H10V-2H16V13L12 17Q0 20 -12 17ZM-16 12Q0 16 16 12',2,paper);
+   line([0,23,0,30],3);
+  });
+  path('M-11 -9h8m-4 0v5M6 -13l6 -1',1.16)
+ })
+}
+function queueWalls(d,layer){
+ const stone=!!s.b.wall;
+ if(!stone&&!s.b.fence)return;
+ for(const seg of d.segments)layer((seg[1]+seg[3])/2,()=>curtain(seg,stone));
+ if(stone)for(const [j,run] of d.walls.entries()){
+  const A=run.at(-1),B=d.walls[(j+1)%d.walls.length][0];
+  const mainGate=dist(A,d.gate)<57;
+  if(Math.abs(A[0]-B[0])<38||d.i===5)continue;
+  const [[x,y],[u,v]]=A[0]<B[0]?[A,B]:[B,A],m=(x+u)/2,h=(y+v)/2;
+  const lift=mainGate?12:0;
+  layer(h,()=>{
+   const crest=h-35-lift;
+   path('M'+x+' '+(y-15-lift)+'L'+x+' '+(y-32-lift)+'L'+m+' '+crest+'L'+u+' '+(v-32-lift)+'V'+(v-15-lift)+'Q'+m+' '+(h-43-lift)+' '+x+' '+(y-15-lift)+'Z',1.7,paper);
+   line([x,y-28-lift,m,crest+4,u,v-28-lift],1.14);
+   if(mainGate)standard(armsOf(chosen),m,crest,.75,s.t)
+  })
+ }
+ let closest=null;
+ for(const run of d.walls)for(const end of [run[0],run.at(-1)]){
+  if(!closest||dist(end,d.tower)<dist(closest,d.tower))closest=end
+ }
+ for(const run of d.walls)for(const [idx,pt] of run.entries()){
+  const end=idx===0||idx===run.length-1,gate=dist(pt,d.gate)<57,watch=pt===closest&&s.b.tower;
+  if(end||stone){
+   const depth=Math.max(pt[1],...run.filter((_,i)=>Math.abs(idx-i)===1).map(a=>(a[1]+pt[1])/2));
+   layer(depth+1,()=>{
+    if(end||chosen===6)wallPost(...pt,gate,stone,watch);
+    else if(stone)local(...pt,1,()=>path('M-6 2L-6 -30L5 -30L6 2ZM-6 -26H6',1.5,paper));
+    if(watch)flag(...offset(pt,0,-76),s.t,.78)
+   },true)
+  }
+ }
+}

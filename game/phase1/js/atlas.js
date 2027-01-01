@@ -32,14 +32,15 @@ function mapLabel(i){
  local(u,v,z,()=>{
  c.font='25px Book';let tx=villages[i],ww=c.measureText(tx).width;
  c.font='19px Book';let lv=c.measureText(val).width,total=ww+lv+63,left=-total/2;
- c.shadowColor=paper;c.shadowBlur=7;badge(0,0,total+5,43,paper);c.shadowBlur=0;
- if(main)badge(0,0,total,42,ink);
- let fg=main?paper:ink;
+ const night=darkness(clock()+acc)>.78,bg=night?'#20334a':paper,fgInk=night?'#e4eff6':ink;
+ c.shadowColor=bg;c.shadowBlur=7;badge(0,0,total+5,43,bg);c.shadowBlur=0;
+ if(main)badge(0,0,total,42,night?'#ffe2a8':ink);
+ let fg=main?(night?'#172435':paper):fgInk;
  c.font='25px Book';c.textAlign='left';c.textBaseline='middle';c.fillStyle=fg;c.fillText(tx,left+9,0);
  line([left+ww+16,-11,left+ww+16,11],1,fg);
  local(left+ww+21,-11,.68,()=>path(iconPaths[atlasMode?marks[i]:'people'],2.05,'',fg))
  c.font='19px Book';c.fillStyle=fg;c.fillText(val,left+ww+48,.2)
- if(a.pray){local(total/2+12,0,.55,()=>{path('M0 -17Q1 -2 12 0Q2 3 0 16Q-2 3 -12 0Q-1 -3 0 -17Z',1.6,'#805436','#805436')})}
+ if(a.pray){local(total/2+12,0,.55,()=>{path('M0 -17Q1 -2 12 0Q2 3 0 16Q-2 3 -12 0Q-1 -3 0 -17Z',1.6,night?'#ffcd89':'#805436',night?'#ffcd89':'#805436')})}
  })
 }
 
@@ -49,6 +50,7 @@ function atlasRender(progress=0){
  c.translate(w/2,h/2);c.scale(sc*W/aw*z,sc*H/ah*z);c.translate(-(aw/2+(x-aw/2)*p),-(ah/2+(y-ah/2)*p));
  c.lineCap=c.lineJoin='round';drawLand();drawTravelers();
  for(const agent of world.politics.agents)if(clock()<agent.arrive)inkAgent(agent,...agentPoint(agent),1.12);
+ twilight(true);
  if(!bare&&p<.67)for(let i=0;i<7;i++)mapLabel(i);
 }
 function setView(map,i=chosen,animate=true){

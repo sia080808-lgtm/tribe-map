@@ -143,7 +143,6 @@ function terrain(d){
  if(d.i===2)meadow();
  if(d.i===3){
   for(const [x,y] of [[251,336],[294,381],[345,288],[1317,642],[1412,578]])logs(x,y,1.17);
-  for(const x of [754,847])local(x,310,1,()=>path('M-6 0L-4 -66L0 -79L5 -66L6 0ZM-7 -59L6 -60M-5 -52L4 -51',1.8,paper))
  }
  if(d.i===4)estuary(d);
  if(d.i===5)wetlands();
@@ -177,7 +176,7 @@ function townCenter(i){
   }
   if(i===2){
    manor(0,0,1.03);flag(2,-91,s.t,.9);
-   for(const x of [762,838])flag(x-d.hall[0],745-d.hall[1],s.t,1.12);
+   if(!s.b.wall)for(const x of [762,838])flag(x-d.hall[0],745-d.hall[1],s.t,1.12);
   }
   if(i===3){lodge(0,0,1.66);flag(-48,-112,s.t,.82)}
   if(i===4){

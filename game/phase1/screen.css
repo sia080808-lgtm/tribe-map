@@ -26,3 +26,24 @@
 @media(max-aspect-ratio:17/10){#event{max-width:30%}}
 #pane .protest{color:#873e29}
 #event{bottom:1.75%}
+#date{pointer-events:auto;gap:0;top:1.9%}
+#sundial{gap:.28em;min-height:2.6em;letter-spacing:.025em;white-space:nowrap}
+#date i{width:92%}
+#date b{background:currentColor}
+#hud>div,#crest,#return{background:transparent}
+#hud>div:before,#crest:before{opacity:calc(1 - var(--shade,0))}
+
+
+.moonlit #pause{border-color:currentColor}
+.moonlit #date i{background:#5f7489}
+.nightEntry{display:block;text-align:left;width:100%;padding:.68em 0;line-height:1.55;font-size:.92em;border-bottom:1px solid #d7cebe}
+.nightEntry small{display:block}
+#main #hud>div::before,#main #crest::before{opacity:calc(1 - var(--shade,0));background:radial-gradient(ellipse closest-side,#fcf8f0f5 54%,transparent)}
+#main.moonlit #hud>div::before,#main.moonlit #crest::before{opacity:1;background:radial-gradient(ellipse closest-side,#15253bf0 49%,#16263b00)}
+#main.moonlit #hud,#main.moonlit #return{color:#fcf1d9;text-shadow:0 1px 3px #112237}
+#main.moonlit #hud button{color:inherit;text-shadow:inherit}
+#main.moonlit #crest svg path{fill:#20334a}
+#main.moonlit #prayer.mark:after{background:#ffc46e}
+#main #hud>div,#main #crest,#main #return{transition:none}
+#main #crest svg{display:block;flex:0 0 3em;min-width:3em;min-height:3em;overflow:visible}
+#main #event{bottom:2.6%}
