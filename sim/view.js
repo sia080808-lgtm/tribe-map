@@ -149,6 +149,14 @@ SIM.load = json => { const st = JSON.parse(json); st.adj = st.prov.map(() => [])
 // 셋 다 읽기만 한다. 주사위(st.rs)를 건드리지 않으므로 보든 안 보든 역사는 같다.
 const pct = x => Math.round(clamp(x, 0, 1) * 100);
 // 곧 터질 수 있는 일. 화면은 이것으로 조짐을 그린다: 밤에 모여 수군대는 사람들, 창을 가는 병사, 늙은 영주의 침상
+const WHY = { tax: '세금과 부역이 무겁다', hunger: '배가 고프다', foreign: '남의 깃발 아래 있다', creed: '새 가르침을 영주가 막는다' };
+const BREW = {
+  revolt: (st, x, p) => `${p.n}에 불만이 쌓인다. ${WHY[x.why]}.`, hunger: (st, x, p) => `${p.n}의 곳간이 비어 간다.`,
+  creed: (st, x, p) => `${p.n}에 ${st.faiths[x.creed].n}이(가) 퍼지고 있다.`, war: (st, x, p, l) => `${l.nm}이(가) ${p.n}을(를) 노려본다.`,
+  succession: (st, x, p, l) => x.why == 'regent' ? `어린 ${l.nm} 대신 섭정이 다스린다.` : x.why == 'noheir' ? `${l.nm}은(는) 늙었고 뒤를 이을 자식이 없다.` : `${l.nm}이(가) 늙었다. 다음 주인을 두고 말이 돈다.`,
+  default: (st, x, p, l) => `${l.nm}이(가) ${st.lords[x.to].nm}에게 진 빚을 밀렸다.`, return: (st, x, p) => `쫓겨난 ${x.name} 집안이 옛 땅 ${p.n}을(를) 잊지 않았다.`,
+  league: (st, x, p, l) => `${l.nm}이(가) 너무 커졌다. 이웃들이 서로 사신을 보낸다.`,
+};
 SIM.brewing = st => { const out = [];
   for (const p of st.prov) { if (p.waste) continue; const l = st.lords[p.owner];
     if (p.unrest > 55) out.push({ k: 'revolt', at: p.id, pct: pct((p.unrest - 55) / 40), why: p.held ? 'foreign' : p.hunger > .04 ? 'hunger' : p.creed && p.creedShare > .3 && SIM.faithOf(l) != p.creed ? 'creed' : 'tax' });
@@ -160,14 +168,15 @@ SIM.brewing = st => { const out = [];
   for (const x of st.loans) if (x.miss > 0 && !x.over && st.lords[x.to].alive) out.push({ k: 'default', at: st.lords[x.to].seat, by: x.to, to: x.from, pct: 80 });
   for (const e of st.exiles) if (st.t - e.t > 36) out.push({ k: 'return', at: e.home, pct: pct((st.t - e.t) / 240), name: e.nm });
   if (st.hegemon != null && st.lords[st.hegemon]) out.push({ k: 'league', at: st.lords[st.hegemon].seat, by: st.hegemon, pct: 70 });
+  for (const x of out) x.say = SIM.josa(BREW[x.k](st, x, st.prov[x.at], x.by != null ? st.lords[x.by] : null));   // 한 줄 설명
   return out.sort((a, b) => b.pct - a.pct); };
 // 지금 볼 만한 곳. 자리를 비운 화면이 스스로 찾아가 보여 줄 차례표로 쓴다
 const PRI = { war: 100, peace: 90, fall: 88, rise: 84, revolt: 82, sabotage: 80, succ: 76, rebel: 74, faith: 66, plague: 64, famine: 62, charter: 60, demand: 48, relief: 44, works: 58, settle: 56, ransom: 54, default: 52, league: 50, marriage: 46, loan: 40, improve: 30, alms: 30, waste: 30, rebuild: 28 };
 SIM.spots = st => { const out = [];
-  for (const w of st.wars) if (!w.over) out.push({ k: 'war', at: w.target, from: st.lords[w.a].seat, war: w.id, pri: 100, plan: w.plan ? w.plan.a : null });
-  for (let i = st.log.length - 1; i >= 0 && st.t - st.log[i].t <= 2; i--) { const e = st.log[i]; if (PRI[e.kind] && e.kind != 'war') out.push({ k: e.kind, at: e.prov ?? (e.lords && e.lords.length ? st.lords[e.lords[0]].seat : 0), pri: PRI[e.kind] - (st.t - e.t) * 8 + (e.big ? 6 : 0), event: e.id, ...(e.sub ? { sub: e.sub } : {}) }); }
-  for (const p of st.prov) { if (p.work) out.push({ k: 'works', at: p.id, pri: 34 }); if (p.waste) out.push({ k: 'ruin', at: p.id, pri: 26 }); if (p.held && !p.waste) out.push({ k: 'garrison', at: p.id, pri: 24 }); }
-  for (const b of SIM.brewing(st)) if (b.pct >= 60) out.push({ k: 'brewing', what: b.k, at: b.at, pri: 20 + b.pct / 4 });
+  for (const w of st.wars) if (!w.over) { const e = st.log.find(e => e.kind == 'war' && e.war == w.id); out.push({ k: 'war', at: w.target, from: st.lords[w.a].seat, war: w.id, pri: 100, plan: w.plan ? w.plan.a : null, ...(e ? { event: e.id } : {}), say: SIM.josa(`${st.lords[w.a].nm}의 군대가 ${st.prov[w.target].n}(으)로 간다.`) }); }
+  for (let i = st.log.length - 1; i >= 0 && st.t - st.log[i].t <= 2; i--) { const e = st.log[i]; if (PRI[e.kind] && e.kind != 'war') out.push({ k: e.kind, at: e.prov ?? (e.lords && e.lords.length ? st.lords[e.lords[0]].seat : 0), pri: PRI[e.kind] - (st.t - e.t) * 8 + (e.big ? 6 : 0), event: e.id, ...(e.sub ? { sub: e.sub } : {}), say: e.text }); }
+  for (const p of st.prov) { if (p.work) out.push({ k: 'works', at: p.id, pri: 34, say: SIM.josa(`${p.n}에 큰 공사가 한창이다.`) }); if (p.waste) out.push({ k: 'ruin', at: p.id, pri: 26, say: SIM.josa(`${p.n}은(는) 불타 버려진 땅이다.`) }); if (p.held && !p.waste) out.push({ k: 'garrison', at: p.id, pri: 24, say: SIM.josa(`${p.n}을(를) 남의 수비대가 지킨다.`) }); }
+  for (const b of SIM.brewing(st)) if (b.pct >= 60) out.push({ k: 'brewing', what: b.k, at: b.at, pri: 20 + b.pct / 4, say: b.say });
   return out.sort((a, b) => b.pri - a.pri).slice(0, 10); };
 
 // 장면 대본. 한 사건을 몇 개의 박자로 푼다. 박자 = { k 동작, who 누가(a 치는 쪽, d 막는 쪽, folk 마을 사람, lord 영주), at 어디서, say 한 줄 }

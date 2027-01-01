@@ -164,6 +164,7 @@ const whole = st => { for (const p of st.prov) { const l = st.lords[p.owner]; as
   const a = SIM.create(3, 'seven'), b = SIM.create(3, 'seven'), kinds = {}, seen = new Set(); let scripts = 0, brew = new Set(), spots = 0;
   for (let i = 0; i < 12 * 150; i++) { SIM.step(a); SIM.step(b);
     const V = SIM.view(b); for (const x of V.brewing) { brew.add(x.k); assert(x.at >= 0 && x.at < 7 && x.pct >= 0 && x.pct <= 100, JSON.stringify(x)); } spots += V.spots.length; assert(V.spots.length <= 10 && V.spots.every(x => x.at >= 0 && x.at < 7 && x.pri > 0));
+    for (const x of [...V.brewing, ...V.spots]) assert(x.say && !/undefined|NaN|\(가\)|\(는\)|\(를\)|\(으\)/.test(x.say), JSON.stringify(x));
     for (const e of SIM.feed(b, 0, 0).filter(e => e.t == b.t)) { const S = SIM.script(b, e, e.kind == 'war' ? ['attacker', 'defender', 'draw', undefined][e.id % 4] : undefined); kinds[e.kind] = (kinds[e.kind] || 0) + (S ? 1 : 0); if (!S) continue; scripts++;
       assert(S.at >= 0 && S.at < 7 && ['day', 'night', 'dawn'].includes(S.when) && S.beats.length >= 1 && S.beats.length <= 12, e.kind + ' ' + JSON.stringify(S).slice(0, 200));
       if (e.kind == 'war') { const ord = S.beats.map(x => ['go', 'plan', 'fight', 'end'].indexOf(x.ph)); assert(ord[0] == 0 && ord.every((o, i) => o >= 0 && (!i || o >= ord[i - 1])), 'ph 순서 ' + ord.join('')); assert(!/\(가\)|\(는\)|\(으\)/.test(S.beats.map(x => x.say).join('')), '조사'); }
