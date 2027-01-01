@@ -1,5 +1,5 @@
 const villages=['여울목','쇠울','바람벌','솔고개','소금포','물안개','돌재'],items=['밀','철','말','목재','소금','약초','석재','가죽'],places=['강변 평야','북서 광산','북쪽 초원','침엽수림','해안 염전','남쪽 습지','서쪽 채석장'];
-const sources=[[389,577],[298,304],[340,392],[494,274],[1360,623],[1152,689],[299,287]];
+
 const routes=[[0,1],[0,2],[0,3],[0,4],[0,5],[0,6],[1,2],[2,3],[3,4],[4,5],[5,6],[6,1]];
 const stockKeys=['food',null,null,'wood',null,null,'stone','hides'];
 let world,chosen=0;
@@ -13,10 +13,10 @@ function broadcast(text,kind,a,b){
 }
 function createWorld(seed=9243){
  chosen=0;
- world={version:4,seed,v:[],roads:routes.map(([a,b],id)=>({a,b,id,trust:0,last:-100,ally:false,trip:null,war:null})),
+ world={version:4,estates:1,seed,v:[],roads:routes.map(([a,b],id)=>({a,b,id,trust:0,last:-100,ally:false,trip:null,war:null})),
    news:[],trades:0,fights:0,pacts:0,nextSale:4,lastId:0,pending:[],bonds:[]};
  for(let i=0;i<7;i++){
-   start(Math.floor(chance()*1e9)+1);
+   start(Math.floor(chance()*1e9)+1,i);
    for(let p of s.people)p.name=names[(p.id+i*6)%names.length];
    s.log.at(-1).text=places[i]+'에 열 사람이 정착했다.';
    s.food=[59,32,39,38,35,42,31][i];s.gold+=i===4?12:0;
@@ -45,11 +45,11 @@ function demand(v,g){
  return Math.max(0,([0,6,5,0,7,6][g])-q*1.55+(conflict(v.i)&&g<3?3:0))
 }
 function send(v,p,kind,id){
- p.mission=kind;p.job=kind==='army'?13:5;p.phase=0;p.station=false;p.route=id;p.dir=1;walkTo(p,[1480,524])
+ p.mission=kind;p.job=kind==='army'?13:5;p.phase=0;p.station=false;p.route=id;p.dir=estates[v.i].out[0]||1;walkTo(p,estates[v.i].exit)
 }
 function release(v,kind,id){
  for(let p of v.people.filter(p=>p.mission===kind&&p.route===id)){
- p.mission='';p.phase=2;p.station=false;p.dir=-1;p.job=9;walkTo(p,[1015,528])
+ p.mission='';p.phase=2;p.station=false;p.dir=-estates[v.i].out[0]||1;p.job=9;walkTo(p,offset(estates[v.i].market,0,20))
  }
 }
 function dispatch(r,a,b,g){
@@ -106,7 +106,7 @@ function nArmy(v){return Math.min(8,Math.max(3,Math.floor(count(v)*.29)))}
 function clash(r){
  let z=r.war;
  atVillage(z.b,()=>{s.raid={at:clock(),size:z.size,extra:z.extra,from:z.a};for(let p of freePeople(s).slice(0,8))assign(p)});
- broadcast(villages[z.b]+' 다리에서 교전'+(z.support>=0?' · '+villages[z.support]+' 지원':''),'전투',z.a,z.b)
+ broadcast(villages[z.b]+' '+estates[z.b].entrance+'에서 교전'+(z.support>=0?' · '+villages[z.support]+' 지원':''),'전투',z.a,z.b)
 }
 function finish(r){
  if(!r.war)return;

@@ -66,7 +66,7 @@ function openPane(k,extra=''){
  }else if(k==='prayers'){
  name='일곱 마을의 기도';let a=world.v.filter(v=>v.pray);t=a.length?a.map(v=>row(villages[v.i],esc(v.pray.voice)+' · '+favors[v.pray.ask]+'　›','hear'+v.i)).join(''):'<p>여름과 겨울에 마을마다 제사를 올립니다.</p>'
  }else if(k==='home'){
- name=villages[chosen];let next=s.build?.key||s.goal;
+ name=villages[chosen]+' · '+estate().name;let next=s.build?.key||s.goal;
  t='<small>'+date(s.t)+'　·　'+esc(s.weather)+'　·　평온 '+s.order+'</small><p>당신은 이 마을이 섬기는 신입니다. 사람들은 스스로 살아갑니다. 마을과 주민을 눌러 살펴보고, 제단에 기도가 올라오면 응답할 수 있습니다.</p>';
  const ruler=leader(chosen);
  t+=row(esc(SIM.nm(ruler)),ruler.gen+'대 · '+ruler.age+'세'+(ruler.regent?' · 섭정':''));
@@ -95,7 +95,7 @@ function openPane(k,extra=''){
  if(s.until>s.t)t+='<p>'+favors[s.bless]+'의 축복이 남아 있습니다.</p>';
  t+=s.log.filter(e=>['제사','응답'].includes(e.kind)).slice(0,8).map(e=>'<div class=log><small>'+date(e.t)+'</small>'+esc(e.text)+'</div>').join('')
  }else if(k==='new'){name='새 세계 시작';t='<p>현재 일곱 마을의 주민과 연대기가 모두 사라집니다. 처음부터 시작할까요?</p>'+wide('reset','새로 시작','dark')+wide('home','돌아가기')}
- else if(k==='place'){name=extra==='farm'?'밀밭':extra==='bridge'?'동쪽 다리':buildings[extra][0];t='<p>'+(extra==='farm'?'봄과 여름에 씨를 뿌리고 가을에 거둡니다. 밭의 이삭 '+s.crops+' · 올해 수확 '+s.harvest:extra==='bridge'?'상인이 가죽과 곡식을 파는 길입니다. 침입자가 보이면 주민들이 이곳에 모입니다. 방어 성공 '+s.def+'회.':extra[0]==='h'?'한 집에 네 명이 삽니다. 봄에는 아기가 태어나고 가을에는 새 주민을 맞습니다.':effects[extra])+'</p>'+wide('home','마을 살펴보기')}
+ else if(k==='place'){name=extra==='farm'?'밀밭':extra==='bridge'?estate().entrance:buildings[extra][0];t='<p>'+(extra==='farm'?'봄과 여름에 씨를 뿌리고 가을에 거둡니다. 밭의 이삭 '+s.crops+' · 올해 수확 '+s.harvest:extra==='bridge'?'교역 수레와 원정대가 드나드는 길목입니다. 침입자가 보이면 주민들이 이곳에 모입니다. 방어 성공 '+s.def+'회.':extra[0]==='h'?'한 집에 네 명이 삽니다. 봄에는 아기가 태어나고 가을에는 새 주민을 맞습니다.':effects[extra])+'</p>'+wide('home','마을 살펴보기')}
  $('content').innerHTML='<h2>'+name+'</h2>'+t;hud()
 }
 function watch(id){hide();focus=id;zoom=1.85;follow();hud()}
@@ -104,12 +104,13 @@ function tap(x,y){
  if(panelName){hide();return}
  if(bare)return;
  let pt=[cx+(x-w/2)/sc/zoom,cy+(y-h/2)/sc/zoom],near=s.people.map(p=>[p.id,dist(pt,[p.x,p.y-16])]).sort((a,b)=>a[1]-b[1])[0];
- if(dist(pt,[965,328])<48)return openPane('pray');
+ const d=estate();
+ if(dist(pt,offset(d.shrine,0,-26))<45)return openPane('pray');
  if(near[1]<31)return focus===near[0]?(focus=-1,zoom=1,bound(),hud()):watch(near[0])
- if(dist(pt,[781,354])<89)return openPane('home');
- if(dist(pt,[1225,518])<60)return openPane('place','bridge');
- if(fields.some(f=>dist(pt,f)<63))return openPane('place','farm')
- for(let k of Object.keys(s.b)){let [n,x,y]=buildings[k];if(dist(pt,[x,y-29])<39)return openPane(k==='book'?'archive':'place',k)}
+ if(dist(pt,offset(d.hall,0,-54))<74)return openPane('home');
+ if(dist(pt,d.touch)<48||dist(pt,d.gate)<34)return openPane('place','bridge');
+ if(d.fields.some(f=>dist(pt,f)<63))return openPane('place','farm')
+ for(let k of Object.keys(s.b)){let [x,y]=site(k);if(dist(pt,[x,y-(k==='tower'||k==='mill'?49:25)])<(k==='tower'||k==='mill'?53:38))return openPane(k==='book'?'archive':'place',k)}
  focus=-1;zoom=1;bound();hud()
 }
 function command(k){

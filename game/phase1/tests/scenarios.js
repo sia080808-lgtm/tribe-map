@@ -77,11 +77,17 @@ for(const seed of [9243,17,231]){
   }
   if(resolved.size)restore('peace');
  }
- assert.equal(st.stat.war,resolved.size);
+ // A war declared near the 60-year boundary can still be in progress.
+ const open=st.wars.filter(w=>!w.over).map(w=>w.id);
+ const marching=world.roads.filter(r=>r.war).map(r=>r.war.id);
+ assert.deepEqual(open.slice().sort(),[...marching,...world.pending.map(e=>e.war)].sort());
+ assert.equal(st.stat.war,resolved.size+open.length);
  assert.equal(world.fights,resolved.size);
  assert(world.trades>0&&world.pacts>0);
- assert.equal(world.pending.length,0);
- console.log({seed,months:st.t,wars:resolved.size,trades:world.trades,pacts:world.pacts,restored:[...restored]});
+
+ console.log({seed,months:st.t,wars:resolved.size,trades:world.trades,pacts:world.pacts,open:open.length,restored:[...restored]});
+ for(let step=0;step<1040&&open.some(id=>!resolved.has(id));step++)worldTick();
+ assert(open.every(id=>resolved.has(id)), 'Every unfinished campaign should resolve within its deadline');
 }
 SIM.resolve=resolve;
 assert(checkCart&&checkBattle&&checkLeg);

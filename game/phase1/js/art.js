@@ -52,7 +52,7 @@ function house(x,y,size=1,kind=''){local(x,y,size,()=>{
  if(barn)path('M1 -22L34 -4M34 -25L1 0M2 -22L34 -25M22 -49l9 14',1.6)
  if(forge)path('M6 -31L5 -66L19 -66L20 -34Z M3 -66L22 -67L22 -61L3 -60Z',1.9,paper)
 })}
-function altar(){local(...shrine,1,()=>{
+function altar(){local(...estate().shrine,1,()=>{
  path('M-38 1L-32 -5L-20 -6L-19 -13L18 -14L19 -7L33 -7L39 0Z M-11 -15L-8 -50L0 -58L9 -52L11 -15Z',2,paper)
  path('M0 -43L0 -23M-6 -32L6 -33M-27 -6L-28 -33M28 -7L28 -36M-32 -31Q-28 -36 -29 -42Q-22 -36 -26 -31Z M25 -34Q24 -36 28 -44L31 -35Z',1.8)
  for(let i=0;i<8;i++)dot(cos(i*.785)*51,sin(i*.785)*12+4,1.9)
@@ -63,10 +63,22 @@ function blade(x,y){local(x,y,1,()=>{
  c.translate(0,-56);c.rotate(s.t*.69);
  for(let i=0;i<4;i++){c.rotate(Math.PI/2);path('M0 0L-1 -48L-12 -48L-10 -18L0 -16',1.9,paper);for(let j=0;j<4;j++)line([0,-23-j*6,-10,-24-j*6],1)}dot(0,0,4)
 })}
-function wall(stone){for(let q of [[501,385,542,350],[579,318,618,285],[618,285,758,239],[758,239,942,265],[988,270,1000,272],[1000,272,1100,416],[1100,416,1109,489],[1109,555,1090,634],[1090,634,906,734],[906,734,636,700],[636,700,500,594],[500,594,502,558],[500,507,501,385]]){
+function wall(stone){for(let q of estate().segments){
  let [x,y,u,v]=q,n=Math.ceil(Math.hypot(u-x,v-y)/(stone?22:11));
  for(let i=0;i<n;i++)local(x+(u-x)*i/n,y+(v-y)*i/n,1,()=>{let a=(u-x)/n,b=(v-y)/n;
- if(stone){path('M0 0L'+a+' '+b+'v-29l'+(-a/2)+' '+(-b/2)+'v7l'+(-a/2)+' '+(-b/2)+'Z',1.4,paper);line([0,-10,a,b-10],1)}
+ if(stone&&[2,3,5].includes(chosen)){
+   const high=chosen===3?32:chosen===5?17:21;
+   if(chosen!==5)path('M0 0V-8l'+a+' '+b+'v8Z',1.3,paper);
+   for(const t of [0,.5])local(a*t,b*t,1,()=>{
+    line([0,-3,0,-high],2.1);
+    if(chosen===3)path('M-3 -8L-3 -29L0 -35L3 -29L3 -9Z',1.45,paper)
+   });
+   for(const h of [9,high-4])line([0,-h,a,b-h],1.5);
+   if(chosen===2&&i%3===0)line([0,-8,a,b-high+3],1.3)
+ }else if(stone&&Math.abs(a)<7){
+   path('M-5 0l'+a+' '+b+'h9l'+(-a)+' '+(-b)+'Z',1.5,paper);
+   line([-4,-20,a-4,b-20],1.9);line([0,0,0,-21],1.4)
+ }else if(stone){path('M0 0L'+a+' '+b+'v-29l'+(-a/2)+' '+(-b/2)+'v7l'+(-a/2)+' '+(-b/2)+'Z',1.4,paper);line([0,-10,a,b-10],1)}
  else{line([0,-7,a,b-7],1.5);line([0,1,1,-19],2);line([-1,-17,1,-21,3,-17],1)}
  })}}
 function field(x,y,i){
@@ -78,31 +90,47 @@ function field(x,y,i){
  }})
 }
 function build(k){
- let [n,x,y]=buildings[k];
+ let [x,y]=site(k);
  if(k==='wall'||k==='fence'||k==='mill')return;
  if(k==='tower')return local(x,y,1,()=>path('M-18 1L-12 -57L13 -57L18 0M-17 -6L11 -52M14 -6L-12 -52M-16 -54L-16 -75L16 -75L16 -54Z M-23 -74L0 -95L23 -75Z M-6 -64L6 -65',2,paper))
  if(k==='market')return local(x,y,1,()=>{path('M-32 -34L-31 0M30 -35L29 -1M-35 -16L34 -16L34 0L-35 0Z M-38 -31L-26 -51L26 -51L38 -31Z',1.9,paper);for(let j=-3;j<=3;j++)line([j*10,-32,j*7,-50],j%2?4:1);for(let j=-2;j<3;j++)dot(j*9,-19,3.7)})
- if(chosen===2&&k[0]==='h')tent(x,y,.72);else house(x,y,k[0]==='h'?.89:1.12,k)
+ if(k[0]==='h'){
+  if(chosen===2)return tent(x,y,.9);
+  if(chosen===3)return lodge(x,y,.82);
+  if(chosen===5)return stilts(x,y,.96);
+  if(chosen===6)path('M'+(x-33)+' '+y+'l-2 8 37 4 32 -6v-10',1.6,paper);
+ }
+ if(chosen===2&&(k==='barn'||k==='book')){
+   tent(x,y,1.09);if(k==='book')flag(x-3,y-67,s.t,.62);return;
+ }
+ if(chosen===3&&k==='barn')return lodge(x,y,1.05);
+ house(x,y,k[0]==='h'?.93:1.09,k)
 }
 function makeGround(){
  groundId=chosen;seed=4332+chosen*137;let a=document.createElement('canvas');a.width=W*1.6;a.height=H*1.6;c=a.getContext('2d');c.scale(1.6,1.6);c.lineCap=c.lineJoin='round';c.fillStyle=paper;c.fillRect(0,0,W,H);
  for(let i=0;i<43000;i++){c.globalAlpha=.024+fr()*.04;dot(fr()*W,fr()*H,fr()*.94)}c.globalAlpha=1;
- for(let q of hillsOf(chosen))hill(...q);
- for(let [x,y,r,count] of woodsOf(chosen)){
- let ps=[];for(let i=0;i<count;i++)ps.push([x+(fr()*2-1)*r,y+(fr()*2-1)*r*.59,.46+fr()*.54]);ps.sort((a,b)=>a[1]-b[1]).forEach(p=>pine(...p))}
- for(let i=0;i<116;i++){let x=fr()*1580,y=fr()*676+114;if(x>500&&x<1100&&y>240&&y<712||x>1140&&x<1300)continue;
- if(fr()>.8)tuft(x,y,.5+fr()*.47);else for(let i=0;i<4;i++)dot(x+fr()*18,y+fr()*6,.7+fr()*.5)}
- for(let p of [[266,322],[332,275],[291,302],[206,333],[1435,777],[1495,732]])local(...p,.56+fr()*.51,()=>path('M-24 0L-14 -17L0 -20L15 -4L12 0Z M-12 -16L-4 -3L-8 0M8 -2L14 -12L23 -14L34 -1Z',1.6,paper));
- water();terrain(chosen);surface=a;c=ctx
+ const d=estate();
+ for(let q of d.hills)hill(...q);
+ for(let q of d.trees)grove(...q);
+ for(let i=0;i<185;i++){
+  const x=fr()*1580,y=fr()*700+104;
+  if(waterAt(chosen,x,y)||dist([x,y],d.square)<160||dist([x,y],d.hall)<106||
+   Object.values(d.sites).some(pt=>dist([x,y],pt)<60)||d.fields.some(pt=>dist([x,y],pt)<65))continue;
+  if(fr()>.75)tuft(x,y,.46+fr()*.44);
+  else for(let j=0;j<4;j++)dot(x+fr()*18,y+fr()*6,.7+fr()*.5)
+ }
+ terrain(d);surface=a;c=ctx
 }
 function villager(p){
  let j=p.job,t=s.t+p.id*4,f=p.phase===1,ang=f?0:sin(t*12),work=f?sin(t*6):0,pr=f&&j===7,dir=p.dir||1;
  if(p.station)return;
- if(j===13)return troop(p.x,p.y,false,false,p.id);
- if(j===8)return troop(p.x,p.y,false,!!s.raid&&s.t-s.raid.at>10,p.id)
+ if(j===13||j===8)return local(p.x,p.y,1,()=>{
+  if((j===8&&f?estate().out[0]:dir)<0)c.scale(-1,1);
+  troop(0,0,false,j===8&&!!s.raid&&s.t-s.raid.at>10,p.id);
+ })
  local(p.x,p.y,p.child>s.t?.69:.93,()=>{
- if(j===3&&f)dir=p.x<967?1:-1;
- if(j===10&&f){dir=p.x<800?1:-1;c.translate(dir*(4+4*sin(t*7)),0)}
+ if(j===3&&f)dir=p.x<estate().hunt[0]?1:-1;
+ if(j===10&&f){dir=p.x<estate().square[0]?1:-1;c.translate(dir*(4+4*sin(t*7)),0)}
  c.scale(dir,1);let kneel=pr?7+sin(t*3)*2:0;
  line([-5,-8+kneel*.6,-6+ang*4,0],2.35);line([4,-9+kneel*.55,4-ang*4,0],2.25)
  c.translate(0,kneel-Math.abs(ang)*2);c.rotate(f&&[0,1,2,4,7,12].includes(j)?.13+work*.11:0)
@@ -155,25 +183,23 @@ function deer(x,y,size){local(x,y,size,()=>{let walk=sin(s.t*2.7+x)*2;
 function smoke(x,y){local(x,y,1,()=>{for(let i=0;i<3;i++){let v=(s.t*.34+i/3)%1;c.globalAlpha=(1-v)*.72;path('M'+(v*12)+' '+(-v*44)+'q-5 -5 3 -10t4 -9',1.3)}})}
 function localRender(factor){
  c=ctx;c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle=paper;c.fillRect(0,0,w,h);c.translate(w/2,h/2);c.scale(sc*zoom*factor,sc*zoom*factor);c.translate(-cx,-cy);c.lineJoin=c.lineCap='round';
+ const d=estate();
  c.drawImage(surface,0,0,W,H);
  if(s.b.fence)wall(!!s.b.wall)
- for(let i=0;i<4;i++)field(...fields[i],i);
- if(s.b.mill)blade(402,444);
+ for(let i=0;i<4;i++)field(...d.fields[i],i);
+ if(s.b.mill)blade(...d.mill);
  townCenter(chosen);altar();
- for(let k in s.b){build(k);let [n,x,y]=buildings[k];if(k[0]==='h'&&(season()===3||k==='h1'||k==='h3'))smoke(x+14,y-49)}
- if(s.b.tower)flag(1138,373,s.t,.77)
+ for(let k in s.b){build(k);let [x,y]=site(k);if(k[0]==='h'&&(season()===3||k==='h1'||k==='h3'))smoke(x+14,y-49)}
+ if(s.b.tower)flag(...offset(d.tower,0,-95),s.t,.77)
  if(s.build){
  let {x,y,done,need}=s.build;local(x,y,1,()=>{path('M-32 -2L-32 -31M30 -4L30 -39M-31 -23L31 -26M-30 -2L30 -4M-20 -1L-18 -29M25 -4L-16 -21',1.7);for(let j=0;j<done/need*6;j++)line([-31,-3-j*4,29,-4-j*4],2)})
  }
- for(let i=0;i<3;i++)deer(896+i*50+sin(s.t*.32+i)*17,197+i%2*24,.63+i*.08)
+ for(let i=0;i<3;i++)deer(d.hunt[0]-55+i*50+sin(s.t*.32+i)*17,d.hunt[1]+i%2*24,.63+i*.08)
  for(let i=0;i<4;i++)local((s.t*12+i*37+272)%1550,122+sin(s.t*.7+i)*13+i*4,.85,()=>{let v=sin(s.t*3+i)*4;path('M-12 '+(v-3)+'Q-5 -7 0 0Q4 -6 12 '+(v-4),1.7)})
  for(let p of s.people.slice().sort((a,b)=>a.y-b.y))villager(p)
- if(s.feud>s.t){local(800,478,1,()=>path('M0 -1L-2 -12M7 1L13 -6M-10 0L-17 -7',2.1))}
- if(s.ritual>s.t){for(let j=0;j<12;j++){let f=(s.t*.37+j*.33)%1;c.globalAlpha=.89-f*.8;dot(965+sin(j*32+f*4)*19,307-f*70,1.9)}c.globalAlpha=1}
- if(s.raid){let age=s.t-s.raid.at;
- for(let i=0;i<Math.min(6,s.raid.size);i++){let q=limit((age-i*.25)/9,0,1);troop(1540-q*377+Math.floor(i/3)*38,515+((i%3)-1)*(29-15*sin(q*Math.PI)),true,age>10,i)}
- if(age>10)for(let i=0;i<3;i++)local(1147,492+i*21,1,()=>{if(sin(s.t*9+i)>0)path('M0 -5v-8M4 -2l7 -6M-5 -4l-6 -5',1.9)})
- }
+ if(s.feud>s.t){local(...offset(d.square,0,-30),1,()=>path('M0 -1L-2 -12M7 1L13 -6M-10 0L-17 -7',2.1))}
+ if(s.ritual>s.t){for(let j=0;j<12;j++){let f=(s.t*.37+j*.33)%1;c.globalAlpha=.89-f*.8;dot(d.shrine[0]+sin(j*32+f*4)*19,d.shrine[1]-48-f*70,1.9)}c.globalAlpha=1}
+ if(s.raid)drawAssault(d);
  if(season()===3||s.bless==='rain'&&s.t<s.until){let snow=season()===3;
  if(snow){c.fillStyle='#e4eef52b';c.fillRect(0,0,W,H)}
  for(let i=0;i<190;i++){let x=(i*71.42+sin(i*31)*7+sin(s.t+i)*15)%W,y=(i*i*71.37+s.t*(snow?29:199))%H;c.globalAlpha=.3;if(snow)dot(x,y,1.9,'#797e82');else line([x,y,x-3,y+11],1,'#817866')}

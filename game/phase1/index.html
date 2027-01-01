@@ -1196,6 +1196,171 @@ SIM.load = json => { const st = JSON.parse(json); st.adj = st.prov.map(() => [])
 }
 
 ;
+// Each estate owns its settlement, workplaces, approaches and defensive perimeter.
+// Positions are ground contacts in the 1600 x 900 drawing. Gaps between wall runs are gates.
+const estates=[
+ {name:'강변 성곽',entrance:'여울다리',hall:[802,389],square:[786,462],shrine:[995,354],
+  homes:[[640,402],[894,558],[653,581],[990,455],[568,550],[991,640],[674,303],[718,662]],
+  barn:[563,465],book:[897,293],market:[996,549],mill:[380,419],tower:[1102,465],forge:[821,645],
+  fields:[[240,536],[376,574],[202,632],[336,677]],wood:[446,252],ore:[262,338],hunt:[1035,194],work:[240,535],
+  gate:[1110,520],out:[1,0],exit:[1500,520],touch:[1225,520],
+  walls:[[[1110,478],[1096,310],[962,238],[730,215],[610,260]],[[556,316],[494,397],[494,493]],[[494,567],[510,640],[713,736],[1000,717],[1110,622],[1110,562]]],
+  hills:[[108,260,1.28],[259,236,1],[407,185,.65],[1464,292,.96],[1545,295,1.27],[1394,803,.92],[1511,813,1.4]],
+  trees:[[116,378,85,76,19],[466,214,91,53,14],[639,159,61,42,7],[1072,164,92,38,12],[1498,380,119,80,25],[1388,676,104,80,14],[482,764,128,54,17],[1011,807,75,31,7]]},
+ {name:'산비탈 광산촌',entrance:'서쪽 갱도 입구',hall:[674,379],square:[722,459],shrine:[979,305],
+  homes:[[577,485],[839,356],[925,543],[689,572],[1031,472],[797,663],[637,684],[1105,395]],
+  barn:[879,610],book:[958,413],market:[536,623],mill:[1376,618],tower:[432,523],forge:[510,408],
+  fields:[[1085,618],[1214,580],[1174,698],[1308,678]],wood:[1224,277],ore:[353,388],hunt:[1028,187],work:[293,420],
+  gate:[436,570],out:[-1,0],exit:[65,570],touch:[375,570],
+  walls:[[[436,528],[444,383],[557,328]],[[610,283],[783,228],[994,217],[1076,251]],[[1135,303],[1188,405],[1065,534],[985,583]],[[930,663],[837,716],[573,730],[436,614]]],
+  hills:[[58,353,1.46],[251,303,1.72],[418,256,1.27],[579,193,.84],[738,174,.75],[1479,306,1.45],[1334,354,.94],[1520,421,1.02],[142,816,1.27]],
+  trees:[[1198,221,110,46,19],[1403,362,73,50,11],[939,151,88,38,9],[58,457,42,38,7],[439,756,61,38,10]]},
+ {name:'원형 천막촌',entrance:'남쪽 깃발문',hall:[786,395],square:[789,472],shrine:[786,594],
+  homes:[[587,389],[995,389],[943,578],[631,574],[675,295],[894,295],[559,490],[1014,489]],
+  barn:[1090,598],book:[799,243],market:[929,673],mill:[1390,473],tower:[706,714],forge:[598,677],
+  fields:[[1222,403],[1172,487],[1307,564],[1244,650]],wood:[372,226],ore:[1340,298],hunt:[1021,169],work:[304,446],
+  gate:[800,739],out:[0,1],exit:[800,874],touch:[800,742],
+  walls:[[[754,739],[607,718],[492,652],[418,552],[404,485]],[[412,404],[470,307],[580,245],[680,206],[840,185],[956,203]],[[1024,237],[1106,296],[1155,392]],[[1131,468],[1147,583],[1075,661],[960,719],[846,739]]],
+  hills:[[1319,222,.78],[1439,256,1.2],[1552,314,.95]],
+  trees:[[347,177,103,33,11,.84],[116,682,75,31,6,.82],[1059,136,54,26,4,.77],[1466,708,50,24,5,.75]]},
+ {name:'숲길 목책촌',entrance:'북쪽 숲길',hall:[986,469],square:[822,521],shrine:[460,496],
+  homes:[[535,405],[713,590],[1142,505],[697,410],[1042,591],[575,546],[1220,399],[882,628]],
+  barn:[386,405],book:[1076,355],market:[854,389],mill:[1181,747],tower:[735,331],forge:[1250,532],
+  fields:[[749,723],[878,774],[959,700],[1056,772]],wood:[321,305],ore:[1365,581],hunt:[1134,206],work:[323,310],
+  gate:[800,314],out:[0,-1],exit:[800,93],touch:[800,272],
+  walls:[[[758,314],[555,328],[430,310]],[[365,344],[304,400],[336,501],[541,610],[718,657]],[[801,673],[1006,655],[1221,609],[1310,564]],[[1315,488],[1287,360],[1151,304],[1084,288]],[[1011,287],[844,314]]],
+  hills:[[90,245,1.22],[242,195,.93],[400,201,.62],[1307,209,.78],[1498,278,1.3]],
+  trees:[[94,418,100,160,34,1.44],[224,278,125,76,24,1.23],[485,205,115,64,26,1.23],[645,236,97,52,17,1.18],[958,198,104,65,24,1.3],[1250,265,68,45,10],[1449,389,149,125,37,1.33],[1501,657,109,117,29,1.45],[1347,756,97,72,20,1.3],[488,745,123,70,26,1.45],[236,675,112,119,33,1.39],[49,758,75,84,21,1.34]]},
+ {name:'등대와 염전',entrance:'서쪽 육문',hall:[1100,469],square:[804,443],shrine:[672,321],
+  homes:[[910,378],[815,541],[556,404],[999,550],[716,616],[857,301],[658,529],[483,322]],
+  barn:[537,580],book:[1023,327],market:[923,490],mill:[279,381],tower:[437,412],forge:[827,655],
+  fields:[[168,523],[302,551],[213,622],[356,665]],wood:[356,222],ore:[611,196],hunt:[812,178],work:[576,714],
+  gate:[432,460],out:[-1,0],exit:[60,460],touch:[389,460],
+  walls:[[[432,415],[409,326],[457,270]],[[514,242],[662,216],[818,227]],[[897,222],[1104,256],[1159,415],[1137,524],[1008,615],[836,721],[682,673]],[[610,638],[507,626],[432,506]]],
+  hills:[[87,268,1.16],[203,203,.78],[479,170,.55]],
+  trees:[[337,173,93,36,14],[96,353,74,53,11],[922,150,63,29,6,.84]]},
+ {name:'수상 마을',entrance:'서쪽 나무다리',hall:[786,448],square:[790,498],shrine:[1199,437],
+  homes:[[471,412],[909,501],[1125,554],[540,530],[869,367],[842,612],[1257,525],[738,344]],
+  barn:[527,616],book:[1102,390],market:[719,562],mill:[340,648],tower:[391,460],forge:[489,307],
+  fields:[[422,723],[534,776],[771,729],[887,772]],wood:[565,219],ore:[921,212],hunt:[782,176],work:[1243,669],
+  gate:[384,500],out:[-1,0],exit:[76,500],touch:[252,500],
+  walls:[[[384,460],[392,330],[467,254]],[[550,254],[594,255]],[[711,270],[781,273]],[[859,281],[957,291]],[[1090,308],[1143,313],[1306,373],[1335,509],[1263,596]],[[1193,615],[1082,633]],[[949,659],[802,666]],[[734,676],[696,679]],[[559,677],[508,673],[403,611],[384,542]]],
+  hills:[[221,195,.86],[356,187,.63],[1453,251,.78]],
+  trees:[[511,179,93,42,15,.96],[826,153,80,19,8,.88],[1408,318,92,54,11,.86]]},
+ {name:'계단식 산성',entrance:'동쪽 돌문',hall:[938,315],square:[817,497],shrine:[542,397],
+  homes:[[617,502],[1000,458],[757,633],[868,410],[565,616],[1125,427],[690,389],[1017,619]],
+  barn:[924,624],book:[768,315],market:[1106,567],mill:[932,796],tower:[1195,447],forge:[457,568],
+  fields:[[353,707],[494,761],[598,704],[743,770]],wood:[1212,245],ore:[296,495],hunt:[560,225],work:[293,485],
+  gate:[1212,506],out:[1,0],exit:[1540,506],touch:[1274,506],
+  walls:[[[1212,462],[1212,357],[1101,357],[1101,213]],[[1021,157],[833,157],[833,208],[693,208],[693,311],[625,311]],[[548,311],[479,311],[479,433],[390,433]],[[390,506],[390,649],[521,649]],[[601,663],[1107,663],[1107,624],[1212,624],[1212,548]]],
+  hills:[[87,306,1.4],[256,264,1.46],[415,261,1.02],[576,186,.76],[1158,198,.73],[1323,319,1.17],[1489,347,1.65],[1397,802,1.24],[1522,752,1.45]],
+  trees:[[1219,195,89,34,11],[539,165,68,35,10,.87],[1376,366,59,44,10],[134,612,72,55,13]]}
+];
+function offset([x,y],a=0,b=0){return [x+a,y+b]}
+function front(d,along,across=0){
+ const [x,y]=d.out;
+ return offset(d.gate,x*along-y*across,y*along+x*across);
+}
+function estate(){return estates[s.i]}
+function site(k){return estate().sites[k]}
+for(const [i,d] of estates.entries()){
+ d.i=i;d.segments=[];
+ for(const run of d.walls)for(let j=1;j<run.length;j++)d.segments.push([...run[j-1],...run[j]]);
+ d.sites={barn:d.barn,book:d.book,market:d.market,mill:d.mill,tower:d.tower,forge:d.forge,
+  fence:d.walls[0][0],wall:d.walls.at(-1).at(-1)};
+ d.homes.forEach((p,j)=>d.sites['h'+(j+1)]=p);
+}
+const wetChannels=[[252,500,64],[638,460,32],[1009,502,37]];
+function streamX(u,y){const t=(y-500)/100;
+ if(u===252)return u+48*Math.sin(t*1.6)-Math.max(0,t)*20+10*Math.sin(t*3);
+ return u+13*Math.sin(t*2.2)+8*Math.sin(t*3.4)+(y<250?(250-y)*(u===638?-.68:.56):0)}
+function coastline(y){return 1207+65*Math.cos((y-406)/116)-Math.max(0,y-506)*.73+19*Math.sin(y/30)+7*Math.sin(y/12)}
+function waterAt(i,x,y){
+ if(i===0)return Math.abs(x-1235)<60&&Math.abs(y-520)>19;
+ if(i===4)return x>coastline(y)-5;
+ if(i===5)return wetChannels.some(([u,v,w])=>Math.abs(x-streamX(u,y))<w+4&&Math.abs(v-y)>18);
+ return false;
+}
+// Reuse a coarse walkability grid for every resident in an estate. The fields,
+// gates, water and bridge spans use the same ground coordinates as the drawing.
+function navigatorFor(d){
+ const cols=81,rows=46,N=cols*rows,free=new Uint8Array(N),cache=new Map();
+ const point=k=>[k%cols*20,Math.floor(k/cols)*20];
+ for(let n=0;n<N;n++){
+  const [x,y]=point(n);
+  if(x<30||x>1570||y<70||y>880||waterAt(d.i,x,y))continue;
+  if(Math.abs(x-d.hall[0])<80&&y>d.hall[1]-68&&y<=d.hall[1]+2)continue;
+  if(d.segments.some(([a,b,u,v])=>{
+    const dx=u-a,dy=v-b,t=limit(((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy),0,1);
+    return (x-a-t*dx)**2+(y-b-t*dy)**2<14**2;
+  }))continue;
+  if(Object.entries(d.sites).some(([key,[a,b]])=>key!=='wall'&&key!=='fence'&&Math.abs(x-a)<29&&y>b-24&&y<=b))continue;
+  free[n]=1;
+ }
+ const edges=Array.from(free,(open,k)=>open?[1,-1,cols,-cols,cols+1,cols-1,1-cols,-1-cols].filter(a=>
+  free[k+a]&&(Math.abs(a)===1||Math.abs(a)===cols||free[k+Math.sign(a)*cols]&&free[k+a-Math.sign(a)*cols])
+ ).map(a=>a+k):[]);
+ const cells=new Int32Array(N);
+ function flood(origin){
+  const via=new Int16Array(N);via[origin]=origin;cells[0]=origin;
+  let end=1;
+  for(let i=0;i<end;i++)for(const k of edges[cells[i]])if(free[k]&&!via[k]){via[k]=cells[i];cells[end++]=k}
+  return via;
+ }
+ function snap([x,y]){
+  const k=Math.round(y/20)*cols+Math.round(x/20);
+  if(free[k])return k;
+  let best=Infinity,index=0;
+  for(let r=1;r<=12;r++){
+   for(let a=-r;a<=r;a++)for(let b=-r;b<=r;b++){
+    const j=k+a+b*cols;
+    if(!free[j])continue;
+    const delta=(j%cols*20-x)**2+(Math.floor(j/cols)*20-y)**2;
+    if(delta<best){best=delta;index=j}
+   }
+   if(index)return index;
+  }
+  throw Error('No accessible land at '+[d.name,x,y]);
+ }
+ const reached=flood(snap(d.square));
+ for(let k=0;k<N;k++)if(!reached[k])free[k]=0;
+ function pathFrom(a,b){
+  const end=snap(b);let k=snap(a);
+  if(!cache.has(end))cache.set(end,flood(end));
+  const via=cache.get(end),out=[];
+  let step;
+  while(k!==end){
+   if(via[k]===0)throw Error('Disconnected path in '+d.name);
+   if(step!==undefined&&via[k]-k!==step)out.push(point(k));
+   step=via[k]-k;k=via[k];
+  }
+  if(out.length&&dist(out.at(-1),b)<13)out.pop();
+  out.push(b);
+  return out;
+ }
+ return {snap:p=>point(snap(p)),pathFrom};
+}
+function paths(d){return d.nav||(d.nav=navigatorFor(d))}
+function restoreEstates(){
+ if(world.estates===1)return;
+ for(const v of world.v){
+  const d=estates[v.i];
+  if(v.build)[v.build.x,v.build.y]=d.sites[v.build.key];
+  // Preserve jobs, cargo, timers and wars. Re-home only coordinates from the old plan.
+  for(const p of v.people){
+   p.home=v.i;
+   const work=[d.fields[p.id%4],d.wood,d.ore,d.hunt,v.build?d.sites[v.build.key]:d.square,
+    d.market,d.book,d.shrine,front(d,-25),d.homes[p.id%3],d.square,d.square,d.barn,d.exit,d.work][p.job]||d.square;
+   const target=p.mission?d.exit:p.phase===2?(v.b.barn?d.barn:d.square):work;
+   const dest=paths(d).snap(offset(target,(p.id%3-1)*16,p.mission?0:18));
+   const from=p.phase===1||p.station?dest:paths(d).snap(offset(d.square,p.id%7*21-63,Math.floor(p.id/7)*14));
+   [p.x,p.y]=from;walkTo(p,dest);
+  }
+ }
+ world.estates=1;
+}
+
+;
 const names='여울 다래 산들 온유 가람 누리 하늬 새봄 도담 아라 윤슬 마루 보리 소담 노을 겨울 나루 다온 이솔 해담 초롱 이랑 한결 고운 나래 라온 두리 소리 초아 별하 가온 미르 반디 연우 서리 다솜 이든 서우 모래 하제 이음 새별 은결 바다 해나 잎새'.split(' ');
 const seasons=['봄','여름','가을','겨울'], jobs=['농사','벌목','채석','사냥','건축','장사','기록','제사','경비','휴식','다툼','놀이','장작 패기','원정','특산물 생산'];
 const techs=[[5,'돌날','사냥과 채석 수확이 1 늘어난다.'],[12,'물길 내기','농사 한 번당 씨앗을 1 더 심는다.'],[23,'수차','방앗간을 지을 수 있다.'],[36,'석공술','돌 성벽을 쌓을 수 있다.'],[56,'철기','벌목과 경비대의 힘이 늘어난다.'],[88,'활판','서기가 더 빨리 기록한다.']];
@@ -1203,19 +1368,20 @@ const buildings={
  h1:['민가',605,427,0,0,0],h2:['민가',698,546,0,0,0],h3:['민가',871,572,0,0,0],
  h4:['민가',977,472,5,1,2],h5:['민가',583,551,7,1,3],h6:['민가',937,620,8,2,4],h7:['민가',679,323,10,3,5],h8:['민가',620,618,12,3,6],
  barn:['곳간',537,488,5,2,2],book:['기록관',865,311,7,4,4],market:['장터',1042,541,8,3,4],mill:['방앗간',402,444,10,4,7],fence:['나무 울타리',1093,445,12,3,5],wall:['성벽',1101,570,10,23,10],tower:['망루',1138,468,8,13,9],forge:['대장간',743,657,14,16,12]};
-const fields=[[357,536],[463,579],[323,636],[424,680]],shrine=[967,355],base=[774,462];
 const limit=(v,a,b)=>Math.min(b,Math.max(a,v)),dist=(x,y)=>Math.hypot(x[0]-y[0],x[1]-y[1]);
 let s;
 const season=()=>Math.floor(s.t/24)%4,year=()=>Math.floor(s.t/96)+1,pop=()=>s.people.length,cap=()=>Object.keys(s.b).filter(k=>k[0]==='h').length*4,know=n=>s.lore>=techs[n][0],num=j=>s.people.filter(p=>p.job===j).length;
 function random(){s.seed=(1664525*s.seed+1013904223)>>>0;return s.seed/4294967296}
 function add(text,kind='생활'){s.log.unshift({text,kind,t:s.t});s.log.length=Math.min(180,s.log.length)}
 function person(child=false){
- let id=s.id++,p={id,name:names[id%names.length],x:752+random()*72,y:433+random()*48,job:9,phase:0,until:s.t+.2,child:child?s.t+96:0,born:s.t,work:0,aim:base,path:[base],task:'',action:''};s.people.push(p);return p
+ const base=estate().square;let id=s.id++,p={id,home:s.i,name:names[id%names.length],x:base[0]-36+random()*72,y:base[1]-24+random()*48,job:9,phase:0,until:s.t+.2,child:child?s.t+96:0,born:s.t,work:0,aim:base,path:[base],task:'',action:''};s.people.push(p);return p
 }
-function start(seed=5811){
- s={seed,t:0,id:0,people:[],b:{h1:1,h2:1,h3:1},gold:16,food:48,wood:7,stone:2,order:81,lore:0,faith:0,crops:0,log:[],build:null,pray:null,bless:'',until:0,ritual:0,raid:null,feud:0,risk:0,miss:0,records:[],years:[],harvest:0,sold:0,hides:0,def:0,weather:'온화한 봄',factor:1,raidAt:250,history:[],hunger:0};
+function start(seed,i){
+ s={seed,i,stores:Array(8).fill(0),t:0,id:0,people:[],b:{h1:1,h2:1,h3:1},gold:16,food:48,wood:7,stone:2,order:81,lore:0,faith:0,crops:0,log:[],build:null,pray:null,bless:'',until:0,ritual:0,raid:null,feud:0,risk:0,miss:0,records:[],years:[],harvest:0,sold:0,hides:0,def:0,weather:'온화한 봄',factor:1,raidAt:250,history:[],hunger:0};
  add('열 사람이 강가에 정착했다. 첫 겨울을 준비한다.','개척');
- for(let i=0;i<10;i++){let p=person();p.x=[336,429,598,769,565,951,989,672,777,440][i];p.y=[548,626,345,462,494,245,403,553,412,290][i]}
+ const d=estate();
+ const starts=[...d.fields.slice(0,2),...d.homes.slice(0,3),d.wood,d.shrine,d.square,d.hall,d.ore];
+ for(const pos of starts){const p=person();[p.x,p.y]=paths(d).snap(offset(pos,0,20))}
  plan();for(let p of s.people)assign(p)
 }
 function plan(){
@@ -1224,52 +1390,37 @@ function plan(){
  let opts=[[n>=cap()-2&&cap()<32,'h'+(cap()/4+1)],[1,'barn'],[n>=11,'book'],[n>=12,'market'],[year()>=2||s.risk,'fence'],[know(2),'mill'],[know(3)&&n>=14,'wall'],[n>=16&&b.wall,'tower'],[know(4)&&n>=18,'forge']];
  let key=opts.find(([ok,k])=>ok&&!b[k])?.[1];s.goal=key||'';
  if(!key)return;
- let [name,x,y,w,r,g]=buildings[key];
+ let [name,,,w,r,g]=buildings[key],[x,y]=site(key);
  if(s.wood<w||s.stone<r||s.gold<g)return;
  s.wood-=w;s.stone-=r;s.gold-=g;s.build={key,x,y,done:0,need:key==='wall'?10:key==='fence'?6:key[0]==='h'?3:5};
  add(name+' 터에 자재를 모아 공사를 시작했다.','건축')
 }
 function walkTo(p,pt){
- p.aim=pt;p.path=[];
- let a=[p.x,p.y],b=pt;
- const zone=([x,y])=>x>=1150?4:y<265&&x>839?3:y<345&&x<557?2:x<490?1:0;
- let gates=[null,[501,531],[560,335],[965,268],[1120,520]];
- let m=zone(a),n=zone(b);
- if(m!==n){
- if(m===4&&a[0]>1310)p.path.push([1310,520]);
- if(m)p.path.push(gates[m])
- if(n)p.path.push(gates[n])
- if(n===4)p.path.push([1310,520])
- }
- let via=[];
- for(let z of [...p.path,pt]){
- let hits=false;for(let i=1;i<15;i++){let x=a[0]+(z[0]-a[0])*i/15,y=a[1]+(z[1]-a[1])*i/15;if(x>694&&x<861&&y>253&&y<418)hits=true}
- if(hits){if(a[0]<692||a[1]<413&&a[0]<780)via.push([685,432]);else if(a[1]<413)via.push([889,433]);if(z[1]<420)via.push([z[0]<780?684:889,432])}
- via.push(z);a=z
- }
- p.path=via;
+ const nav=paths(estates[p.home]);
+ p.aim=waterAt(p.home,...pt)?nav.snap(pt):pt;p.path=nav.pathFrom([p.x,p.y],p.aim);
 }
+function around(pt,w,h){return offset(pt,(random()-.5)*w,(random()-.5)*h)}
 function assign(p){
  if(p.mission)return;
- let j=9,i=p.id,pt=[744+random()*100,451+random()*65],f=season(),b=s.b,n=pop(),risk=s.food<n*1.6;
+ const d=estate(),fields=d.fields;let j=9,i=p.id,pt=around(d.square,84,39),f=season(),b=s.b,n=pop(),risk=s.food<n*1.6;
  p.phase=0;p.task='';p.job=-1;
- if(p.child>s.t){j=11;pt=[713+random()*165,475+random()*55]}
- else if(s.raid&&num(8)<Math.min(8,Math.ceil(n*.35))){j=8;pt=[1120-Math.floor(num(8)/3)*32,493+num(8)%3*28]}
- else if(s.ritual>s.t&&num(7)<Math.min(6,Math.floor(n*.45))){j=7;pt=[899+num(7)*27,384+num(7)%2*19]}
- else if(s.feud>s.t&&num(10)<2){j=10;pt=[781+num(10)*36,523]}
+ if(p.child>s.t){j=11;pt=around(d.square,127,52)}
+ else if(s.raid&&num(8)<Math.min(8,Math.ceil(n*.35))){j=8;pt=front(d,-9-Math.floor(num(8)/3)*30,(num(8)%3-1)*26)}
+ else if(s.ritual>s.t&&num(7)<Math.min(6,Math.floor(n*.45))){j=7;pt=offset(d.shrine,-53+num(7)*23,27+num(7)%2*18)}
+ else if(s.feud>s.t&&num(10)<2){j=10;pt=offset(d.square,-18+num(10)*36,20)}
  else if(f<2&&num(0)<Math.ceil(n*(risk?.42:.29))&&s.crops<Math.min(n*5,144)){j=0}
  else if(f===2&&s.crops>0&&num(0)<Math.ceil(n*.38)){j=0}
- else if(num(3)<(risk||f===3?Math.ceil(n*.28):Math.max(1,Math.floor(n*.12)))){j=3;pt=[949+random()*142,187+random()*66]}
+ else if(num(3)<(risk||f===3?Math.ceil(n*.28):Math.max(1,Math.floor(n*.12)))){j=3;pt=around(d.hunt,117,48)}
  else if(s.build&&num(4)<Math.min(3,Math.ceil(n/6))){j=4;p.task=s.build.key;pt=[s.build.x+random()*60-30,s.build.y+15]}
- else if(b.book&&num(6)<1){j=6;pt=[874,335]}
- else if([1,2,4,5].includes(s.i)&&num(14)<1&&stock(s,s.i)<18){j=14;pt=sources[s.i].slice()}
- else if(num(1)<Math.ceil(n*.13)&&(s.wood<35||s.wood<s.stone)){j=1;pt=[438+random()*108,249+random()*64]}
- else if(num(2)<Math.ceil(n*.11)&&s.stone<40){j=2;pt=[248+random()*115,286+random()*41]}
- else if(b.fence&&num(8)<2){j=8;pt=[1082,453+random()*134]}
- else if(f===3&&num(12)<2){j=12;pt=[590+random()*42,478]}
+ else if(b.book&&num(6)<1){j=6;pt=offset(d.book,9,22)}
+ else if([1,2,4,5].includes(s.i)&&num(14)<1&&stock(s,s.i)<18){j=14;pt=d.work.slice()}
+ else if(num(1)<Math.ceil(n*.13)&&(s.wood<35||s.wood<s.stone)){j=1;pt=around(d.wood,93,49)}
+ else if(num(2)<Math.ceil(n*.11)&&s.stone<40){j=2;pt=around(d.ore,88,43)}
+ else if(b.fence&&num(8)<2){j=8;pt=front(d,-30,random()*64-32)}
+ else if(f===3&&num(12)<2){j=12;pt=offset(d.barn,random()*42-21,24)}
  else if(f<2&&s.crops<n*6){j=0}
- else if(risk&&num(3)<6){j=3;pt=[949+random()*142,187+random()*66]}
- else{let a=Object.values(buildings).filter((z,ix)=>s.b[Object.keys(buildings)[ix]]&&z[0]==='민가');let z=a[Math.floor(random()*a.length)];pt=[z[1]+random()*60-30,z[2]+14+random()*12]}
+ else if(risk&&num(3)<6){j=3;pt=around(d.hunt,117,48)}
+ else{let z=d.homes[Math.floor(random()*cap()/4)];pt=offset(z,random()*60-30,14+random()*12)}
  if(j===0){let o=num(0),a=fields[(o+Math.floor(i/4))%4];for(let k=0;k<9;k++){pt=[a[0]+random()*80-40,a[1]+random()*45-10];if(s.people.every(q=>q.job!==0||dist(q.aim,pt)>30))break;a=fields[(o+k)%4]}}
  p.job=j;walkTo(p,pt)
 }
@@ -1293,12 +1444,13 @@ function complete(p){
  s.food=Math.min(s.food,Math.max(pop()*3,b.barn?155:62));s.wood=Math.min(s.wood,70);s.stone=Math.min(s.stone,65);s.order=limit(s.order,0,100);
  assign(p)
 }
-const effects={barn:'곡식을 155까지 보관한다.',book:'서기가 경험을 글로 남긴다.',market:'상인이 다리 너머로 가죽과 곡식을 판다.',mill:'가을 수확량이 늘어난다.',fence:'동쪽 길목에 경비가 선다.',wall:'돌벽이 침입을 막는다.',tower:'망루에서 적을 일찍 발견한다.',forge:'수비대가 철로 만든 무기를 든다.'};
+const effects={barn:'곡식을 155까지 보관한다.',book:'서기가 경험을 글로 남긴다.',market:'상인이 이웃 마을에 가죽과 곡식을 판다.',mill:'가을 수확량이 늘어난다.',fence:'마을 입구에 경비가 선다.',wall:'돌벽이 침입을 막는다.',tower:'망루에서 적을 일찍 발견한다.',forge:'수비대가 철로 만든 무기를 든다.'};
 function learn(n){
  let old=s.lore;s.lore+=n;
  for(let [v,name,info] of techs)if(old<v&&s.lore>=v){add(name+' 발견 · '+info,'기술');s.history.push([s.t,name])}
 }
 function rite(){
+ const shrine=estate().shrine;
  s.ritual=s.t+14;s.faith=Math.min(9,s.faith+1);
  let poor=s.food<pop()*1.6,ask=s.order<57||s.feud>s.t?'peace':poor?'food':s.raidAt-s.t<50||s.risk?'shield':season()===3?'food':'rain';
  let voice=s.people[Math.floor(random()*pop())].name;
@@ -1306,7 +1458,7 @@ function rite(){
  for(let p of s.people.filter(p=>!p.mission&&p.child<=s.t&&p.job!==5&&p.job!==8).sort((a,b)=>dist([a.x,a.y],shrine)-dist([b.x,b.y],shrine)).slice(0,Math.min(5,Math.floor(pop()*.45))))assign(p);
  s.order+=4
 }
-const prayers={rain:'신이시여, 메마른 밭에 비를 내려 주소서.',peace:'우리 이웃이 다시 한솥밥을 먹게 해 주소서.',food:'아이들이 이번 겨울을 무사히 나게 해 주소서.',shield:'다리 건너의 창끝에서 저희를 지켜 주소서.'};
+const prayers={rain:'신이시여, 메마른 밭에 비를 내려 주소서.',peace:'우리 이웃이 다시 한솥밥을 먹게 해 주소서.',food:'아이들이 이번 겨울을 무사히 나게 해 주소서.',shield:'적군의 창끝에서 저희를 지켜 주소서.'};
 const favors={rain:'단비',peace:'화해',food:'양식',shield:'가호'};
 function answer(k){
  if(!s.faith||!s.pray)return;
@@ -1316,7 +1468,7 @@ function answer(k){
  if(k==='rain'||k==='shield'){s.bless=k;s.until=s.t+(k==='rain'?Math.max(6,48-s.t%96):115)}
  add('신의 응답 · '+favors[k]+'의 축복이 내렸다.','응답')
 }
-function defense(){let b=s.b;return (s.raid?.extra||0)+s.people.filter(p=>p.job===8&&p.x>=1040).length+(b.fence?2:0)+(b.wall?5:0)+(b.tower?2:0)+(b.forge?3:0)+(s.until>s.t&&s.bless==='shield'?9:0)}
+function defense(){let b=s.b;return (s.raid?.extra||0)+s.people.filter(p=>p.job===8&&dist([p.x,p.y],estate().gate)<108).length+(b.fence?2:0)+(b.wall?5:0)+(b.tower?2:0)+(b.forge?3:0)+(s.until>s.t&&s.bless==='shield'?9:0)}
 function turn(){
  let f=season(),n=pop(),b=s.b;s.gold+=Math.floor(n/5);if(b.wall&&f===0)s.gold=Math.max(0,s.gold-8);learn(1);
  if(stock(s,5)>0&&s.order<95){change(s,5,-1);s.order=Math.min(100,s.order+8)}
@@ -1361,7 +1513,7 @@ function tick(){
  if(p.station)continue;
  if(p.phase===1){
  if(s.t<p.until&&!(p.job===10&&!s.feud)&&!(p.job===8&&!s.raid&&p.until>s.t+7))continue;
- if([0,1,2,3,5].includes(p.job)){p.phase=2;walkTo(p,[p.job===5?1033:(s.b.barn?540:719)+random()*46,p.job===5?547:s.b.barn?503:447])}
+ if([0,1,2,3,5].includes(p.job)){p.phase=2;walkTo(p,p.job===5?offset(estate().market,0,20):offset(s.b.barn?estate().barn:estate().square,random()*46-23,s.b.barn?20:0))}
  else{complete(p);continue}
  }
  let [x,y]=p.path[0]||p.aim;
@@ -1375,7 +1527,7 @@ function tick(){
 
 ;
 const villages=['여울목','쇠울','바람벌','솔고개','소금포','물안개','돌재'],items=['밀','철','말','목재','소금','약초','석재','가죽'],places=['강변 평야','북서 광산','북쪽 초원','침엽수림','해안 염전','남쪽 습지','서쪽 채석장'];
-const sources=[[389,577],[298,304],[340,392],[494,274],[1360,623],[1152,689],[299,287]];
+
 const routes=[[0,1],[0,2],[0,3],[0,4],[0,5],[0,6],[1,2],[2,3],[3,4],[4,5],[5,6],[6,1]];
 const stockKeys=['food',null,null,'wood',null,null,'stone','hides'];
 let world,chosen=0;
@@ -1389,10 +1541,10 @@ function broadcast(text,kind,a,b){
 }
 function createWorld(seed=9243){
  chosen=0;
- world={version:4,seed,v:[],roads:routes.map(([a,b],id)=>({a,b,id,trust:0,last:-100,ally:false,trip:null,war:null})),
+ world={version:4,estates:1,seed,v:[],roads:routes.map(([a,b],id)=>({a,b,id,trust:0,last:-100,ally:false,trip:null,war:null})),
    news:[],trades:0,fights:0,pacts:0,nextSale:4,lastId:0,pending:[],bonds:[]};
  for(let i=0;i<7;i++){
-   start(Math.floor(chance()*1e9)+1);
+   start(Math.floor(chance()*1e9)+1,i);
    for(let p of s.people)p.name=names[(p.id+i*6)%names.length];
    s.log.at(-1).text=places[i]+'에 열 사람이 정착했다.';
    s.food=[59,32,39,38,35,42,31][i];s.gold+=i===4?12:0;
@@ -1421,11 +1573,11 @@ function demand(v,g){
  return Math.max(0,([0,6,5,0,7,6][g])-q*1.55+(conflict(v.i)&&g<3?3:0))
 }
 function send(v,p,kind,id){
- p.mission=kind;p.job=kind==='army'?13:5;p.phase=0;p.station=false;p.route=id;p.dir=1;walkTo(p,[1480,524])
+ p.mission=kind;p.job=kind==='army'?13:5;p.phase=0;p.station=false;p.route=id;p.dir=estates[v.i].out[0]||1;walkTo(p,estates[v.i].exit)
 }
 function release(v,kind,id){
  for(let p of v.people.filter(p=>p.mission===kind&&p.route===id)){
- p.mission='';p.phase=2;p.station=false;p.dir=-1;p.job=9;walkTo(p,[1015,528])
+ p.mission='';p.phase=2;p.station=false;p.dir=-estates[v.i].out[0]||1;p.job=9;walkTo(p,offset(estates[v.i].market,0,20))
  }
 }
 function dispatch(r,a,b,g){
@@ -1482,7 +1634,7 @@ function nArmy(v){return Math.min(8,Math.max(3,Math.floor(count(v)*.29)))}
 function clash(r){
  let z=r.war;
  atVillage(z.b,()=>{s.raid={at:clock(),size:z.size,extra:z.extra,from:z.a};for(let p of freePeople(s).slice(0,8))assign(p)});
- broadcast(villages[z.b]+' 다리에서 교전'+(z.support>=0?' · '+villages[z.support]+' 지원':''),'전투',z.a,z.b)
+ broadcast(villages[z.b]+' '+estates[z.b].entrance+'에서 교전'+(z.support>=0?' · '+villages[z.support]+' 지원':''),'전투',z.a,z.b)
 }
 function finish(r){
  if(!r.war)return;
@@ -1636,56 +1788,200 @@ function decodeGame(raw){
   const engine=SIM.load(data.engine);
   if(!engine.ext||engine.world!=='seven'||engine.t!==Math.floor(data.world.v[0].t/8)||
      data.world.lastId>=engine.nextEv)return null;
-  world=data.world;st=engine;chosen=data.chosen;s=V(chosen);
+  world=data.world;st=engine;chosen=data.chosen;s=V(chosen);restoreEstates();
   return data;
 }
 
 ;
-const habitats=['곡창 지대','철광','말목장','삼나무 숲','소금밭','약초밭','돌산'];
-function hillsOf(i){
- let q=[[48,290,.88],[207,237,1.01],[321,253,.72],[137,299,1.05],[477,198,.5],[548,141,.47],[1398,244,.8],[1521,290,1.24],[1454,290,.7],[1550,820,1.13],[1372,784,.66],[124,799,.9]];
- if(i===1||i===6)return [...q,[216,416,1.1],[417,271,.97],[598,197,.76],[1487,452,1.1],[1352,381,.69],[188,718,1.22]];
- if(i===2)return q.slice(6,9);
- if(i===3)return q.slice(0,6);
- if(i===4||i===5)return q.slice(0,3);
- return q
-}
-function woodsOf(i){
- let trees=[[120,402,116,21],[471,240,104,14],[595,182,62,8],[1046,186,75,13],[1538,377,114,24],[1384,671,94,13],[254,761,103,16],[533,757,52,6],[991,804,61,7]];
- if(i===3)return [...trees,[287,415,105,24],[1436,237,150,40],[1506,712,96,33],[788,161,130,20],[92,684,89,27],[455,317,61,16]];
- if(i===2||i===5||i===4)return trees.slice(1,4);
- if(i===1||i===6)return trees.slice(2,4);
- return trees
-}
-function terrain(i){
- if(i===2){
- for(let z=0;z<117;z++)tuft(40+fr()*430,153+fr()*290,fr()*.6+.4)
- for(let z=0;z<6;z++)horse(135+fr()*248,273+fr()*132,.64+fr()*.45)
- for(let z=0;z<4;z++)tent(1380+fr()*157,603+fr()*140,.85)
- }
- if(i===1||i===6){
- for(let k=0;k<3;k++)local(208+k*73,364-k*18,1,()=>{
- if(i===1){path('M-36 0L-20 -42L14 -44L33 0Z',1.6,paper);path('M-14 0V-19Q0 -43 13 -19V0Z',2,ink);path('M-24 0L-19 -34H18L22 0M-15 -31H13',2)}
- else path('M-30 -25L4 -37L37 -27L37 -7L4 5L-30 -4ZM-30 -25L4 -16L37 -27M4 -16V5M-14 -20V0M19 -20V0',1.9,paper)
- })}
- if(i===4||i===5){
- for(let [x,y] of [[1420,360],[1422,705],[225,728],[198,409]])local(x,y,1,()=>{
- path('M-118 0Q-56 -54 7 -28T124 0M-108 8Q-32 42 54 23L116 7M-60 -8l13 -1M27 4l15 -2M-2 9h13',1.6)
- if(i===4)path('M-25 6Q0 13 26 4L17 14L-17 15ZM1 4V-58L25 -6L1 -4ZM-4 -46L-25 0L-4 -3Z',1.7,paper)
- else for(let j=0;j<14;j++)local(-90+j*13,18+fr()*16,.6+fr(),()=>path('M0 0L-4 -25M-4 -23L-6 -36M1 2Q3 -11 8 -17M-2 -2L-12 -12',2))
- })
- if(i===4)for(let k=0;k<3;k++)local(1359+64*k,622-12*k,1,()=>path('M-33 0L0 -40L35 0Q5 8 -33 0ZM-11 -26L-4 -17L3 -24L14 -21',1.95,paper))
- else for(let k=0;k<24;k++)tuft(1057+fr()*124,651+fr()*88,1.25)
- }
- if(i===3)for(let k=0;k<4;k++)local(260+k*51,335-k*6,.8,()=>path('M-24 0L-24 -19L16 -33L23 -16L-14 2Z M-25 -13Q-16 -28 -11 -11Q-9 0 -18 0Q-26 -1 -25 -13',2,paper))
-}
 function tent(x,y,z){local(x,y,z,()=>{path('M-42 -4V-33L-4 -63L44 -33V-4Q4 8 -42 -4Z M-42 -33Q0 -25 44 -33M-1 -60L-20 -30M-1 -60L17 -30',2,paper);path('M-8 0V-21H7V0Z',2,ink)})}
 function horse(x,y,z){local(x,y,z,()=>{path('M-31 -12Q-21 -44 12 -33L24 -52L28 -61L32 -52L43 -43L38 -37L29 -40L20 -17L-12 -15L-18 -24Q-23 -24 -31 -12Z',1.7,paper);path('M-13 -22L-18 -1M-8 -18L-3 0M11 -16L10 0M17 -19L23 -2M17 -32L25 -50',2)})}
+function stones(x,y,z=1){
+ local(x,y,z,()=>path('M-24 0L-14 -17L0 -20L15 -4L12 0Z M-12 -16L-4 -3L-8 0M8 -2L14 -12L23 -14L34 -1Z',1.6,paper))
+}
+function block(x,y,z=1){
+ local(x,y,z,()=>path('M-30 -25L4 -37L37 -27L37 -7L4 5L-30 -4ZM-30 -25L4 -16L37 -27M4 -16V5M-14 -20V0M19 -20V0',1.9,paper))
+}
+function ledge(x,y,z){
+ local(x,y,z,()=>{
+  path('M-121 12l24 -7 29 -23 28 -5 12 -8 39 3 15 -9 36 1 27 21 48 9M-99 18l45 -10 13 2 49 -4 14 5 35 -7 19 1',1.65)
+  for(let j=-62;j<67;j+=12){
+   const a=j+fr()*5,b=-19-7*fr()-(a>22?6:0);
+   line([a,b,a-2,b+10,a-7,fr()*4-3],1.25);line([a+3,b+2,a+2,b+10],.92);
+  }
+ })
+}
+function logs(x,y,z=1){
+ for(let k=0;k<3;k++)for(let j=0;j<3-k;j++)local(x+(j+k*.5)*13*z,y-k*10*z,z,()=>{
+  path('M-6 -3L24 -17Q37 -18 34 -7L4 6Q-7 10 -6 -3Z',1.6,paper);
+  path('M-6 -3Q4 -10 6 2L4 6M7 -5L26 -13',1.35);dot(0,0,1.7)
+ })
+}
+function timberSpan(x,y,width,rails=true){
+ local(x,y,1,()=>{
+  const a=width/2;
+  path('M-'+a+' -20L'+a+' -19V20L-'+a+' 21Z',1.9,paper);
+  for(let u=-a+5;u<a;u+=10)line([u,-18,u+1,18],1.15);
+  if(rails)for(const v of [-19,18]){
+   line([-a,v-12,a,v-13],1.7);
+   for(let j=-a;j<=a;j+=width/4)line([j,v+4,j+1,v-24],2.6)
+  }
+ })
+}
+function reeds(x,y,z){
+ local(x,y,z,()=>path('M-10 1l-4 -14M0 2Q-7 -13 -4 -28M4 0Q4 -9 15 -19M-5 -27l-1 -8M8 0l5 -7M-6 2l-3 -19',1.75))
+}
+function estuary(d){
+ const bank=[];
+ for(let y=-10;y<=920;y+=6)bank.push(coastline(y),y);
+ path('M'+bank.join(' ')+'H1610V-10Z',1.95,'#f1f2eb');
+ for(let i=0;i<134;i++){
+  const x=890+fr()*700,y=fr()*885;
+  if(x>coastline(y)+13)local(x,y,fr()*.7+.5,()=>path('M-13 0q6 2 10 -2q7 4 14 0',1.35,'','#5b5e55'))
+ }
+ for(const [x,y,w] of [[1229,398,183],[1197,510,224],[1151,593,181]]){
+  timberSpan(x,y,w,false);
+  for(let u=-w/2;u<=w/2;u+=31)line([x+u,y+23,x+u,y+8],3.5)
+ }
+ ship(1436,475,1.67);ship(1285,708,1.05);ship(1393,269,.92);
+ path('M1305 341q10 -10 22 -2q4 -11 15 -11M1331 355q7 -9 14 -1q6 -9 13 -5',2);
+ for(const [x,y] of [[492,712],[590,732],[692,752],[536,768],[635,786]]){
+  local(x,y,.94,()=>path('M-65 5L-24 -28L65 -8L22 26ZM-20 -8l28 6M5 9l16 4M-15 -14l8 1',1.5,'#f3f3ed'))
+ }
+ for(let k=0;k<3;k++)local(703+55*k,737+11*k,.88,()=>path('M-33 0L0 -40L35 0Q5 8 -33 0ZM-11 -26L-4 -17L3 -24L14 -21',1.9,paper))
+}
+function wetlands(){
+ for(const [u,v,w] of wetChannels){
+  const left=[],right=[];
+  for(let y=-8;y<=914;y+=6){
+   const mid=streamX(u,y),span=w+sin(y/42)*5+sin(y/18)*2+(u===252?11*sin(y/29):0);
+   left.push([mid-span,y]);right.push([mid+span,y]);
+   if(fr()<.12)local(mid+fr()*24-12,y,.81,()=>path('M-7 0Q1 -4 12 0M-1 4l4 1',1.4))
+  }
+  path('M'+[...left,...right.reverse()].flat().join(' ')+'Z',1.65,'#eef1e9');
+  for(let k=0;k<50;k++){
+   const y=50+fr()*831,x=streamX(u,y);
+   if(Math.abs(y-v)<55)continue;
+   if(k%2)local(x+fr()*30-15,y,.88,()=>path('M-9 0q7 -3 18 0M-2 4h6',1.2,'','#686451'));
+   else reeds(x+(k%4?1:-1)*(w+7),y,.58+fr()*.54);
+  }
+  timberSpan(streamX(u,v),v,w*2+38);
+ }
+ for(let k=0;k<4;k++)for(let j=0;j<7;j++){
+  const x=1117+31*j+14*k,y=685+k*25-j*5;
+  tuft(x,y,1.1);dot(x+3,y-14,2.1);dot(x-7,y-11,1.9);
+ }
+ for(const [x,y] of [[streamX(252,634),634],[streamX(252,234),234],[streamX(1009,770),770],[streamX(638,376),376]])local(x,y,1,()=>path('M-35 -6Q-5 0 36 -7L24 3Q-14 9 -35 -6ZM-17 -17L12 10M9 6l8 7',1.8,paper))
+}
+function meadow(){
+ for(let k=0;k<128;k++){
+  const x=45+fr()*1510,y=143+fr()*680;
+  if(x<385||x>1200||y<212)tuft(x,y,.42+fr()*.45);
+ }
+ const ranch=[[74,462],[126,340],[300,320],[373,385],[368,442],[303,550],[130,539],[74,462]];
+ for(let k=1;k<ranch.length;k++){
+  if(k===4)continue;
+  const [a,b]=ranch[k-1],[u,v]=ranch[k],n=Math.ceil(dist([a,b],[u,v])/39);
+  for(const h of [6,16])line([a,b-h,u,v-h],1.6);
+  for(let j=0;j<=n;j++){const x=a+(u-a)*j/n,y=b+(v-b)*j/n;line([x,y+1,x-1,y-23],2.3)}
+ }
+ for(const [x,y,z,flip] of [[164,401,1,-1],[247,387,.88,1],[280,478,1.08,1],[157,484,.85,-1],[1406,646,1,1],[1473,619,.74,-1]]){
+  local(x,y,z,()=>{c.scale(flip,1);horse(0,0,1)})
+ }
+ 
+}
+function mine(){
+ ledge(294,344,1.66);ledge(147,431,.93);ledge(595,775,1.41);ledge(1308,435,.89);
+ local(273,398,1.28,()=>{
+  path('M-83 2L-57 -20L-38 -52L-11 -69L4 -62L14 -66L47 -38L57 -14L79 2Z',1.95,paper);
+  path('M-23 0V-26Q0 -56 22 -26V0Z',2,ink);
+  path('M-29 0V-37H29L28 0M-34 -40L34 -41M-54 -12L-36 -28M39 -24l7 11M-16 -52l6 -9',2.2);
+  for(let j=1;j<6;j++)line([-16+j*8,j*11,10+j*11,j*11],1.5)
+  line([-13,0,30,61,15,61],2);line([10,0,69,60],2);
+  path('M8 19l36 -3 -5 22 -23 2ZM8 18l10 -9 9 4 7 -7 9 10',1.9,paper);
+  dot(20,41,4);dot(37,39,4)
+ });
+ local(396,355,1,()=>path('M-24 0L-11 -88L10 -88L25 0M-20 -4L16 -49L-11 -86M17 -3L-18 -49L9 -88M-21 -88H21V-99H-21ZM-26 -100L-6 -122L24 -100ZM-12 -79L-90 -5',2.25,paper));
+ for(let j=0;j<7;j++)stones(120+j*24,476+sin(j)*10,.53+fr()*.41)
+}
+function quarry(){
+ ledge(269,378,1.55);ledge(866,349,.65);ledge(1388,656,1.27);ledge(316,584,1);
+ for(const [x,y] of [[189,480],[245,494],[214,457],[295,528],[163,517],[227,538],[265,513]])block(x,y,.86);
+ local(313,446,1.05,()=>{
+  path('M-12 0L-5 -109H5L12 0ZM-84 -87L49 -108V-99L-84 -78ZM-58 -82L0 -30L36 -97M-80 -80V-51M-88 -45L-80 -51L-64 -46',2,paper);
+  block(-78,-25,.58)
+ });
+ for(let j=0;j<6;j++)line([851-2*j,348+6*j,886+2*j,348+6*j],1.4);
+ for(const x of [1255,1300,1345])block(x,578,.75)
+}
+function terrain(d){
+ if(d.i===0)water();
+ if(d.i===1)mine();
+ if(d.i===2)meadow();
+ if(d.i===3){
+  for(const [x,y] of [[251,336],[294,381],[345,288],[1317,642],[1412,578]])logs(x,y,1.17);
+  for(const x of [754,847])local(x,310,1,()=>path('M-6 0L-4 -66L0 -79L5 -66L6 0ZM-7 -59L6 -60M-5 -52L4 -51',1.8,paper))
+ }
+ if(d.i===4)estuary(d);
+ if(d.i===5)wetlands();
+ if(d.i===6)quarry();
+ for(let j=0;j<4;j++)stones(d.ore[0]-49+j*31,d.ore[1]+fr()*21,.55+fr()*.28);
+}
+function lodge(x,y,z){
+ local(x,y,z,()=>{
+  path('M-48 -31L-46 -1L-7 2L46 -4L48 -35L-18 -58Z',2,paper);
+  for(let j=0;j<5;j++)line([-46,-4-j*5,-7,-1-j*5,45,-7-j*5],1.2);
+  path('M-57 -27Q-32 -50 -30 -65L23 -66Q35 -40 57 -32L-6 -26L-29 -61L-51 -26ZM-8 -24V1M-33 0L-33 -17L-21 -18L-20 0Z',2,paper);
+  path('M-31 -2V-16H-23V-1ZM12 -20L21 -21V-12L12 -11Z',1,ink);
+  path('M-35 -72l12 16M-26 -69l-9 14M21 -71l7 14M-14 -53L1 -34M-17 -48L-7 -35',1.6);
+ })
+}
+function stilts(x,y,z){
+ local(x,y,z,()=>{
+  for(let i=-33;i<=33;i+=16)line([i,-17,i,0],2.5);
+  path('M-41 -16L39 -17V-11L-41 -10ZM-35 -1l18 -10M-14 -1L0 -10M4 0L24 -12M20 0L34 -12',1.5,paper);
+  house(0,-16,.88,'barn');
+  line([-26,-15,-37,3,-21,3,-13,-15],1.55)
+ })
+}
 function townCenter(i){
- if(i===2){tent(782,405,1.54);tent(702,399,.7);tent(859,400,.7);flag(776,312,s.t,1.1)}
- else if(i===4){local(780,409,1,()=>{path('M-38 0L-18 -111H19L37 0Z M-27 -112V-140L0 -164L27 -140V-112Z M-28 -140H25M-23 -89H22M-24 -79H23M-31 -46H30M-32 -37H30M-10 -136V-116M9 -136V-116',2.55,paper);path('M-8 0V-22Q0 -32 9 -22V0Z',2,ink)});house(712,409,.87);flag(780,245,s.t,.75)}
- else if(i===3||i===5){house(780,406,1.68,i===3?'book':'barn');house(690,396,.82);house(868,393,.83);flag(775,i===3?270:319,s.t,1)}
- else{keep(781,412,1.08);flag(781,267,s.t,1.1)}
+ const d=estates[i];
+ local(...d.hall,1,()=>{
+  if(i===0){keep(0,0,1.07);flag(0,-145,s.t)}
+  if(i===1){
+   house(0,0,1.74,'forge');house(-76,2,.93,'barn');house(76,2,.89,'forge');
+   smoke(22,-115);smoke(87,-57);flag(-32,-87,s.t,.82)
+  }
+  if(i===2){
+   tent(0,0,1.63);
+   for(const x of [762,838])flag(x-d.hall[0],745-d.hall[1],s.t,1.12);
+   for(const x of [-74,74]){line([x,2,x,-76],2.4);flag(x,-75,s.t,.68)}
+   path('M-66 -33Q-1 -17 68 -35M-45 -83L-30 -52M43 -83L30 -53',1.7)
+  }
+  if(i===3){lodge(0,0,1.66);flag(-48,-112,s.t,.82)}
+  if(i===4){
+   path('M-38 0L-18 -111H19L37 0Z M-27 -112V-140L0 -164L27 -140V-112Z M-28 -140H25M-23 -89H22M-24 -79H23M-31 -46H30M-32 -37H30M-10 -136V-116M9 -136V-116',2.55,paper);
+   path('M-8 0V-22Q0 -32 9 -22V0Z',2,ink);house(-56,2,.87);flag(0,-164,s.t,.75)
+  }
+  if(i===5){stilts(0,0,1.68);flag(-21,-100,s.t,.84);reeds(42,6,.89)}
+  if(i===6){
+   path('M-87 0L-75 -69L-41 -65L-42 -101H41V-65L74 -68L88 1ZM-47 -99V-117H-34V-108H-21V-118H-7V-109H6V-118H18V-107H32V-118H47V-99Z',2.4,paper);
+   path('M-76 -65H77M-80 -55H77M-44 -52V-1M41 -55V0M-18 0V-21Q0 -42 18 -22V0M-28 -88v12M0 -89v12M26 -88v12M-60 -44v12M60 -43v12M-34 -18h9M33 -42h6',2.1);
+   path('M-12 0V-19Q0 -36 12 -19V0Z',1.8,ink);flag(-3,-115,s.t)
+  }
+ })
+}
+function drawAssault(d){
+ const age=s.t-s.raid.at,[ex,ey]=d.exit,[dx,dy]=d.out;
+ for(let i=0;i<Math.min(6,s.raid.size);i++){
+  const q=limit((age-i*.25)/9,0,1),side=(i%3-1)*28;
+  const [x,y]=front(d,35+Math.floor(i/3)*36,side);
+  const u=ex+(x-ex)*q,v=ey+(y-ey)*q;
+  local(u-dy*side*(1-q),v+dx*side*(1-q),1,()=>{
+   if(dx<0)c.scale(-1,1);
+   troop(0,0,true,age>10,i)
+  });
+ }
+ if(age>10)for(let i=0;i<3;i++)local(...front(d,14,(i-1)*23),1,()=>{if(sin(s.t*9+i)>0)path('M0 -32v-8M4 -30l7 -6M-5 -32l-6 -5',1.9)})
 }
 
 ;
@@ -1945,7 +2241,7 @@ function house(x,y,size=1,kind=''){local(x,y,size,()=>{
  if(barn)path('M1 -22L34 -4M34 -25L1 0M2 -22L34 -25M22 -49l9 14',1.6)
  if(forge)path('M6 -31L5 -66L19 -66L20 -34Z M3 -66L22 -67L22 -61L3 -60Z',1.9,paper)
 })}
-function altar(){local(...shrine,1,()=>{
+function altar(){local(...estate().shrine,1,()=>{
  path('M-38 1L-32 -5L-20 -6L-19 -13L18 -14L19 -7L33 -7L39 0Z M-11 -15L-8 -50L0 -58L9 -52L11 -15Z',2,paper)
  path('M0 -43L0 -23M-6 -32L6 -33M-27 -6L-28 -33M28 -7L28 -36M-32 -31Q-28 -36 -29 -42Q-22 -36 -26 -31Z M25 -34Q24 -36 28 -44L31 -35Z',1.8)
  for(let i=0;i<8;i++)dot(cos(i*.785)*51,sin(i*.785)*12+4,1.9)
@@ -1956,10 +2252,22 @@ function blade(x,y){local(x,y,1,()=>{
  c.translate(0,-56);c.rotate(s.t*.69);
  for(let i=0;i<4;i++){c.rotate(Math.PI/2);path('M0 0L-1 -48L-12 -48L-10 -18L0 -16',1.9,paper);for(let j=0;j<4;j++)line([0,-23-j*6,-10,-24-j*6],1)}dot(0,0,4)
 })}
-function wall(stone){for(let q of [[501,385,542,350],[579,318,618,285],[618,285,758,239],[758,239,942,265],[988,270,1000,272],[1000,272,1100,416],[1100,416,1109,489],[1109,555,1090,634],[1090,634,906,734],[906,734,636,700],[636,700,500,594],[500,594,502,558],[500,507,501,385]]){
+function wall(stone){for(let q of estate().segments){
  let [x,y,u,v]=q,n=Math.ceil(Math.hypot(u-x,v-y)/(stone?22:11));
  for(let i=0;i<n;i++)local(x+(u-x)*i/n,y+(v-y)*i/n,1,()=>{let a=(u-x)/n,b=(v-y)/n;
- if(stone){path('M0 0L'+a+' '+b+'v-29l'+(-a/2)+' '+(-b/2)+'v7l'+(-a/2)+' '+(-b/2)+'Z',1.4,paper);line([0,-10,a,b-10],1)}
+ if(stone&&[2,3,5].includes(chosen)){
+   const high=chosen===3?32:chosen===5?17:21;
+   if(chosen!==5)path('M0 0V-8l'+a+' '+b+'v8Z',1.3,paper);
+   for(const t of [0,.5])local(a*t,b*t,1,()=>{
+    line([0,-3,0,-high],2.1);
+    if(chosen===3)path('M-3 -8L-3 -29L0 -35L3 -29L3 -9Z',1.45,paper)
+   });
+   for(const h of [9,high-4])line([0,-h,a,b-h],1.5);
+   if(chosen===2&&i%3===0)line([0,-8,a,b-high+3],1.3)
+ }else if(stone&&Math.abs(a)<7){
+   path('M-5 0l'+a+' '+b+'h9l'+(-a)+' '+(-b)+'Z',1.5,paper);
+   line([-4,-20,a-4,b-20],1.9);line([0,0,0,-21],1.4)
+ }else if(stone){path('M0 0L'+a+' '+b+'v-29l'+(-a/2)+' '+(-b/2)+'v7l'+(-a/2)+' '+(-b/2)+'Z',1.4,paper);line([0,-10,a,b-10],1)}
  else{line([0,-7,a,b-7],1.5);line([0,1,1,-19],2);line([-1,-17,1,-21,3,-17],1)}
  })}}
 function field(x,y,i){
@@ -1971,31 +2279,47 @@ function field(x,y,i){
  }})
 }
 function build(k){
- let [n,x,y]=buildings[k];
+ let [x,y]=site(k);
  if(k==='wall'||k==='fence'||k==='mill')return;
  if(k==='tower')return local(x,y,1,()=>path('M-18 1L-12 -57L13 -57L18 0M-17 -6L11 -52M14 -6L-12 -52M-16 -54L-16 -75L16 -75L16 -54Z M-23 -74L0 -95L23 -75Z M-6 -64L6 -65',2,paper))
  if(k==='market')return local(x,y,1,()=>{path('M-32 -34L-31 0M30 -35L29 -1M-35 -16L34 -16L34 0L-35 0Z M-38 -31L-26 -51L26 -51L38 -31Z',1.9,paper);for(let j=-3;j<=3;j++)line([j*10,-32,j*7,-50],j%2?4:1);for(let j=-2;j<3;j++)dot(j*9,-19,3.7)})
- if(chosen===2&&k[0]==='h')tent(x,y,.72);else house(x,y,k[0]==='h'?.89:1.12,k)
+ if(k[0]==='h'){
+  if(chosen===2)return tent(x,y,.9);
+  if(chosen===3)return lodge(x,y,.82);
+  if(chosen===5)return stilts(x,y,.96);
+  if(chosen===6)path('M'+(x-33)+' '+y+'l-2 8 37 4 32 -6v-10',1.6,paper);
+ }
+ if(chosen===2&&(k==='barn'||k==='book')){
+   tent(x,y,1.09);if(k==='book')flag(x-3,y-67,s.t,.62);return;
+ }
+ if(chosen===3&&k==='barn')return lodge(x,y,1.05);
+ house(x,y,k[0]==='h'?.93:1.09,k)
 }
 function makeGround(){
  groundId=chosen;seed=4332+chosen*137;let a=document.createElement('canvas');a.width=W*1.6;a.height=H*1.6;c=a.getContext('2d');c.scale(1.6,1.6);c.lineCap=c.lineJoin='round';c.fillStyle=paper;c.fillRect(0,0,W,H);
  for(let i=0;i<43000;i++){c.globalAlpha=.024+fr()*.04;dot(fr()*W,fr()*H,fr()*.94)}c.globalAlpha=1;
- for(let q of hillsOf(chosen))hill(...q);
- for(let [x,y,r,count] of woodsOf(chosen)){
- let ps=[];for(let i=0;i<count;i++)ps.push([x+(fr()*2-1)*r,y+(fr()*2-1)*r*.59,.46+fr()*.54]);ps.sort((a,b)=>a[1]-b[1]).forEach(p=>pine(...p))}
- for(let i=0;i<116;i++){let x=fr()*1580,y=fr()*676+114;if(x>500&&x<1100&&y>240&&y<712||x>1140&&x<1300)continue;
- if(fr()>.8)tuft(x,y,.5+fr()*.47);else for(let i=0;i<4;i++)dot(x+fr()*18,y+fr()*6,.7+fr()*.5)}
- for(let p of [[266,322],[332,275],[291,302],[206,333],[1435,777],[1495,732]])local(...p,.56+fr()*.51,()=>path('M-24 0L-14 -17L0 -20L15 -4L12 0Z M-12 -16L-4 -3L-8 0M8 -2L14 -12L23 -14L34 -1Z',1.6,paper));
- water();terrain(chosen);surface=a;c=ctx
+ const d=estate();
+ for(let q of d.hills)hill(...q);
+ for(let q of d.trees)grove(...q);
+ for(let i=0;i<185;i++){
+  const x=fr()*1580,y=fr()*700+104;
+  if(waterAt(chosen,x,y)||dist([x,y],d.square)<160||dist([x,y],d.hall)<106||
+   Object.values(d.sites).some(pt=>dist([x,y],pt)<60)||d.fields.some(pt=>dist([x,y],pt)<65))continue;
+  if(fr()>.75)tuft(x,y,.46+fr()*.44);
+  else for(let j=0;j<4;j++)dot(x+fr()*18,y+fr()*6,.7+fr()*.5)
+ }
+ terrain(d);surface=a;c=ctx
 }
 function villager(p){
  let j=p.job,t=s.t+p.id*4,f=p.phase===1,ang=f?0:sin(t*12),work=f?sin(t*6):0,pr=f&&j===7,dir=p.dir||1;
  if(p.station)return;
- if(j===13)return troop(p.x,p.y,false,false,p.id);
- if(j===8)return troop(p.x,p.y,false,!!s.raid&&s.t-s.raid.at>10,p.id)
+ if(j===13||j===8)return local(p.x,p.y,1,()=>{
+  if((j===8&&f?estate().out[0]:dir)<0)c.scale(-1,1);
+  troop(0,0,false,j===8&&!!s.raid&&s.t-s.raid.at>10,p.id);
+ })
  local(p.x,p.y,p.child>s.t?.69:.93,()=>{
- if(j===3&&f)dir=p.x<967?1:-1;
- if(j===10&&f){dir=p.x<800?1:-1;c.translate(dir*(4+4*sin(t*7)),0)}
+ if(j===3&&f)dir=p.x<estate().hunt[0]?1:-1;
+ if(j===10&&f){dir=p.x<estate().square[0]?1:-1;c.translate(dir*(4+4*sin(t*7)),0)}
  c.scale(dir,1);let kneel=pr?7+sin(t*3)*2:0;
  line([-5,-8+kneel*.6,-6+ang*4,0],2.35);line([4,-9+kneel*.55,4-ang*4,0],2.25)
  c.translate(0,kneel-Math.abs(ang)*2);c.rotate(f&&[0,1,2,4,7,12].includes(j)?.13+work*.11:0)
@@ -2048,25 +2372,23 @@ function deer(x,y,size){local(x,y,size,()=>{let walk=sin(s.t*2.7+x)*2;
 function smoke(x,y){local(x,y,1,()=>{for(let i=0;i<3;i++){let v=(s.t*.34+i/3)%1;c.globalAlpha=(1-v)*.72;path('M'+(v*12)+' '+(-v*44)+'q-5 -5 3 -10t4 -9',1.3)}})}
 function localRender(factor){
  c=ctx;c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle=paper;c.fillRect(0,0,w,h);c.translate(w/2,h/2);c.scale(sc*zoom*factor,sc*zoom*factor);c.translate(-cx,-cy);c.lineJoin=c.lineCap='round';
+ const d=estate();
  c.drawImage(surface,0,0,W,H);
  if(s.b.fence)wall(!!s.b.wall)
- for(let i=0;i<4;i++)field(...fields[i],i);
- if(s.b.mill)blade(402,444);
+ for(let i=0;i<4;i++)field(...d.fields[i],i);
+ if(s.b.mill)blade(...d.mill);
  townCenter(chosen);altar();
- for(let k in s.b){build(k);let [n,x,y]=buildings[k];if(k[0]==='h'&&(season()===3||k==='h1'||k==='h3'))smoke(x+14,y-49)}
- if(s.b.tower)flag(1138,373,s.t,.77)
+ for(let k in s.b){build(k);let [x,y]=site(k);if(k[0]==='h'&&(season()===3||k==='h1'||k==='h3'))smoke(x+14,y-49)}
+ if(s.b.tower)flag(...offset(d.tower,0,-95),s.t,.77)
  if(s.build){
  let {x,y,done,need}=s.build;local(x,y,1,()=>{path('M-32 -2L-32 -31M30 -4L30 -39M-31 -23L31 -26M-30 -2L30 -4M-20 -1L-18 -29M25 -4L-16 -21',1.7);for(let j=0;j<done/need*6;j++)line([-31,-3-j*4,29,-4-j*4],2)})
  }
- for(let i=0;i<3;i++)deer(896+i*50+sin(s.t*.32+i)*17,197+i%2*24,.63+i*.08)
+ for(let i=0;i<3;i++)deer(d.hunt[0]-55+i*50+sin(s.t*.32+i)*17,d.hunt[1]+i%2*24,.63+i*.08)
  for(let i=0;i<4;i++)local((s.t*12+i*37+272)%1550,122+sin(s.t*.7+i)*13+i*4,.85,()=>{let v=sin(s.t*3+i)*4;path('M-12 '+(v-3)+'Q-5 -7 0 0Q4 -6 12 '+(v-4),1.7)})
  for(let p of s.people.slice().sort((a,b)=>a.y-b.y))villager(p)
- if(s.feud>s.t){local(800,478,1,()=>path('M0 -1L-2 -12M7 1L13 -6M-10 0L-17 -7',2.1))}
- if(s.ritual>s.t){for(let j=0;j<12;j++){let f=(s.t*.37+j*.33)%1;c.globalAlpha=.89-f*.8;dot(965+sin(j*32+f*4)*19,307-f*70,1.9)}c.globalAlpha=1}
- if(s.raid){let age=s.t-s.raid.at;
- for(let i=0;i<Math.min(6,s.raid.size);i++){let q=limit((age-i*.25)/9,0,1);troop(1540-q*377+Math.floor(i/3)*38,515+((i%3)-1)*(29-15*sin(q*Math.PI)),true,age>10,i)}
- if(age>10)for(let i=0;i<3;i++)local(1147,492+i*21,1,()=>{if(sin(s.t*9+i)>0)path('M0 -5v-8M4 -2l7 -6M-5 -4l-6 -5',1.9)})
- }
+ if(s.feud>s.t){local(...offset(d.square,0,-30),1,()=>path('M0 -1L-2 -12M7 1L13 -6M-10 0L-17 -7',2.1))}
+ if(s.ritual>s.t){for(let j=0;j<12;j++){let f=(s.t*.37+j*.33)%1;c.globalAlpha=.89-f*.8;dot(d.shrine[0]+sin(j*32+f*4)*19,d.shrine[1]-48-f*70,1.9)}c.globalAlpha=1}
+ if(s.raid)drawAssault(d);
  if(season()===3||s.bless==='rain'&&s.t<s.until){let snow=season()===3;
  if(snow){c.fillStyle='#e4eef52b';c.fillRect(0,0,W,H)}
  for(let i=0;i<190;i++){let x=(i*71.42+sin(i*31)*7+sin(s.t+i)*15)%W,y=(i*i*71.37+s.t*(snow?29:199))%H;c.globalAlpha=.3;if(snow)dot(x,y,1.9,'#797e82');else line([x,y,x-3,y+11],1,'#817866')}
@@ -2303,7 +2625,7 @@ function openPane(k,extra=''){
  }else if(k==='prayers'){
  name='일곱 마을의 기도';let a=world.v.filter(v=>v.pray);t=a.length?a.map(v=>row(villages[v.i],esc(v.pray.voice)+' · '+favors[v.pray.ask]+'　›','hear'+v.i)).join(''):'<p>여름과 겨울에 마을마다 제사를 올립니다.</p>'
  }else if(k==='home'){
- name=villages[chosen];let next=s.build?.key||s.goal;
+ name=villages[chosen]+' · '+estate().name;let next=s.build?.key||s.goal;
  t='<small>'+date(s.t)+'　·　'+esc(s.weather)+'　·　평온 '+s.order+'</small><p>당신은 이 마을이 섬기는 신입니다. 사람들은 스스로 살아갑니다. 마을과 주민을 눌러 살펴보고, 제단에 기도가 올라오면 응답할 수 있습니다.</p>';
  const ruler=leader(chosen);
  t+=row(esc(SIM.nm(ruler)),ruler.gen+'대 · '+ruler.age+'세'+(ruler.regent?' · 섭정':''));
@@ -2332,7 +2654,7 @@ function openPane(k,extra=''){
  if(s.until>s.t)t+='<p>'+favors[s.bless]+'의 축복이 남아 있습니다.</p>';
  t+=s.log.filter(e=>['제사','응답'].includes(e.kind)).slice(0,8).map(e=>'<div class=log><small>'+date(e.t)+'</small>'+esc(e.text)+'</div>').join('')
  }else if(k==='new'){name='새 세계 시작';t='<p>현재 일곱 마을의 주민과 연대기가 모두 사라집니다. 처음부터 시작할까요?</p>'+wide('reset','새로 시작','dark')+wide('home','돌아가기')}
- else if(k==='place'){name=extra==='farm'?'밀밭':extra==='bridge'?'동쪽 다리':buildings[extra][0];t='<p>'+(extra==='farm'?'봄과 여름에 씨를 뿌리고 가을에 거둡니다. 밭의 이삭 '+s.crops+' · 올해 수확 '+s.harvest:extra==='bridge'?'상인이 가죽과 곡식을 파는 길입니다. 침입자가 보이면 주민들이 이곳에 모입니다. 방어 성공 '+s.def+'회.':extra[0]==='h'?'한 집에 네 명이 삽니다. 봄에는 아기가 태어나고 가을에는 새 주민을 맞습니다.':effects[extra])+'</p>'+wide('home','마을 살펴보기')}
+ else if(k==='place'){name=extra==='farm'?'밀밭':extra==='bridge'?estate().entrance:buildings[extra][0];t='<p>'+(extra==='farm'?'봄과 여름에 씨를 뿌리고 가을에 거둡니다. 밭의 이삭 '+s.crops+' · 올해 수확 '+s.harvest:extra==='bridge'?'교역 수레와 원정대가 드나드는 길목입니다. 침입자가 보이면 주민들이 이곳에 모입니다. 방어 성공 '+s.def+'회.':extra[0]==='h'?'한 집에 네 명이 삽니다. 봄에는 아기가 태어나고 가을에는 새 주민을 맞습니다.':effects[extra])+'</p>'+wide('home','마을 살펴보기')}
  $('content').innerHTML='<h2>'+name+'</h2>'+t;hud()
 }
 function watch(id){hide();focus=id;zoom=1.85;follow();hud()}
@@ -2341,12 +2663,13 @@ function tap(x,y){
  if(panelName){hide();return}
  if(bare)return;
  let pt=[cx+(x-w/2)/sc/zoom,cy+(y-h/2)/sc/zoom],near=s.people.map(p=>[p.id,dist(pt,[p.x,p.y-16])]).sort((a,b)=>a[1]-b[1])[0];
- if(dist(pt,[965,328])<48)return openPane('pray');
+ const d=estate();
+ if(dist(pt,offset(d.shrine,0,-26))<45)return openPane('pray');
  if(near[1]<31)return focus===near[0]?(focus=-1,zoom=1,bound(),hud()):watch(near[0])
- if(dist(pt,[781,354])<89)return openPane('home');
- if(dist(pt,[1225,518])<60)return openPane('place','bridge');
- if(fields.some(f=>dist(pt,f)<63))return openPane('place','farm')
- for(let k of Object.keys(s.b)){let [n,x,y]=buildings[k];if(dist(pt,[x,y-29])<39)return openPane(k==='book'?'archive':'place',k)}
+ if(dist(pt,offset(d.hall,0,-54))<74)return openPane('home');
+ if(dist(pt,d.touch)<48||dist(pt,d.gate)<34)return openPane('place','bridge');
+ if(d.fields.some(f=>dist(pt,f)<63))return openPane('place','farm')
+ for(let k of Object.keys(s.b)){let [x,y]=site(k);if(dist(pt,[x,y-(k==='tower'||k==='mill'?49:25)])<(k==='tower'||k==='mill'?53:38))return openPane(k==='book'?'archive':'place',k)}
  focus=-1;zoom=1;bound();hud()
 }
 function command(k){

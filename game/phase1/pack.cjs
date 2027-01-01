@@ -5,8 +5,8 @@ const read = f => fs.readFileSync(path.resolve(__dirname, f), 'utf8');
 const engine = ['data','core','economy','politics','war','ai','view'];
 const sources = [
   ...engine.map(name => '../../sim/' + name + '.js'),
-  'js/life.js','js/realm.js','js/diplomacy.js',
-  '../js/region.js','js/atlas.js','js/art.js','js/land.js','../js/icons.js','js/ui.js'
+  'js/estates.js','js/life.js','js/realm.js','js/diplomacy.js',
+  'js/region.js','js/atlas.js','js/art.js','js/land.js','../js/icons.js','js/ui.js'
 ];
 if (require.main === module) {
   const html = read('../page.tpl')
