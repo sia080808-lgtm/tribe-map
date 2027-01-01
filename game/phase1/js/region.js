@@ -2,6 +2,7 @@ function croft(x,y,z){
  local(x,y,z,()=>{
   path('M-34 -23V-1L-5 1L35 -3V-26L-19 -42Z',2,paper);
   path('M-40 -20L-18 -53L18 -54L42 -24L-4 -20L-18 -52L-4 -21V0Z',2,paper);
+  shadeRoof('M-18 -53L18 -54L42 -24L-4 -20Z',-19,-54,42,-20);
   path('M-30 -20L-9 -2M-12 -20L-28 -2M-2 -17L14 -4M15 -18L0 -2M33 -20L17 -4M15 -21V-1',1.65);
   path('M-24 -1V-14H-15V0ZM22 -15H28V-9H22Z',1.2,ink)
  })
@@ -154,6 +155,7 @@ function lodge(x,y,z){
   path('M-48 -31L-46 -1L-7 2L46 -4L48 -35L-18 -58Z',2,paper);
   for(let j=0;j<5;j++)line([-46,-4-j*5,-7,-1-j*5,45,-7-j*5],1.2);
   path('M-57 -27L-29 -65L28 -68L55 -32L-6 -26L-29 -59L-51 -26ZM-8 -24V1M-33 0L-33 -17L-21 -18L-20 0Z',2,paper);
+  shadeRoof('M-29 -65L28 -68L55 -32L-6 -26Z',-29,-68,55,-26);
   path('M-31 -2V-16H-23V-1ZM12 -20L21 -21V-12L12 -11Z',1,ink);
   path('M-28 -56V-29M-43 -29H-12M-12 -53L1 -34M-17 -48L-7 -35M24 -28V-3L46 -30M24 -28L45 -4',1.6);
  })
@@ -190,17 +192,4 @@ function townCenter(i){
    path('M-12 0V-19Q0 -36 12 -19V0Z',1.8,ink);flag(-3,-115,s.t)
   }
  })
-}
-function drawAssault(d){
- const age=s.t-s.raid.at,[ex,ey]=d.exit,[dx,dy]=d.out;
- for(let i=0;i<Math.min(6,s.raid.size);i++){
-  const q=limit((age-i*.25)/9,0,1),side=(i%3-1)*28;
-  const [x,y]=front(d,35+Math.floor(i/3)*36,side);
-  const u=ex+(x-ex)*q,v=ey+(y-ey)*q;
-  local(u-dy*side*(1-q),v+dx*side*(1-q),1,()=>{
-   if(dx<0)c.scale(-1,1);
-   troop(0,0,true,age>10,i,undefined,armsOf(s.raid.from))
-  });
- }
- if(age>10)for(let i=0;i<3;i++)local(...front(d,14,(i-1)*23),1,()=>{if(sin(s.t*9+i)>0)path('M0 -32v-8M4 -30l7 -6M-5 -32l-6 -5',1.9)})
 }

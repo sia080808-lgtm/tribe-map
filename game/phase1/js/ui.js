@@ -19,19 +19,27 @@ function date(t){
 }
 const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 function notice(x){flash=x;flashUntil=performance.now()+3200;hud()}
-function hide(){panelName='';$('pane').hidden=true;focus=-1;save();hud()}
+function hide(){readingPane('');panelName='';$('pane').hidden=true;focus=-1;save();hud();render()}
 function duty(p){return sleeping(p)?'취침 중':p.job===8&&darkAt(clock())?'야간 순찰':jobs[p.job]}
 function hud(){
  lightHUD();
  let scope=view?'atlas':'town';
  if($('tools').dataset.scope!==scope){
  $('tools').dataset.scope=scope;
- let controls=view?[['people','people','전체 인구'],['sales','cart','교역 수레'],['wars','troop','전쟁']]:[['people','people','주민'],['food','grain','식량'],['coin','coin','금화']];
- $('stats').innerHTML=controls.map(([id,ico,title])=>button(id,ic(ico)+'<span></span>').replace('<button','<button aria-label="'+title+'"')).join('')+button('eye',ic('eye'));
- $('tools').innerHTML=view?button('atlasList',ic('map')+'영지')+button('prayer',ic('pray')+'기도')+button('network',ic('book')+'소식')+button('affairs',ic('crown')+'정무'):button('continent',ic('map')+'세계')+button('home',ic('home')+'마을')+button('prayer',ic('pray')+'기도')+button('log',ic('book'))
+ let controls=view?[['people','people','전체 인구'],['sales','cart','교역 수레'],['wars','crossed','전쟁']]:[['people','people','주민'],['food','grain','식량'],['coin','coin','금화']];
+ $('stats').innerHTML=controls.map(([id,ico,title])=>button(id,ic(ico)+'<span></span>').replace('<button','<button aria-label="'+title+'"')).join('')+button('eye',ic('eye'));$('eye').setAttribute('aria-label','지도만 보기');
+ $('tools').innerHTML=view?button('atlasList',ic('map')+'영지')+button('prayer',ic('pray')+'기도')+button('network',ic('book')+'기록')+button('affairs',ic('crown')+'정무'):button('continent',ic('map')+'세계')+button('home',ic('home')+'마을')+button('prayer',ic('pray')+'기도')+button('log',ic('book')+'기록')
  }
  const title=$('crest').querySelector('strong'),label=view?'웨일스 변경':villages[chosen];
  if(title.textContent!==label)title.textContent=label;
+ const crest=$('crest'),arm=view?-1:armsOf(chosen);
+ if(crest.dataset.mark!==String(arm)){
+  if(!crest.dataset.compass)crest.dataset.compass=crest.querySelector('svg').outerHTML;
+  crest.querySelector('svg').outerHTML=view?crest.dataset.compass:crestMark(arm);
+  crest.dataset.mark=String(arm)
+ }
+ const sub=crest.querySelector('.regionName');sub.textContent=view?'':estate().name;
+ 
  for(let [k,v] of (view?[['people',world.v.reduce((n,v)=>n+count(v),0)],['sales',world.roads.filter(r=>r.trip).length],['wars',world.roads.filter(r=>r.war).length+world.pending.length]]:[['people',pop()],['food',s.food],['coin',s.gold]]))$(k).lastElementChild.textContent=v;
  $('prayer').className=(view?world.v.some(v=>v.pray):s.pray)?'mark':'';
  $('speed').textContent=speed+'×';$('pause').innerHTML=ic((paused||panelName)?'play':'pause');
@@ -44,16 +52,16 @@ function hud(){
 function row(a,b,act=''){return '<'+(act?'button data-do="'+act+'"':'div')+' class=row><span>'+a+'</span><span>'+b+'</span></'+(act?'button':'div')+'>'}
 const wide=(a,b,c='')=>'<button class="wide '+c+'" data-do="'+a+'">'+b+'</button>';
 function openPane(k,extra=''){
- panelName=k;$('pane').hidden=false;$('pane').scrollTop=0;
+ readingPane(k);panelName=k;$('pane').hidden=false;$('pane').scrollTop=0;
  let t='',name='',b=s.b;
- if(k==='sundial'){name='야간 기록';t=nightBook()}else if(/^(affairs|sealed|agent[0-9]+|(?:rule|forces|spies)[0-6])$/.test(k)){[name,t]=legislature(k)}else if(k==='atlasList'){
+ if(k==='sundial'||k==='older'){name='야간 기록';t=watchBook(k==='older')}else if(/^(affairs|sealed|agent[0-9]+|(?:rule|forces|spies)[0-6])$/.test(k)){[name,t]=legislature(k)}else if(k==='atlasList'){
  name='일곱 영지';
  t='<small>1380년 3월 개막 · 잉글랜드 서부와 웨일스의 경계</small><p>와이강과 세번강 하구에서 영감을 얻은 가상의 일곱 영지입니다. 영주와 수비대는 같은 문장을 쓰고 주민은 지역에 따라 다른 옷을 입습니다.</p>';
  for(const h of houses){
   const i=h.i,l=leader(i);
   t+='<button class="roll" data-do="enter'+i+'"><canvas width="354" height="152" data-plate="'+i+'"></canvas><span>'+h.name+'　'+count(V(i))+'명<small>'+esc(SIM.nm(l))+'</small><small>'+h.dress+'</small></span></button>';
  }
- t+=wide('labels',atlasMode?'지도에 주민 수 표시':'지도에 특산물 재고 표시')+wide('network','교역과 전쟁 소식')+wide('new','새 세계 시작')
+ t+=wide('labels',['지도에 특산물 재고 표시','지도에 주민 수 표시','지도에 지명만 표시'][atlasMode])+wide('network','교역과 전쟁 소식')+wide('new','새 세계 시작')
  }else if(k==='network'){
  name='변경 소식';
  t='<small>교역 '+world.trades+'회 · 동맹 체결 '+world.pacts+'회 · 전투 종료 '+world.fights+'회 · 회군 '+(world.standoffs||0)+'회</small>';
@@ -110,10 +118,10 @@ function openPane(k,extra=''){
  else if(k==='place'){name=extra==='farm'?'밀밭':extra==='bridge'?estate().entrance:buildings[extra][0];t='<p>'+(extra==='farm'?'봄과 여름에 씨를 뿌리고 가을에 거둡니다. 밭의 이삭 '+s.crops+' · 올해 수확 '+s.harvest:extra==='bridge'?'교역 수레와 원정대가 드나드는 길목입니다. 침입자가 보이면 주민들이 이곳에 모입니다. 방어 성공 '+s.def+'회.':extra[0]==='h'?'한 집에 네 명이 삽니다. 봄에는 아기가 태어나고 가을에는 새 주민을 맞습니다.':effects[extra])+'</p>'+wide('home','마을 살펴보기')}
  $('content').innerHTML='<h2>'+name+'</h2>'+t;
  for(const el of $('content').querySelectorAll('[data-plate]'))insigniaCanvas(el,Number(el.dataset.plate));
- hud()
+ hud();render()
 }
 function watch(id){hide();focus=id;zoom=1.85;follow();hud()}
-function follow(){let p=s.people.find(p=>p.id===focus);if(p?.station){focus=-1;setView(true);return}if(p){cx=p.x;cy=p.y-42;bound()}else focus=-1}
+function follow(){let p=s.people.find(p=>p.id===focus);if(p)p=interpolate(p);if(p?.station){focus=-1;setView(true);return}if(p){cx=p.x;cy=p.y-42;bound()}else focus=-1}
 function tap(x,y){
  if(panelName){hide();return}
  if(bare)return;
@@ -136,7 +144,7 @@ function command(k){
  if(k==='continent')return setView(true);
  if(k.startsWith('enter'))return setView(false,+k.slice(5));
  if(k.startsWith('hear')){setView(false,+k.slice(4),false);openPane('pray');return}
- if(k==='labels'){atlasMode=1-atlasMode;hide();return}
+ if(k==='labels'){atlasMode=(atlasMode+1)%3;hide();return}
  if(view&&['crest','people'].includes(k))return openPane('atlasList');
  if(view&&['wars','sales','latest'].includes(k))return openPane('network');
  if(view&&k==='prayer')return openPane('prayers');
@@ -145,11 +153,17 @@ function command(k){
  else if(k==='pause')paused=!paused;
  else if(k==='plus'||k==='minus'){magnify(k==='plus')}
  else return openPane(({crest:'home',people:'folks',food:'home',coin:'home',prayer:'pray',latest:s.pray?'pray':'log'})[k]||k)
- hud()
+ hud();render()
 }
 function wire(){
+ $("hud").insertAdjacentHTML('beforeend','<i class="margin top"></i><i class="margin bottom"></i>');
  $('tools').innerHTML=button('home',ic('home')+'마을')+button('prayer',ic('pray')+'기도')+button('log',ic('book')+'연대기');
+ Object.assign(iconPaths,{
+  crossed:'M6 25L26 3L25 10L11 26M4 18L14 28M4 28L8 24M28 28L24 24M28 18L18 28M26 24L6 3L6 9L22 26',
+  cart:'M2 20L4 13Q7 1 17 6L23 19M3 19L26 19L31 15M3 13H20M9 11Q9 5 15 5M6 24a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M18 24a4 4 0 1 0 8 0a4 4 0 1 0 -8 0'
+ });
  $('tempo').innerHTML=button('minus',ic('minus'))+button('plus',ic('plus'))+'<i></i>'+button('speed','1×')+button('pause',ic('pause'));
+ for(const [id,name] of Object.entries({close:'닫기',minus:'축소',plus:'확대',speed:'배속',pause:'재생 또는 정지',return:'메뉴 보기'}))$(id).setAttribute('aria-label',name);
  $('close').innerHTML=ic('close');$('return').innerHTML=ic('eye');$('return').onclick=()=>command('back');
  // A tap on the map can open a sheet before Android sends its synthetic click.
  let pressed;
@@ -166,11 +180,11 @@ function loop(t){
  let elapsed=Math.min(.25,(t-now)/1000);if(elapsed<(view?.029:.039)){requestAnimationFrame(loop);return}
  now=t;let prev=s.t;
  if(!paused&&!panelName&&!document.hidden){
- acc+=elapsed*speed;while(acc>=.1){worldTick();acc-=.1}
+ acc+=elapsed*speed;while(acc>=.1){animateTick();acc-=.1}
  if(t-lastSave>4200)save();
  }
  if(focus>=0)follow();
- if(Math.floor(prev*2)!==Math.floor(s.t*2))hud()
+ if(Math.floor(prev*2)!==Math.floor(s.t*2)||main.classList.contains('moonlit')!==(darkness(clock()+acc)>.78))hud()
  if(!panelName||trans||t<500)render();
  requestAnimationFrame(loop)
 }

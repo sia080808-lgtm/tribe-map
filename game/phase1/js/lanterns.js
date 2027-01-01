@@ -49,7 +49,7 @@ function twilight(map){
   const hallLights=[[[0,-12],[-62,-43],[61,-43]],[[24,-22],[-63,-10],[88,-12]],[[24,-27],[-35,-27],[0,-15]],[[27,-27]],[[0,-124],[-44,-10]],[[21,-46]],[[0,-17],[-60,-39],[60,-39]]];
   for(const pt of hallLights[i])candle(...offset(d.hall,...pt),i===4?67:35,6,10);
   candle(...offset(d.shrine,0,-53),25,4,7);
-  for(const p of s.people)if(p.job===8&&!p.station)candle(p.x+11*(estate().out[0]||1),p.y-18,28+2*sin(t*4+p.id),4,6);
+  for(const p of s.people)if(p.job===8&&!p.station&&!(s.raid&&dist([p.x,p.y],d.gate)<102))candle(interpolate(p).x+11*(p.phase===1?estate().out[0]||estate().out[1]:p.dir||1),interpolate(p).y-18,28+2*sin(t*4+p.id),4,6);
   if(s.b.fence)for(const a of [d.walls[0][0],d.walls.at(-1).at(-1)])candle(...offset(a,0,s.b.wall?-23:-13),25,4,6);
   if(event?.i===chosen&&t-event.t<=6){
    const [x,y]=event.pt;
@@ -65,20 +65,10 @@ function timeBadge(){
  return '<svg viewBox="0 0 32 32"><path d="'+symbol+'"/></svg>'+phase
 }
 function lightHUD(){
- const d=darkness(clock());
+ const d=darkness(clock()+acc);
  main.style.setProperty('--shade',d);
- main.classList.toggle('moonlit',d>.77);
+ main.classList.toggle('moonlit',d>.78);
  if(!$('sundial'))$('date').innerHTML='<button id="sundial" aria-label="시간과 야간 기록"></button><i><b></b></i>';
  $('sundial').innerHTML=date(s.t)+'　'+timeBadge();
  $('date').querySelector('b').style.width=(dayTime(clock())/dayLength*100)+'%'
-}
-function nightBook(){
- let html='<small>'+date(clock())+'　'+hourName(clock())+'</small>';
- html+='<p>해가 지면 일손이 집으로 돌아가고 수레는 새로 출발하지 않습니다. 야경대가 성문을 지키는 동안 밀사가 움직입니다.</p>';
- html+=row('지금 잠든 주민',world.v.reduce((n,v)=>n+v.people.filter(sleeping).length,0)+'명');
- html+=row('야경·수비 근무',world.v.reduce((n,v)=>n+watchmen(v),0)+'명');
- html+='<h3>밤에 일어난 일</h3>';
- if(!world.dusk.records.length)html+='<p>아직 고요합니다.</p>';
- for(const e of world.dusk.records)html+='<button class="nightEntry" data-do="enter'+e.i+'"><small>'+date(e.t).split(' · ')[0]+'　'+villages[e.i]+' · '+e.kind+'　›</small>'+esc(e.text)+'</button>';
- return html
 }

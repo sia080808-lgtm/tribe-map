@@ -1,7 +1,8 @@
 // Atlas in pen and wash. Only terrain and buildings are cached, at twice map scale.
-let atlasPaper;
+let atlasPaper,atlasSeason=-1,groundSeason=-1;
 function drawLand(){
- if(!atlasPaper){
+ if(!atlasPaper||atlasSeason!==season()){
+  atlasSeason=season();
   atlasPaper=document.createElement('canvas');
   atlasPaper.width=aw*2;atlasPaper.height=ah*2;
   const pen=c,oldSeed=seed;
@@ -9,12 +10,13 @@ function drawLand(){
    seed=251;
    c=atlasPaper.getContext('2d');c.scale(2,2);c.lineCap=c.lineJoin='round';
    c.fillStyle=paper;c.fillRect(0,0,aw,ah);
-   landscape();
+   c.globalAlpha=.8;landscape();c.globalAlpha=1;
    settlements();
-   for(let j=0;j<18000;j++)dot(fr()*aw,fr()*ah,.25+fr()*.55,'#73552c12');
+   for(let j=0;j<5100;j++)dot(fr()*aw,fr()*ah,.25+fr()*.55,'#73552c12');
   }finally{c=pen;seed=oldSeed}
  }
  c.drawImage(atlasPaper,0,0,aw,ah);
+ currents(true);windmillAtlas();
  for(const [i,x,y] of [[0,768,373],[1,252,270],[2,870,165],[3,1467,226],[4,1207,592],[5,454,687],[6,196,459]]){
   standard(armsOf(i),x,y,.85,clock()+acc,!!conflict(i));
  }
@@ -28,7 +30,7 @@ function grove(x,y,rx,ry,n,z=1){
  for(const [a,b,k] of points.sort((a,b)=>a[1]-b[1]))pine(a,b,k)
 }
 function waterline(d,width){
- path(d,width+3,'','#5c5349');path(d,width,'','#f3f3eb');
+ path(d,width+3,'','#786e5b');path(d,width,'','#dae2dc');
 }
 function strip(x,y,z){
  local(x,y,z,()=>{
@@ -58,9 +60,9 @@ function landscape(){
  ship(1435,703,.87);ship(1549,621,1.13);
  path('M1415 574q10 -10 17 0q4 -12 15 -10M1377 595q8 -7 13 1q7 -9 14 -5',2);
  path('M1447 799l21 -7 12 -17 8 -2 9 14 16 4 9 6Q1481 806 1447 799ZM1473 794l11 -16 -2 9M1541 785l13 -13 12 10Z',1.6,paper);
- waterline('M676 115Q683 147 643 174C572 213 734 207 645 257Q565 308 718 291C838 281 789 366 868 359Q949 353 899 406Q834 461 907 496C959 534 819 582 922 616C980 645 1020 574 1058 645S1033 763 1148 750Q1210 741 1236 721',11);
+ waterline(atlasStream,11);
  waterline('M364 163Q349 232 453 226T577 271Q603 315 645 291',5);
- path('M266 710Q292 692 331 731T417 772Q445 780 412 805T324 812Q249 791 278 767T266 710Z',1.7,'#f3f3eb');
+ path('M266 710Q292 692 331 731T417 772Q445 780 412 805T324 812Q249 791 278 767T266 710Z',1.7,'#dae2dc');
  path('M294 747l27 1M318 776q13 3 24 -1t21 1M305 791l18 1M366 796l25 -1',1.4);
  for(const [x,y] of [[285,719],[301,733],[269,775],[317,810],[360,823],[415,802]])tuft(x,y,1.38);
  for(const p of [[551,157,.62],[648,143,.81],[733,124,.49],[530,198,.72],[423,208,.45],
@@ -81,7 +83,7 @@ function settlements(){
  strip(704,553,.95);strip(762,560,1.1);strip(819,565,.76);
  local(655,508,.84,()=>{
   path('M-19 0l6 -45 12 -18 12 18 8 45ZM-12 -44L13 -44M-4 0v-15h8V0Z',2.4,paper);
-  for(let k=0;k<4;k++)local(0,-43,1,()=>{c.rotate(.56+k*Math.PI/2);path('M0 0V-42H11V-14H0M1 -23H11M1 -32H11',2,paper)});dot(0,-43,4)
+
  });
  local(901,515,1,()=>{path('M-35 5Q1 -35 35 7L35 21Q1 -19 -35 19Z',2,paper);path('M-26 0v11M-16 -7V5M-5 -10V2M7 -10V3M17 -6V6M26 0v10',1.4)});
  // Iron mine and timber supports
@@ -110,4 +112,10 @@ function settlements(){
  });
  house(244,540,.61);
  for(const [x,y] of [[159,567],[197,571],[179,555],[238,565]])local(x,y,.82,()=>path('M-17 0v-15l11 -5H17V-4L6 1ZM-16 -14H6L17 -20M6 -14V0',2,paper));
+}
+function windmillAtlas(){
+ local(655,508,.84,()=>{
+ c.translate(0,-43);c.rotate(.56+millAngle(clock()+acc));
+ for(let k=0;k<4;k++)local(0,0,1,()=>{c.rotate(k*Math.PI/2);path('M0 0V-42H11V-14H0M1 -23H11M1 -32H11',2,paper)});dot(0,0,4)
+ })
 }

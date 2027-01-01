@@ -1,4 +1,4 @@
-const towns=[[768,481,772,603],[288,323,297,408],[875,220,873,295],[1384,285,1393,367],[1166,696,1115,802],[457,729,468,799],[216,523,213,620]];
+const towns=[[768,481,772,603],[288,323,297,400],[875,220,873,295],[1384,285,1393,367],[1166,696,1136,792],[457,729,478,805],[216,523,191,616]];
 const ways=[
  [[695,444],[600,423],[547,363],[447,355],[362,334]],
  [[729,422],[667,386],[695,328],[713,263],[779,241]],
@@ -13,9 +13,6 @@ const ways=[
  [[363,710],[332,671],[321,615],[282,575],[222,544]],
  [[169,462],[126,427],[136,383],[165,359],[211,342]]
 ];
-function badge(x,y,w,h,f){
- c.beginPath();c.moveTo(x-w/2,y-h/2+1);c.lineTo(x-4,y-h/2-.5);c.lineTo(x+w/2,y-h/2);c.lineTo(x+w/2-1,y+h/2-1);c.lineTo(x+9,y+h/2+.5);c.lineTo(x-w/2,y+h/2);c.closePath();c.fillStyle=f;c.fill()
-}
 const aw=1672,ah=941;
 let trans=null,groundId=-1,atlasMode=0;
 function townAt(x,y,must=false){
@@ -26,24 +23,6 @@ function townAt(x,y,must=false){
  });return k
 }
 function worldPoint(x,y){return [(x-w/2)/(sc*W/aw)+aw/2,(y-h/2)/(sc*H/ah)+ah/2]}
-function mapLabel(i){
- let [x,y,u,v]=towns[i],a=V(i),active=conflict(i),val=atlasMode?items[i]+' '+stock(a,i):count(a)+'명',main=active||i===chosen;
- let z=h<570?1.36:1;
- local(u,v,z,()=>{
- c.font='25px Book';let tx=villages[i],ww=c.measureText(tx).width;
- c.font='19px Book';let lv=c.measureText(val).width,total=ww+lv+63,left=-total/2;
- const night=darkness(clock()+acc)>.78,bg=night?'#20334a':paper,fgInk=night?'#e4eff6':ink;
- c.shadowColor=bg;c.shadowBlur=7;badge(0,0,total+5,43,bg);c.shadowBlur=0;
- if(main)badge(0,0,total,42,night?'#ffe2a8':ink);
- let fg=main?(night?'#172435':paper):fgInk;
- c.font='25px Book';c.textAlign='left';c.textBaseline='middle';c.fillStyle=fg;c.fillText(tx,left+9,0);
- line([left+ww+16,-11,left+ww+16,11],1,fg);
- local(left+ww+21,-11,.68,()=>path(iconPaths[atlasMode?marks[i]:'people'],2.05,'',fg))
- c.font='19px Book';c.fillStyle=fg;c.fillText(val,left+ww+48,.2)
- if(a.pray){local(total/2+12,0,.55,()=>{path('M0 -17Q1 -2 12 0Q2 3 0 16Q-2 3 -12 0Q-1 -3 0 -17Z',1.6,night?'#ffcd89':'#805436',night?'#ffcd89':'#805436')})}
- })
-}
-
 function atlasRender(progress=0){
  let p=progress,z=1+p*p*3.65,[x,y]=towns[chosen];
  c=ctx;c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle=paper;c.fillRect(0,0,w,h);
@@ -51,9 +30,10 @@ function atlasRender(progress=0){
  c.lineCap=c.lineJoin='round';drawLand();drawTravelers();
  for(const agent of world.politics.agents)if(clock()<agent.arrive)inkAgent(agent,...agentPoint(agent),1.12);
  twilight(true);
- if(!bare&&p<.67)for(let i=0;i<7;i++)mapLabel(i);
+ if(!bare&&p<.22)for(let i=0;i<7;i++)mapLabel(i);
 }
 function setView(map,i=chosen,animate=true){
+ main.classList.remove("reading");
  if(i==null||!world.v[i])return;
  let prev=view;chosen=i;s=V(i);view=map?1:0;zoom=1;cx=800;cy=450;focus=-1;panelName='';$('pane').hidden=true;flashUntil=0;
  if(!map&&groundId!==chosen)makeGround();
@@ -61,11 +41,14 @@ function setView(map,i=chosen,animate=true){
 }
 function render(){
  if(!world)return;
+ sc=Math.min(w/W,h/H)*(view?.96:1.035);
+ if(main.classList.contains('reading')&&!view&&zoom===1)cx=800+$('pane').offsetWidth*.44/sc;
+ else if(zoom===1)cx=800;
  if(trans){
- let p=limit((performance.now()-trans.at)/435,0,1);if(p>=1)trans=null;
+ let p=limit((performance.now()-trans.at)/575,0,1);if(p>=1)trans=null;
  else{let r=p*p*(3-2*p);if(!trans.into)r=1-r;
- if(r<.82)atlasRender(r);
- if(r>.25){c.save();c.globalAlpha=limit((r-.25)/.57,0,1);localRender(.61+.39*r);c.restore()}
+ if(r<.68)atlasRender(r);
+ if(r>.32){ctx.save();ctx.globalAlpha=smooth(.32,.68,r);localRender(.68+.32*r);ctx.restore()}
  return}
  }
  if(view)atlasRender();else localRender(1)
@@ -175,10 +158,11 @@ function travelers(r){
  }).sort((a,b)=>a.y-b.y);
 }
 function touchesJourney(r,u,v){
- return travelers(r).some(({x,y})=>Math.hypot(u-x,v-y+(r.war?17:9))<37);
+ return travelers(r).some(({x,y,dir})=>Math.hypot(u-x,v-y+(r.war?17:9))<37||(!r.war&&Math.hypot(u-x-dir*33,v-y+16)<23));
 }
 function drawCart({x,y,dir,s}){
  local(x,y,1.44,()=>{
+  carter(dir,s);
   c.scale(dir,1);
   c.save();c.translate(0,.62*sin(s*.31));c.rotate(.028*sin(s*.19));
   path('M-13 -3L-11 -12Q-2 -25 8 -12L10 -3Z',1.8,paper);
@@ -200,8 +184,8 @@ function drawTravelers(){
     c.scale(dir,1);troop(0,0,false,false,i,s*.27,armsOf(r.war.a));
    });
   }else{
-   units.forEach(({x,y},i)=>troop(x,y,!!i,true,i,undefined,armsOf(i?r.war.a:r.war.b)));
-   if(sin((clock()+acc)*10)>0)local(...journeyPoint(r),1,()=>path('M0 -42l1 -10M-6 -40l-6 -6M6 -39l7 -6',2.4))
+   units.forEach(({x,y},i)=>troop(x,y,!!i,true,0,undefined,armsOf(i?r.war.a:r.war.b)));
+   sparks(units[0].x+18,units[0].y-36,clock()+acc,0);
   }
  }
 }

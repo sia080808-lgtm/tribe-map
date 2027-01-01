@@ -20,13 +20,13 @@ function shield(i,x,y,z,dark=false){
  })
 }
 function standard(i,x,y,z,t,battle=false){
- local(x,y,z,()=>{
-  line([0,0,.7,-43],2.1);dot(0,-44,2.35);
-  const v=sin(t*2.8+i)*2.6,f=battle?'#883e2b':paper;
-  path('M1 -40 Q12 -44 24 -39 T45 '+(-40+v)+'l-7 11 6 10 Q31 -16 22 -19T1 -18Z',1.95,f);
-  device(i,13,-30,.82,battle?paper:ink);
-  if(i===2||i===5)line([28,-35,36,-34+v],1.6,battle?paper:ink)
- })
+ local(x,y,z*1.12,()=>{line([0,0,.7,-43],2.1);dot(0,-44,2.1);
+ const motion=clock()+acc,wind=gust(motion);
+ // Luff briefly at a wind reversal, with the device facing the reader.
+ const sign=wind<0?-1:1;
+ c.scale(sign*(.18+.82*smooth(0,.21,Math.abs(wind))),.97);
+ let a=Math.sin(motion*3+i)*3,b=Math.sin(motion*3+i-.9)*4;
+ path('M1 -40Q11 -44 24 '+(-40+a)+'T'+(40+Math.abs(wind)*6)+' '+(-40+b-wind*2)+'l-7 11 6 10Q31 '+(-14+b)+' 22 '+(-19+a)+'T1 -18Z',2,battle||i===armsOf(chosen)?verm:ink);local(13,-30,.8,()=>{c.scale(sign,1);device(i,0,0,1,paper)})})
 }
 function civilian(i,n){
  const alt=n%3===1;
