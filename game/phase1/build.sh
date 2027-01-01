@@ -11,7 +11,11 @@ tmp="$(mktemp -d "$root/out/build.XXXXXX")"
 trap 'rm -rf -- "$tmp"' EXIT
 cd "$tmp"
 mkdir classes dex assets
-sed 's/versionCode="3"/versionCode="21"/; s/versionName="0.3.0"/versionName="0.18.0"/' "$root/../android/AndroidManifest.xml" > AndroidManifest.xml
+sed 's/versionCode="3"/versionCode="33"/; s/versionName="0.3.0"/versionName="0.27.0"/' "$root/../android/AndroidManifest.xml" > AndroidManifest.xml
+# Default to the side-by-side edition. Original requires the original signing identity.
+if [ "${APP_VARIANT:-meadow}" = meadow ]; then
+ sed -i 's/package="game.tribemap.seven"/package="game.tribemap.meadow"/;s/name=".MapActivity"/name="game.tribemap.seven.MapActivity"/;s/label="트라이브 맵"/label="트라이브 맵 · 목장"/' AndroidManifest.xml
+fi
 cp "$root/index.html" assets/index.html
 "$bt/aapt2" compile --dir "$root/../android/res" -o compiled.zip
 "$bt/aapt2" link -I "$sdk" --manifest "$tmp/AndroidManifest.xml" -A assets -o base.apk compiled.zip
@@ -24,5 +28,5 @@ PY
 "$bt/zipalign" -f -p 4 base.apk aligned.apk
 "$bt/zipalign" -c -p 4 aligned.apk
 unzip -p aligned.apk assets/index.html | cmp - "$root/index.html"
-cp aligned.apk "$root/out/TribeMap-0.18.0-unsigned.apk"
-echo "Created out/TribeMap-0.18.0-unsigned.apk"
+cp aligned.apk "$root/out/TribeMap-0.27.0-unsigned.apk"
+echo "Created out/TribeMap-0.27.0-unsigned.apk"

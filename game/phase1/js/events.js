@@ -11,7 +11,7 @@ function depart(v,n,caravan=[]){
 }
 function settlePeople(i,n,from=-1){
   const dest=V(i);
-  if(!dest||from===i)return;
+  if(!dest||from===i||sealed(dest))return;
   const available=[...homeKeys(dest),...(dest.lodging?['hall']:[])].reduce((n,k)=>n+Math.max(0,freeBeds(dest,k)),0);
   n=Math.max(0,Math.min(n,capacity(dest)-count(dest),available));
   const caravan=[];if(from>=0)n=depart(V(from),n,caravan);
@@ -32,7 +32,8 @@ function applyFx(e){
         if(f.to>=0)settlePeople(f.to,Math.floor(lost/2));
       }else if(f.n>0)settlePeople(f.at,Math.max(1,Math.round(f.n/st.scale)),f.from);
     }else if(f.k==='ruin'&&f.frac>0){
-      const keys=Object.keys(v.b).filter(k=>k[0]!=='h'&&v.b[k]);
+      // Expanded walls use the breach and repair system, preserving the street plan.
+      const keys=Object.keys(v.b).filter(k=>k[0]!=='h'&&v.b[k]&&!(k==='wall'&&(v.fort||v.build?.upgrade)));
       const n=Math.min(keys.length,Math.floor(keys.length*f.frac));
       for(const k of keys.slice(keys.length-n))delete v.b[k];
       // Lost facilities return through the village's normal construction queue.

@@ -14,7 +14,7 @@ const ways=[
  [[169,462],[126,427],[136,383],[165,359],[211,342]]
 ];
 const aw=1672,ah=941;
-let trans=null,groundId=-1,atlasMode=0;
+let mountWatch='',trans=null,groundId=-1,atlasMode=0;
 function townAt(x,y,must=false){
  let k=-1,best=must?1.15:Infinity;
  towns.forEach(([a,b,u,v],i)=>{
@@ -27,13 +27,27 @@ function atlasRender(progress=0){
  let p=progress,z=1+p*p*3.65,[x,y]=towns[chosen];
  c=ctx;c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle=paper;c.fillRect(0,0,w,h);
  c.translate(w/2,h/2);c.scale(sc*W/aw*z,sc*H/ah*z);c.translate(-(aw/2+(x-aw/2)*p),-(ah/2+(y-ah/2)*p));
- c.lineCap=c.lineJoin='round';drawLand();atlasStock(clock()+acc);drawTravelers();
- for(const agent of world.politics.agents)if(clock()<agent.arrive)inkAgent(agent,...agentPoint(agent),1.12);
+ const watch=!p&&mapWatch?.border!=null&&travelParty(V(mapWatch.border));
+ const chase=!p&&mapWatch?.revenge!=null&&world.roads.find(r=>r.war?.id===mapWatch.revenge);
+ const rider=mountWatch&&world.politics.agents.find(o=>'relay'+o.id===mountWatch&&o.arrive>clock());
+ const cart=mountWatch&&world.roads.find(r=>'wagon'+r.id===mountWatch&&r.trip);
+ if(mountWatch&&!rider&&!cart)mountWatch='';
+ if(mountWatch){
+  const [px,py]=rider?agentPoint(rider):journeyPoint(cart);
+  c.translate(aw/2,ah/2);c.scale(3.6,3.6);c.translate(-px,-py+22)
+ }else if(watch||chase){
+  const [px,py]=chase?journeyPoint(chase):roadMark(watch.trip,clock()+acc);
+  c.translate(aw/2,ah/2);c.scale(2.38,2.38);c.translate(-limit(px,365,aw-365),-limit(py-30,201,ah-201))
+ }
+ c.lineCap=c.lineJoin='round';drawLand();atlasStock(clock()+acc);drawTravelers();frontierAtlas(clock()+acc);
+ for(const agent of world.politics.agents)if(clock()<agent.arrive){
+  if(agent.horse)workInk.courier(agent,...agentPoint(agent));else inkAgent(agent,...agentPoint(agent),1.12)
+ }
  twilight(true);
- if(!bare&&p<.22){for(let i=0;i<7;i++)mapLabel(i);drawSpotMarks()}
+ if(!mountWatch&&!chase&&!watch&&!bare&&p<.22){for(let i=0;i<7;i++)mapLabel(i);drawSpotMarks()}
 }
 function setView(map,i=chosen,animate=true,automatic=false){
- main.classList.remove("reading");
+ mountWatch='';mapWatch=null;main.classList.remove("reading");
  if(i==null||!world.v[i])return;
  let prev=view;chosen=i;s=V(i);view=map?1:0;zoom=1;cx=800;cy=450;focus=-1;panelName='';$('pane').hidden=true;flashUntil=0;
  if(!map&&groundId!==chosen)makeGround();
@@ -55,12 +69,15 @@ function render(){
  if(view)atlasRender();else localRender(1)
 }
 function spotTap(x,y){
+ if(mountWatch){mountWatch='';render();return}
  if(panelName)return hide();
  let [u,v]=worldPoint(x,y),hot=world.roads.find(r=>{
  return (r.trip||r.war)&&touchesJourney(r,u,v)
  });
+ for(const town of world.v){const party=travelParty(town);if(party&&dist([u,v],roadMark(party.trip,clock()+acc))<48)return trackBorder(town.i)}
  if(hot?.trip?.ambush&&V(hot.trip.b).incident)return followRaid(hot.trip.b);
- if(hot?.war?.field){setView(false,hot.war.b,false);return openField(hot.war)}
+ if(hot?.war?.reprisal)return patrolWatch(hot.war.id);
+ if(hot?.war?.field)return watchAction(hot.war);
  if(hot)return setView(false,(hot.trip||hot.war).b);
  for(const z of world.politics.agents)if(clock()<z.arrive){
   const [ax,ay]=agentPoint(z);
@@ -142,7 +159,7 @@ function itinerary(r){
 function progressOn(r){
  const z=r.war||r.trip;
  const f=limit((clock()+acc-z.at)/((z.reach??z.arrive??z.end)-z.at),0,1);
- const travel=f-.32*Math.sin(2*Math.PI*f)/(2*Math.PI);
+ const travel=r.trip?.held ? .84 : f-.32*Math.sin(2*Math.PI*f)/(2*Math.PI);
  const inset=r.war?27:5;
  return inset+travel*(itinerary(r).total-2*inset);
 }
@@ -185,7 +202,8 @@ function drawTravelers(){
   if(!r.trip&&!r.war)continue;
   const units=travelers(r);
   if(r.trip||units.length===1){
-   drawCart(units[0]);
+   if(r.trip?.horse)workInk.carriage({...units[0],held:r.trip.held});else drawCart(units[0]);
+   if(r.trip?.herd)r.trip.herd.forEach((h,j)=>{const m=units[0];inkBeast(m.x-m.dir*(44+j*37),m.y+6+j*7,.59,m.dir,clock()+acc+j,true,!r.trip.held)});
    if(r.trip?.ambush){
     const p=units[0];inkAgent({kind:'strike',id:2},p.x-p.dir*31,p.y+8,p.dir,1.08);
    }

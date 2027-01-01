@@ -192,3 +192,4 @@
 #main #doors:has(#battleView:not([hidden])) svg{display:none}
 #main.narrow #doors:has(#battleView:not([hidden])) #roomchapel{display:none}
 #main.tiny #doors:has(#battleView:not([hidden])) #insideHouse{display:none}
+#pane small.dispatchLine{display:block;line-height:1.55;margin:.28em 0;word-break:keep-all}

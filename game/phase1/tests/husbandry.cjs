@@ -1,0 +1,56 @@
+const {sources,read}=require('../pack.cjs');
+const assert=require('node:assert/strict');
+const code=sources.slice(0,sources.indexOf('js/region.js')).map(read).join('\n;\n');
+new Function('assert',code+'\n;'+String.raw`
+createWorld(9243);
+const go=t=>{while(clock()<t)worldTick()};
+const save=()=>encodeGame(2,0,0,true);
+const replay=t=>{const before=save();go(t);const after=save();assert(decodeGame(before));go(t);assert(save()===after,'diverged at '+t)};
+const hand=(i,id)=>V(i).people.find(p=>p.id===id);
+const base=()=>V(2).stud;
+go(4);assert.equal(hand(2,3).outwork.hit,false);
+go(8);assert.equal(base().game,0);assert(base().miss>0);
+assert.equal(hand(5,3).outwork.hit,true);
+go(12.4);assert.equal(hand(2,4).outwork.kind,'catch');assert.equal(hand(5,3).phase,2);assert(!V(5).stud.game);
+replay(16);assert.equal(hand(2,4).phase,2);assert.equal(base().trained,0);
+replay(20);assert.equal(hand(2,4).phase,3);assert.equal(base().trained,0);
+assert(V(5).stud.game&&V(5).hides);
+replay(24.8);assert.equal(base().trained,1);assert(base().pair);
+go(30);assert(base().plough&&base().freight);
+go(41);const z=world.politics.agents.find(x=>x.horse);assert(z&&z.arrive-z.at===8);
+assert(V(z.a).stud.adults.some(h=>h.id===z.horse&&h.role==='post'));
+go(99);assert(world.roads.some(r=>r.trip?.horse));
+replay(113);assert.equal(base().born,1);const foal=base().young[0].id;
+assert(!base().adults.some(h=>h.id===foal));
+go(167.2);assert(!hand(2,2).outwork.hit);const old=base().trained;
+go(171);assert.equal(base().trained,old);
+go(216);assert.equal(hand(2,2).outwork.foal,foal);replay(222);
+assert(!base().young.some(h=>h.id===foal));assert(base().adults.some(h=>h.id===foal));
+let war;while(!war&&clock()<1800){worldTick();war=world.roads.map(r=>r.war).find(w=>w?.charger&&w.field.warhorse&&w.line?.units.some(u=>u.mounted))}assert(war.charger&&war.field.warhorse&&war.line.units.some(u=>u.mounted));
+assert(!V(war.a).stud.adults.includes(war.charger));
+replay(clock()+25);
+for(let i=0;i<11000;i++){
+ worldTick();
+ const occupied=new Set();
+ for(const v of world.v){
+  assert.equal(stock(v,2),v.stud.adults.length);
+  assert(v.food>=0&&v.wood>=0&&v.stone>=0);
+  for(const h of [...v.stud.adults,...v.stud.young,...v.stud.sick]){
+   assert(!occupied.has(h.id),'duplicate '+h.id);occupied.add(h.id)
+  }
+  if(v.alarm&&!v.alarm.clear)assert(!v.people.some(p=>p.outwork&&!p.mission&&!p.rescue));
+ }
+ for(const r of world.roads)for(const h of [...(r.trip?.herd||[]),r.war?.charger].filter(Boolean)){
+  assert(!occupied.has(h.id));occupied.add(h.id)
+ }
+}
+assert(world.v.some(v=>v.stud.flour));assert(world.v.some(v=>v.stud.boards));
+createWorld();atVillage(2,()=>{
+ const n=stock(s,2);s.hunger=1;horseTurn(s);horseTurn(s);assert(!stock(s,2));assert.equal(s.stud.sick.length,n);
+ s.t+=24;s.food=90;s.hunger=0;horseTurn(s);assert.equal(stock(s,2),n);
+ const h=takeHorse(s,freeHerd(s)[0]);returnCharger({a:2,charger:h,held:true,resolved:true,id:12});
+ assert(s.stud.sick.includes(h));assert.equal(stock(s,2),n-1);
+ s.t+=48;horseTurn(s);assert.equal(stock(s,2),n)
+});
+console.log('PASS production, hunting, capture, training, foaling, military and civilian use, treatment, save continuity, 11000 ownership checks')
+`)(assert)

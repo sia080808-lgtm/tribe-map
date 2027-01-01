@@ -37,7 +37,14 @@ SIM.plan=planner;readEvents();dispatchPending();
 const z=conflict(4).war,f=z.field;
 assert(f.camp&&f.sortie&&f.engine==='stone');assert.equal(f.strikes.length,4);
 assert(z.end<=(war.start+12)*8);
-while(clock()<f.strikes[2]+.1)worldTick();
+while(clock()<f.strikes[2]+.1){
+ worldTick();
+ if(clock()>=f.start){
+  assert(b.alarm.gate&&b.alarm.closed<=clock());
+  for(const u of z.line.units)if(u.attack&&u.hp&&Math.abs(u.pt[1]-estates[4].gate[1])<=52)
+   assert(u.pt[0]<=estates[4].gate[0]-12)
+ }
+}
 assert.equal(f.hits,3);assert(!b.gap);assert(f.supplied);
 const save=encodeGame(4,0,0);
 function checkFinish(){
@@ -53,5 +60,16 @@ function checkFinish(){
  return encodeGame(4,0,0)
 }
 const result=checkFinish();assert(decodeGame(save));assert.equal(result===checkFinish(),true);
+// A wooden fence gives way sooner. Cancel subsequent launches and skip
+// siege gear entirely if the next expedition finds the opening unrepaired.
+for(const engine of ['ram','stone']){
+ createWorld();
+ const f={wall:1,engine,hits:0,breach:0,strikes:[.1,.2,.3,.4,.5]};
+ const z={field:f,a:0,b:4};
+ for(let j=0;j<6;j++){worldTick();pressure(z)}
+ assert(f.breach&&V(4).gap);
+ assert.equal(f.hits,engine==='ram'?3:2);assert.equal(f.strikes.length,f.hits);
+ assert.equal(outfit(V(0),V(4),{a:'storm',walls:1},false,true).wall,0)
+}
 console.log('PASS seven covert routes, tiers, night raid, stone impacts, paid repair, single result and save replay');
 `)(assert)

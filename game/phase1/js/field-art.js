@@ -7,7 +7,7 @@ function lineOfBattle(z,t){
  const raise=f.camp?smooth(6,14,age):0;
  const assault=smooth(0,10,charge),end=t-z.end;
  const retreat=smooth(0,4,end);
- const strike=f.strikes.find(q=>q>=t-1.5);
+ const strike=f.strikes.find(q=>q>=t-1.5&&(!f.breach||q<=f.breach+.001));
  const impact=t-(strike??-100);
  const fallen=f.breach&&t>=f.breach;
  const melee=charge>=9.7&&end<0;
@@ -45,9 +45,10 @@ function formation(z,t,b,j){
  const y=tween(169+approach*44+row*19,268+row*43-lane*2,travel);
  return {x,y,homeX,scale:.6+.18*approach+.22*travel,travel,rush,rear,going:travel<1||rush>0&&rush<1||b.retreat>0,engaged:lane===0&&(b.melee||b.out>=3.65&&b.out<5)}
 }
-function fieldSoldier(i,dark,t,j,walking,fighting,back=false,ranged=false,ride=false,heavy=false){
+function fieldSoldier(i,dark,t,j,walking,fighting,back=false,ranged=false,ride=false,heavy=false,action){
  const coat=dark?ink:paper,trim=dark?paper:ink;
- const kind=companies[i][3],beat=exchangeBeat(t,j),swing=dark===!!(Math.floor(t*.82+j*.367)%2);
+ const live=Number.isFinite(action);
+ const kind=companies[i][3],beat=live?exchangeBeat(Math.min(.99,action*1.1)/.82,0):exchangeBeat(t,j),swing=live||dark===!!(Math.floor(t*.82+j*.367)%2);
  const gait=t*(walking?10:3)+j*1.71,step=walking?sin(gait):0;
  const draw=swing?beat.thrust:beat.recoil;
  if(ride)inkBeast(0,0,.92,dark!==back?-1:1,t,true,walking,true);
@@ -105,13 +106,13 @@ function throwingArm(t,b){
   c.rotate(angle);
   path('M-26 -3H70L72 2L-25 4Z',2.2,paper);
   local(-21,0,1,()=>{c.rotate(-angle);path('M0 0L-10 15H10ZM-12 15H12L9 33H-10Z',2,paper);line([-9,21,10,21],1.6)});
-  if(a< -1.62||a>1.05)dot(68,0,7);
+  if(!b.fallen&&(a< -1.62||a>1.05))dot(68,0,7);
   dot(0,0,5);dot(0,0,2,paper)
  });
  for(const x of [-37,34])siegeWheel(x,-12,11,b.age<9?b.age*3:27)
 }
 function batteringRam(b){
- const angle=b.charge<5?0:(b.charge-6)*Math.PI*2/1.65;
+ const angle=b.fallen||b.charge<5?0:(b.charge-6)*Math.PI*2/1.65;
  const x=-13*cos(angle);
  path('M-40 -12H42L35 -54H-29ZM-49 -53L-36 -72H39L50 -53Z',2.25,paper);
  for(let i=-34;i<40;i+=12)line([i,-55,i+7,-69],1.3);
@@ -235,49 +236,6 @@ function siegePanorama(z,t){
   }
  }
  return b
-}
-// At estate scale, compress the field along the outward normal. The open
-// ground in the full view always has defenders on the left.
-function frontier(d,z,layer,visible){
- const t=clock()+acc,b=lineOfBattle(z,t),f=z.field;
- const L=dist(d.gate,d.exit),orient=d.out[0]||d.out[1];
- const point=(x,y)=>{
-  const u=x<200?(x-200)*.42:(x-200)*(L-12)/800;
-  let side=(y-282)*(d.out[0]?.91:1.37);
-  if(d.i===0)side*=.25+.75*smooth(0,70,Math.abs(u-125));
-  if(d.i===5)side*=.46;
-  return front(d,u,side)
- };
- function addUnit(x,y,scale,draw){
-  const [u,v]=point(x,y);
-  if(!visible(u,v,96,116))return;
-  layer(v+1,()=>local(u,v,scale,()=>{if(orient<0)c.scale(-1,1);draw()}))
- }
- if(b.raise){
-  for(const [i,x] of [876,704].entries())addUnit(x,198,.98,()=>inkTent(0,0,b.raise));
-  addUnit(803,216,.63,()=>smallFlame(0,0,1,t))
- }
- if(f.engine==='stone'){
-  const x=tween(1108,534,smooth(.5,9,b.age));
-  addUnit(x,227,.69,()=>throwingArm(t,b));
-  if(b.impact>=-1.62&&b.impact<0)layer(1200,()=>{
-   const A=point(x,227),B=point(195,264);
-   missile(A[0]-27*orient,A[1]-75,B[0],B[1]-26,1+b.impact/1.62,85,5)
-  })
- }
- if(f.engine==='ram')addUnit(tween(1080,660,smooth(1,9,b.age))-387*smooth(-1,6,b.charge),281,.61,()=>batteringRam(b));
- if(b.arch){
-  const A=point(175,241),B=point(651,265);
-  layer(1200,()=>missile(A[0],A[1]-38,B[0],B[1]-6,(t*.82+.44)%1,58,0))
- }
- const ruse=z.plan?.a==='ruse';
- if(ruse&&b.retreat===0)addUnit(tween(974,509,smooth(0,9,b.age)),276,.81,()=>hayWagon(-1,t*22));
- for(let j=0;j<Math.min(z.n,d.out[0]?6:4);j++){
-  const p=formation(z,t,b,j),k=Math.floor(j/2),y=p.y+((j%2)*2-1)*k*10;
-  if(j<2)addUnit(p.homeX,268+43*(j%2),.96,()=>fieldSoldier(z.b,false,t,j,b.age<7||b.sortie>0||!!b.retreat,p.engaged,b.out>4.9&&b.out<9||b.retreat&&!z.held));
-  if(ruse&&b.charge<j*.35)continue;
-  addUnit(p.x+k*29,y,.95,()=>fieldSoldier(z.a,true,t,j,p.going,p.engaged,b.retreat&&z.held,[3,4,5].includes(z.a)&&b.arch&&!p.going,f.warhorse&&j===0,f.heavy))
- }
 }
 let fieldWatch=null;
 function openField(z){

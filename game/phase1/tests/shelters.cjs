@@ -12,7 +12,7 @@ const {pathToFileURL}=require('node:url');
    await p.locator('[data-do="room'+key+'"]:visible').first().tap({timeout:3000});
    assert.equal(await ev('activeRoom().dataset.key'),key)
   };
-  await ev("while(clock()<32)animateTick();setView(false,3,false);command('roomh1')");
+  await ev("paused=true;acc=0;createWorld();while(clock()<31)animateTick();setView(false,3,false);command('roomh1')");
   assert.equal(await ev("roomLife('h1',clock()).people.length"),0);
   assert.equal(await ev("roomLife('hall',clock()).people.length"),1);
   await tap('hall');await tap('housing');

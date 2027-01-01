@@ -74,7 +74,7 @@ function inkAction(d,part,layer,at,fade,factor){
   line([-4,-10+6*bend,-5-10*bend,0,0,0,7,-10+6*bend,9,0,13,0],2.65);
   c.translate(0,5*bend);c.rotate(.48*bend);
   civilian(home,1);
-  if(b.who==='lord'){path('M-9 -34L-11 -43L-4 -38L1 -44L5 -38L10 -42L9 -34Z',1.6,paper);shield(home,-8,-16,.58)}
+  if(b.who==='lord')shield(home,-8,-16,.58);
   line([6,-19,15,-17,22,-22-5*bend],2.1)
  });
  else if(k==='banner')draw(()=>{
@@ -90,14 +90,14 @@ function inkAction(d,part,layer,at,fade,factor){
  else if(k==='mourn'){
   const track=sceneTrack(d,part,scenePlaces(d)),pos=track.total-Math.min(112,track.total)*(1-q);
   const [u,v,f]=track.point(pos);
-  if(!sceneLevel(d.i,[u,v],factor))return true;
-  layer(v,()=>local(u,v,1,()=>{
+  if(!layer.actors&&!sceneLevel(d.i,[u,v],factor))return true;
+  onStreet(layer,"funeral",u,v,()=>local(u,v,1,()=>{
    c.globalAlpha*=fade;c.scale(f,1);
    for(const j of [-1,1])villager({x:19*j,y:0,job:9,id:j+4,dir:1,phase:0,home:d.i,child:0});
    c.translate(0,1.2*sin(t*6));
    path('M-26 -22L-21 -28L12 -29L26 -23L25 -13H-25Z',2,paper);
    path('M-25 -22H25M-4 -18H5M0 -21V-14',1.7)
-  }))
+  }),{left:32,right:32})
  }
  else if(k==='murmur'&&b.at==='square')draw(()=>wellMeeting(3,t,q));
  else return otherAction(k,q,t,a,home,draw);
@@ -111,51 +111,22 @@ function stageHint(d){
  return (spot?.k==='brewing'&&list.find(b=>b.at===d.i&&b.k===spot.what))||
   list.find(b=>b.at===d.i||b.from===d.i);
 }
-function stageWarning(d,layer,factor,mix){
- if(!mix)return;
- const warn=stageHint(d);
- if(!warn)return;
- const {k,pct,from}=warn,t=clock()+acc,night=darkAt(t),arm=armsOf(chosen);
- const [x,y]=scenePlaces(d)[warningSite(k)];
- if(sceneLevel(chosen,[x,y],factor)!==2)return;
- layer(y+2,()=>local(x,y,1,()=>{
-  c.globalAlpha*=mix;
-  const folk=(u,v,id,dir=1,move=false)=>villager({x:u,y:v,job:9,id,dir,phase:move?0:1,home:d.i,child:0});
-  if(k==='revolt'){
-   if(night)wellMeeting(2+Math.floor(pct/45),t,1);
-   else{folk(-14,0,1);folk(14,0,2,-1)}
-  }else if(k==='hunger'){
-   for(let i=0;i<2+Math.floor(pct/35);i++)folk(-i*19,i*9,i+1);
-   path('M5 -16Q12 -8 19 -16Z',1.9,paper)
-  }else if(k==='war'){
-   troop(0,0,false,false,0,t*4,arm,'watch');
-   if(from===chosen)drawCart({x:-45,y:4,dir:1,s:0})
-  }else if(k==='creed'||k==='succession'){
-   folk(-18+6*sin(t),2,1,1,true);folk(13,0,2,-1);
-   if(night)path('M1 -26L-5 -20V-9H5V-20ZM-4 -20H4M-9 -22L-14 -25M9 -22L13 -26M0 -29V-34',1.8,paper)
-  }else if(k==='return')inkTent(0,0,1);
-  else if(k==='league'||k==='default'){
-   const u=k==='league'?sin(t*.7)*31:0;
-   folk(u,0,3,1,k==='league');
-   local(u+10,-21,1,()=>path('M-6 0H6V8H-6ZM-6 0L0 5L6 0',1.6,paper))
-  }
- }))
-}
-function familyActors(d,part,layer,factor,mix){
+function familyActors(d,part,layer,factor){
  const [x,y]=part.pt,q=part.q,t=clock()+acc;
- if(!sceneLevel(chosen,part.pt,factor))return;
+ if(!layer.actors&&!sceneLevel(chosen,part.pt,factor))return;
  if(part.kind==='farewell'){
-  paintActors(d,{...part,beat:{k:'mourn',who:'folk',at:'church'}},layer,factor,zoom<1.6?1:2);
+  paintActors(d,{...part,beat:{k:'mourn',who:'folk',at:'church'}},layer,factor,2);
   return
  }
- layer(y+4,()=>local(x,y,1,()=>{
+ const center=x+(part.kind==='walk'?(q-.5)*104:0);
+ onStreet(layer,"family",center,y,()=>local(x,y,1,()=>{
   c.globalAlpha*=smooth(0,.08,q)*(1-smooth(.90,1,q));
   const gap=part.kind==='birth'?22:part.kind==='wedding'?16+37*(1-smooth(.08,.58,q)):18;
   if(part.kind==='walk')c.translate((q-.5)*104,0);
   for(const [p,side] of [[part.a,-1],[part.b,1]])if(p){
-   if(side===1)c.globalAlpha*=.4+.6*mix;
+
    const walking=part.kind==='walk'||part.kind==='wedding'&&q<.52;
-   if(walking)villager({...p,job:9,phase:0,dir:part.kind==='walk'?1:-side,x:side*gap,y:side*2});
+   if(walking)villager({...p,outwork:null,job:9,phase:0,dir:part.kind==='walk'?1:-side,x:side*gap,y:side*2});
    else likeness(p,side*gap,0,1,t,side===1)
   }
   if(part.kind==='birth'){
@@ -164,5 +135,5 @@ function familyActors(d,part,layer,factor,mix){
   }else if(part.kind==='wedding'&&q>.52){
    path('M-4 -43L-9 -49M0 -46V-54M5 -43L11 -48',1.9)
   }
- }))
+ }),{left:part.kind==='wedding'?66:34,right:part.kind==='wedding'?66:34,priority:1})
 }

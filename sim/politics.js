@@ -423,7 +423,7 @@ SIM.living = (st, p) => {
   const ways = st.adj[p.id], top = SIM.top(st, l), open = ways.length ? ways.filter(({ to }) => { const o = SIM.top(st, st.lords[st.prov[to].owner]), K = st.tr[SIM.key(top.id, o.id)] || {}; return o.id == top.id || !(K.embargo || SIM.hostile(st, top.id, o.id) || st.prov[to].waste); }).length / ways.length : 0;
   const res = ['iron', 'salt', 'stone', 'herb', 'vine', 'spice'].filter(k => p.res[k]).length, ruin = (1 - p.dev * .5) * (p.waste ? .1 : 1);
   const by = {
-    field: p.cleared * rot * T.fert * (p.fertMod || 1) * (1 + .06 * p.bld.mill) * (l.tech.heavyPlough && (p.ter == 'plain' || p.ter == 'river') ? 1.1 : 1) * .21 * u,
+    field: (p.district||0) + p.cleared * rot * T.fert * (p.fertMod || 1) * (1 + .06 * p.bld.mill) * (l.tech.heavyPlough && (p.ter == 'plain' || p.ter == 'river') ? 1.1 : 1) * .21 * u,
     flock: (p.sheep * .02 + p.horses * .015) * u,
     fish: T.fish * 5 * (1 + .35 * (p.boats || 0)) * u,
     wood: (p.wood * .03 + p.pigs * .02) * u,

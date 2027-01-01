@@ -51,9 +51,9 @@ function planMission(v){
 }
 function launchAgent(pick){
  const {a,b,kind,relation}=pick,v=V(a),q=v.council,t=V(b).council;
- const months=a===2&&stock(v,2)>0?1:2;
+ const horse=reserveHorse(v,'post',clock()+8),months=horse?1:2;
  const id=++world.politics.serial;
- const z={...pick,id,name:givenName(a,id+15),at:clock(),arrive:clock()+months*8,end:clock()+(months+1)*8,
+ const z={...pick,id,horse,name:givenName(a,id+15),at:clock(),arrive:clock()+months*8,end:clock()+(months+1)*8,
   source:holder(a),target:holder(b)};
  planApproach(z);
  world.politics.agents.push(z);

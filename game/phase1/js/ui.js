@@ -20,13 +20,18 @@ function date(t){
 const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 function notice(x){flash=x;flashUntil=performance.now()+3200;hud()}
 function hide(){readingPane('');director.last=performance.now();panelName='';$('pane').hidden=true;focus=-1;save();hud();render()}
-function duty(p){if(p.rescue)return p.rescue;if(postOf(p))return atPost(p)?jobs[p.job]:'출근 중';if(inChapel(p))return '예배 중';if(p.job===7&&p.phase===0)return '예배당 가는 길';if(s.damage?.[p.house]&&p.job===15)return returned(p)?sleeping(p)?'취침 중':'피난 중':'대피 중';return indoors(s,p)?roomDuty(s,p,s.t):p.job===8&&darkAt(clock())?'야간 순찰':jobs[p.job]}
+function duty(p){if(p.rescue)return p.rescue;if(p.job===4)return workInk.duty(p);if(p.outwork&&p.job===p.outwork.job)return workInk.duty(p);if(postOf(p))return atPost(p)?jobs[p.job]:'출근 중';if(inChapel(p))return '예배 중';if(p.job===7&&p.phase===0)return '예배당 가는 길';if(s.damage?.[p.house]&&p.job===15)return returned(p)?sleeping(p)?'취침 중':'피난 중':'대피 중';return indoors(s,p)?roomDuty(s,p,s.t):p.job===8&&darkAt(clock())?'야간 순찰':jobs[p.job]}
 function hud(){
  lightHUD();
  $('doors').hidden=!!view;
- $('battleView').hidden=view||!conflict(chosen)?.war?.field;
+ const repairing=!view&&recoveryShot(s);
+ $('battleView').hidden=!!view||(!s.rising&&!s.occupation&&!repairing&&!conflict(chosen)?.war?.field);
+ $('battleView').textContent=s.rising?s.rising.restore?'탈환':'봉기':s.occupation?'점령':repairing?'복구':'전장';
  $('event').classList.toggle('quietTown',!view);
- $('watchRaid').hidden=view||!publicScene(s,clock()+acc);
+ const care=!view&&!s.alarm?.inner&&nearbyCare();
+ const flight=!view&&s.alarm&&!care&&s.people.some(p=>p.flight);
+ $('watchRaid').hidden=view||!flight&&!care&&!publicScene(s,clock()+acc);
+ $('watchRaid').textContent=care?careLabel(care,clock()):flight?'피난':'현장';
  
  let scope=view?'atlas':'town';
  if($('tools').dataset.scope!==scope){
@@ -52,7 +57,8 @@ function hud(){
  let detail=focus>=0?s.people.find(p=>p.id===focus):null;
  let war=conflict(chosen)?.war;
  let latest=world.news.find(o=>o.major&&clock()-o.t<7)||world.news.find(o=>o.kind!=='교역'&&clock()-o.t<7)||world.news[0];
- let msg=detail?detail.name+' · '+duty(detail)+'　'+(atPost(detail)?roomNames[postOf(detail)]:inChapel(detail)?'예배당':indoors(s,detail)?placeName(staying(s,detail)):detail.mission?villages[world.roads[detail.route].war?.b??partner(world.roads[detail.route],chosen)]+' 방면':detail.phase===2?'돌아오는 길':detail.phase===1?'일하는 중':'이동 중'):performance.now()<flashUntil?flash:view?(latest?.text||'수레나 군대를 누르면 목적지로 이동합니다.'):s.raid?villages[s.raid.from]+' · '+(tactics[s.raid.plan?.a]||'침공')+'　수비 '+defense()+' / 공격 '+s.raid.size:war?villages[war.a]+' 군대 · '+campaignLabel(war):s.log[0]?.text;
+ let msg=detail?detail.name+' · '+duty(detail)+'　'+(detail.flight?'':atPost(detail)?roomNames[postOf(detail)]:inChapel(detail)?'예배당':indoors(s,detail)?placeName(staying(s,detail)):detail.mission?villages[world.roads[detail.route].war?.b??partner(world.roads[detail.route],chosen)]+' 방면':detail.phase===2?'돌아오는 길':detail.phase===1||detail.phase===3?'일하는 중':'이동 중'):performance.now()<flashUntil?flash:view?(latest?.text||'수레나 군대를 누르면 목적지로 이동합니다.'):s.raid?villages[s.raid.from]+' · '+(tactics[s.raid.plan?.a]||'침공')+'　수비 '+defense()+' / 공격 '+s.raid.size:war?villages[war.a]+' 군대 · '+campaignLabel(war):s.log[0]?.text;
+ if(!view&&!detail&&s.alarm)msg=flightSummary();
  if(!$('latest'))$('event').innerHTML=button('latest','');$('latest').textContent=msg
 }
 function row(a,b,act=''){return '<'+(act?'button data-do="'+act+'"':'div')+' class=row><span>'+a+'</span><span>'+b+'</span></'+(act?'button':'div')+'>'}
@@ -85,12 +91,16 @@ function openPane(k,extra=''){
  $('pane').classList.toggle('book',['room','bio','fashion','folks'].includes(k)||k==='home'&&extra==='hall');$('pane').hidden=false;$('pane').scrollTop=0;
  let t='',name='',b=s.b;
  if(k==='room'||k==='home'&&extra==='hall')[name,t]=roomShelf(extra);
+ else if(k==='intervention'){name='군사 지원과 보복전';t=aidLedger()}
+ else if(k==='frontier'){name='망명 · 구원 · 봉기';t=frontierPanel()}
  else if(k==='bio')[name,t]=personalPage(extra);
  else if(k==='fashion')[name,t]=fashionPage();
  else if(k==='sundial'||k==='older'){name='야간 기록';t=watchBook(k==='older')}else if(/^(affairs|sealed|agent[0-9]+|(?:rule|forces|spies)[0-6])$/.test(k)){[name,t]=legislature(k)}else if(k==='atlasList'){
  name='일곱 영지';
+ 
  t='<small>1380년 3월 개막 · 잉글랜드 서부와 웨일스의 경계</small><p>와이강과 세번강 하구에서 영감을 얻은 가상의 일곱 영지입니다. 영주와 수비대는 같은 문장을 쓰고 주민은 지역에 따라 다른 옷을 입습니다.</p>';
  t+=button('directorToggle',director.enabled?'감독 카메라 끄기':'감독 카메라 켜기')+'<small>20초 동안 손을 떼면 볼 만한 곳을 찾아갑니다. 화면을 만지면 멈춥니다.</small>';
+ t+=realmReport();
  for(const h of houses){
   const i=h.i,l=leader(i);
   t+='<button class="roll" data-do="enter'+i+'"><canvas width="354" height="152" data-plate="'+i+'"></canvas><span>'+h.name+'　'+(ruinLabel(V(i))||count(V(i))+'명')+'<small>'+esc(SIM.nm(l))+'</small><small>'+h.dress+'</small></span></button>';
@@ -100,15 +110,17 @@ function openPane(k,extra=''){
  name='일곱 마을 소식';
  t='<small>교역 '+world.trades+'회 · 동맹 '+world.pacts+'회 · 끝난 싸움 '+world.fights+'회 · 싸우지 않고 돌아온 횟수 '+(world.standoffs||0)+'회</small>';
  t+='<p>'+esc(SIM.WX[st.wx.type].n)+' · 수레나 군대를 누르면 목적지로 이동합니다.</p>';
- t+=wide('fieldSample','공성전 미리 보기');
+ t+=wide('intervention','군사 지원과 보복전')+wide('frontier','망명 · 구원 · 봉기')+warMenu()+wide('fieldSample','공성전 미리 보기');
  for(const e of world.pending)t+=row(e.route.map(i=>villages[i]).join(' → '),(e.plan?.battle===false?'들판 습격':'출정 준비')+'　›','enter'+e.target);
  for(const r of world.roads.filter(r=>r.war||r.trip)){
   const z=r.war||r.trip,heading=(z.route||[z.a,z.b]).map(i=>villages[i]).join(' → ');
-  const desc=r.war?campaignLabel(z):items[z.g]+' '+z.n+' · '+Math.ceil(z.end-s.t)+'초';
+  const desc=r.war?(z.reprisal?'보복전 · ':'')+campaignLabel(z):z.held?'성 밖 대기 중':items[z.g]+' '+z.n+' · '+Math.ceil(z.end-s.t)+'초';
   t+=row(heading,desc+'　›',(z.field?'battle':'enter')+z.b);
+  if(z.field&&V(z.b).alarm)t+=row('주민 피난 · 식량 '+V(z.b).food,'따라가기　›','evTown'+z.b);
   if(z.field)t+='<small>'+companies[z.a][0]+' · '+engines[z.field.engine]+(z.field.price.some(Boolean)?'　'+costLine(z.field.price):'')+'</small>';
   if(z.plan)t+=planDetails(z)
  }
+ for(const v of world.v)if(v.occupation||recoveryShot(v))t+=row(villages[v.i],(v.occupation?'점령과 철수':'전후 복구')+'　›','battle'+v.i);
  t+=wide('sundial','야간 기록')+wide('affairs','영지 정무 · 밀서와 판결')+'<h3>동맹과 통치</h3>';
  t+=relationList();
  for(const bond of world.bonds)t+=row(villages[bond.a]+' · '+villages[bond.b],bond.married?'혼인 동맹':'방어 동맹');
@@ -124,6 +136,14 @@ function openPane(k,extra=''){
  const h=houses[chosen],lord=houses[armsOf(chosen)];
  t='<small>'+h.en+'　·　'+estate().name+'　·　'+esc(s.weather)+'　·　평온 '+s.order+'</small>';
  t+='<div class="roll"><canvas width="354" height="152" data-plate="'+chosen+'"></canvas><span>'+lord.device+' 문장<small>'+h.dress+'</small><small>통치자 · 주민 · 수비대</small></span></div>';
+ t+=alarmPanel()+townReport(s)+fortReport(s);
+ if(s.marchland||s.lastRising||s.lastAppeal||pleaAt(s))t+=wide('frontier','망명 · 구원 · 봉기');
+ const wounds=(world.aid||[]).filter(e=>e.home===chosen);
+ if(wounds.length||s.fallen){
+  t+=row('다친 주민 '+wounds.filter(e=>!e.dead).length+'명','전사한 주민 '+(s.fallen||0)+'명');
+  for(const e of wounds)t+=row(esc(e.name),careLabel(e,clock())+'　›','care'+e.war+'/'+e.uid)
+ }
+ t+=row('생산과 목장','작업 · 말 따라보기　›','husbandry');
  t+=row('집과 살림',s.relief?'피난처와 수리비　›':'잠자리와 공사비　›','roomhousing');
  t+=row('성 안 보기','주인과 무기고　›','roomhall')+row('옷과 장신구','유행 살펴보기　›','fashion');
  t+=row('영지 정무','평의회 · 경비 · 첩보　›','rule'+chosen);
@@ -136,11 +156,12 @@ function openPane(k,extra=''){
  let front=conflict(chosen)?.war;
  if(front)t+=row('전쟁',villages[partner(front,chosen)]+' · '+front.reason)+planDetails(front);
  t+=wide('network','다른 마을과의 교역 · 전쟁');
- t+='<h3>창고</h3><p>'+[1,2,4,5].map(g=>items[g]+' '+stock(s,g)).join('　')+'</p><small>철은 공격과 방어에, 말은 원정에 쓰입니다. 소금은 한 계절 식량 소비를 3 줄이고 약초는 평온을 8 높입니다. 대장간이 있으면 원정 때 나무와 돌로 공성 장비를 만듭니다.</small>';
+ t+='<h3>창고</h3><p>'+[1,2,4,5].map(g=>items[g]+' '+stock(s,g)).join('　')+'</p><small>철은 공격과 방어에, 말은 밭일과 운송, 밀사 파견과 원정에 쓰입니다. 소금은 한 계절 식량 소비를 3 줄이고 약초는 평온을 8 높입니다. 대장간이 있으면 원정 때 나무와 돌로 공성 장비를 만듭니다.</small>';
  t+='<p>계절마다 주민 수만큼 식량을 먹고, 겨울을 날 때는 약 1.45배와 땔감을 씁니다. 세금은 주민 다섯 명당 금화 1입니다. 돌 성벽을 유지하려면 매년 금화 8이 듭니다.</p>';
- if(next&&!ruins.has(s)){let [label,x,y,w,r,g]=buildings[next];t+='<h3>'+label+(s.build?' 공사 중':' 건축 준비')+'</h3><p>'+(s.build?'공정 '+s.build.done+' / '+s.build.need:'필요한 자재　나무 '+w+' · 돌 '+r+' · 금화 '+g)+'</p>'}
+ if(next&&!s.build?.yard&&!s.build?.upgrade&&!ruins.has(s)){let [label,x,y,w,r,g]=buildings[next];t+='<h3>'+label+(s.build?' 공사 중':' 건축 준비')+'</h3><p>'+(s.build?'공정 '+s.build.done+' / '+s.build.need:'필요한 자재　나무 '+w+' · 돌 '+r+' · 금화 '+g)+'</p>'}
  t+='<h3>마을 시설</h3><p>민가 '+houseCount(s)+'채 · '+(Object.keys(b).filter(j=>j[0]!=='h').map(j=>buildings[j][0]).join(' · ')||'성채 · 예배당')+'</p>'+wide('archive','기술과 기록')+wide('continent','세계 지도 보기')
  t+=wide('workplaces','일터 안 보기')
+ }else if(k==='husbandry'){name='생산과 목장';t=workInk.panel()
  }else if(k==='workplaces'){name='마을의 일터';t=shopIndex()
  }else if(k==='folks'){
  [name,t]=residentsPage();
@@ -167,21 +188,28 @@ function openPane(k,extra=''){
  hud();render()
 }
 function watch(id){hide();focus=id;zoom=1.85;follow();hud()}
-function follow(){let p=s.people.find(p=>p.id===focus);if(p&&atPost(p)){[cx,cy]=shopSite(s,postOf(p));cy-=44;bound();return}if(p&&inChapel(p)){[cx,cy]=estate().shrine;cy-=44;bound();return}if(p&&indoors(s,p)){[cx,cy]=doorOf(s,p);cy-=44;bound();return}if(p)p=interpolate(p);if(p?.station){focus=-1;setView(true);return}if(p){cx=p.x;cy=p.y-42;bound()}else focus=-1}
+function follow(){let p=s.people.find(p=>p.id===focus);if(p&&atPost(p)){[cx,cy]=shopSite(s,postOf(p));cy-=44;bound();return}if(p&&inChapel(p)){[cx,cy]=estate().shrine;cy-=44;bound();return}if(p&&indoors(s,p)){[cx,cy]=doorOf(s,p);cy-=44;bound();return}if(p)p=shownResident(p);if(p?.station){focus=-1;setView(true);return}if(p){cx=p.x;cy=p.y-42;bound()}else focus=-1}
 function tap(x,y){
  if(panelName){hide();return}
  if(bare)return;
- let pt=[cx+(x-w/2)/sc/zoom,cy+(y-h/2)/sc/zoom],near=s.people.filter(p=>!p.station&&!atPost(p)&&!inChapel(p)&&!indoors(s,p)).map(p=>[p.id,dist(pt,[p.x,p.y-16])]).sort((a,b)=>a[1]-b[1])[0];
+ let pt=[cx+(x-w/2)/sc/zoom,cy+(y-h/2)/sc/zoom],near=s.people.filter(p=>!p.station&&!p.flight?.inside&&!atPost(p)&&!inChapel(p)&&!indoors(s,p)).map(p=>shownResident(p)).map(p=>[p.id,dist(pt,[p.x,p.y-16])]).sort((a,b)=>a[1]-b[1])[0];
  const d=estate();
+ const patient=world.aid?.find(e=>tendingIn(e,clock())===chosen&&dist(pt,streetPoint(e,...aidSite(aidLayout(e),clock())))<42);
+ if(patient)return watchAction(null,patient);
+ const z=conflict(chosen)?.war;
+ if(s.rising?.line.units.some(u=>u.hp&&dist(pt,offset(streetPoint(u,...u.pt),0,-21))<30))return trackBorder(chosen);
+ if(z?.b===chosen&&z.field){
+  const hit=z.line?.units.filter(u=>u.hp&&u.enter<=clock()&&dist(pt,offset(streetPoint(u,...u.pt),0,-21))<27)
+   .sort((a,b)=>dist(pt,offset(streetPoint(a,...a.pt),0,-21))-dist(pt,offset(streetPoint(b,...b.pt),0,-21)))[0];
+  if(hit)return watchAction(z,null,hit.uid);
+  if(dist(pt,d.gate)<72)return command('battleView')
+ }
  for(const k of camps(s))if(dist(pt,offset(tentSite(s,k),0,-16))<32)return openPane('room',k);
- if(conflict(chosen)?.war?.b===chosen&&conflict(chosen).war.field&&dist(pt,d.gate)<72)return command('battleView');
  if(dist(pt,offset(d.hall,0,-54))<70)return openPane('home','hall');
  for(const k of homeKeys(s))if(dist(pt,offset(site(k),0,-29))<36)return openPane('room',k);
- if(!darkAt(clock())&&leader(chosen).seat===chosen&&dist(pt,offset(stewardPosition(d),0,-25))<25)return openPane('home');
  if(dist(pt,offset(d.shrine,0,-30))<48)return openPane('room','chapel');
  const shop=shopHit(pt);if(shop)return openPane('room',shop);
  if(near&&near[1]<31)return openPane('bio',s.people.find(p=>p.id===near[0]))
- if(conflict(chosen)?.war?.b===chosen&&conflict(chosen).war.field&&dist(pt,d.gate)<72)return command('battleView');
  if(dist(pt,offset(d.hall,0,-54))<74)return openPane('home','hall');
  if(dist(pt,d.touch)<48||dist(pt,d.gate)<34)return openPane('place','bridge');
  if(d.fields.some(f=>dist(pt,f)<63))return openPane('place','farm')
@@ -190,22 +218,33 @@ function tap(x,y){
 }
 function command(k){
  if(fieldWatch)return fieldCommand(k);
+ if(/^revenge[0-9]+$/.test(k))return patrolWatch(+k.slice(7));
+ if(/^border[0-6]$/.test(k))return trackBorder(+k.slice(6));
  if(k.startsWith('tail')){
   const z=world.politics.agents.find(q=>q.id===+k.slice(4));
   if(z){setView(false,z.b,false);covertWatch=z;trackVisitor();render()}
   return
  }
+ if(k.startsWith('evTown')){setView(false,+k.slice(6),false);return observeFlight()}
  if(k==='fieldSample')return sampleSiege();
  if(k.startsWith('battle')){
   const i=k==='battleView'?chosen:Number(k.slice(6)),z=conflict(i)?.war;
-  if(z?.field){setView(false,z.b,false);return openField(z)}
+  if(V(i)?.rising)return trackBorder(i);
+  if(z?.field)return watchAction(z);
+  const v=V(i);
+  if(v&&(v.occupation||recoveryShot(v)))return watchAction({id:v.occupation?.war??v.lastSiege.id,b:i})
   return
  }
  if(k==='insideHouse'){
   const weight=k=>s.damage?.[k]?-1:sleepersAt(s,k).reduce((n,p)=>n+(indoors(s,p)?20:1),0);
   return openPane('room',homeKeys(s).sort((a,b)=>weight(b)-weight(a))[0]||'hall')
  }
- if(k==='watchRaid')return followRaid(chosen);
+ if(k==='evacuate'||k==='watchRaid'&&(!nearbyCare()||s.alarm?.inner)&&s.alarm)return observeFlight();
+ if(k==='watchRaid')return nearbyCare()?watchAction(null,nearbyCare()):followRaid(chosen);
+ if(k.startsWith('care')){
+  const e=world.aid?.find(e=>'care'+e.war+'/'+e.uid===k);
+  return e?watchAction(null,e):hide()
+ }
  if(k==='nextRoom'||k==='previousRoom')return flipRoom(k==='nextRoom'?1:-1);
  if(k==='roomPause'||k==='roomTempo'){
   if(k==='roomPause'){paused=!paused;save()}
@@ -230,6 +269,11 @@ function command(k){
  }
  if(k==='eye'||k==='back'){bare=!bare;$('hud').hidden=bare;$('return').hidden=!bare;return}
  if(k==='close'||k==='dismiss')return hide()
+ if(/^relay\d+$|^wagon\d+$/.test(k)){
+  hide();const home=chosen;setView(true,home,false);mountWatch=k;render();return
+ }
+ if(k==='pasture'){hide();[cx,cy]=pasture(estate());cy-=14;zoom=2.3;bound();hud();render();return}
+ if(k.startsWith('trail')){watch(+k.slice(5));zoom=2.55;follow();hud();render();return}
  if(k.startsWith('watch'))return watch(+k.slice(5));
  if(k==='reset'){groundId=-1;atlasMode=0;acc=0;createWorld(Math.floor(Math.random()*2e8));paused=false;setView(true,0,false);return}
  if(k==='continent')return setView(true);
@@ -284,7 +328,7 @@ function loop(t){
   requestAnimationFrame(loop);return
  }
  if(!panelName&&focus>=0)follow();
- if(covertWatch)trackVisitor();else directorUpdate(t);
+ if(mapWatch)panWar();else if(covertWatch)trackVisitor();else directorUpdate(t);
  if(Math.floor(prev*2)!==Math.floor(s.t*2)||main.classList.contains('moonlit')!==(darkness(clock()+acc)>.78))hud()
  if(!panelName||trans||t<500)render();
  requestAnimationFrame(loop)

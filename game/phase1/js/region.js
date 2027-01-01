@@ -67,8 +67,10 @@ function estuary(d){
  }
  ship(1436,475,1.67);ship(1285,708,1.05);ship(1393,269,.92);
  path('M1305 341q10 -10 22 -2q4 -11 15 -11M1331 355q7 -9 14 -1q6 -9 13 -5',2);
- // Salt arrives by water. Store the barrels in a quayside warehouse.
- croft(581,695,1.21);
+ // Evaporation beds in front of the warehouse.
+ path('M512 710L549 699H660L631 719H511Z',1.6,'#eff0e5', '#786951');
+ for(let j=0;j<6;j++)line([528+j*19,718,550+j*19,699],1.1,'#ab9476');
+ croft(581,683,1.12);
  for(const [x,y] of [[490,730],[519,735],[546,739],[620,738],[648,742],[674,750],[508,705]])local(x,y,1,()=>{
   path('M-10 -25Q-15 -12 -10 -1Q0 4 10 -1Q15 -12 10 -25Q0 -31 -10 -25Z',1.7,paper);
   path('M-10 -25Q0 -19 10 -25M-11 -18Q0 -13 11 -18M-11 -7Q0 -2 11 -7M0 -22V0',1.45)
@@ -106,6 +108,11 @@ function meadow(){
  for(let k=1;k<ranch.length;k++){
   if(k===4)continue;
   const [a,b]=ranch[k-1],[u,v]=ranch[k],n=Math.ceil(dist([a,b],[u,v])/39);
+  if(k===7){
+   for(const x of [143,246]){const y=539+(x-130)*11/173;line([x,y,x,y-31],3.8)}
+   for(const h of [6,16]){line([a,b-h,246,546-h],1.6);line([143,540-h,u,v-h],1.6)}
+   continue
+  }
   for(const h of [6,16])line([a,b-h,u,v-h],1.6);
   for(let j=0;j<=n;j++){const x=a+(u-a)*j/n,y=b+(v-b)*j/n;line([x,y+1,x-1,y-23],2.3)}
  }
@@ -113,7 +120,7 @@ function meadow(){
  
 }
 function mine(){
- ledge(294,344,1.66);ledge(147,431,.93);ledge(595,775,1.41);ledge(1308,435,.89);
+ ledge(285,328,1.09);ledge(242,393,.62);ledge(595,775,1.41);ledge(1308,435,.89);
  local(273,398,1.28,()=>{
   path('M-83 2L-57 -20L-38 -52L-11 -69L4 -62L14 -66L47 -38L57 -14L79 2Z',1.95,paper);
   path('M-23 0V-26Q0 -56 22 -26V0Z',2,ink);
@@ -124,11 +131,11 @@ function mine(){
   dot(20,41,4);dot(37,39,4)
  });
  local(396,355,1,()=>path('M-24 0L-11 -88L10 -88L25 0M-20 -4L16 -49L-11 -86M17 -3L-18 -49L9 -88M-21 -88H21V-99H-21ZM-26 -100L-6 -122L24 -100ZM-12 -79L-90 -5',2.25,paper));
- for(let j=0;j<7;j++)stones(120+j*24,476+sin(j)*10,.53+fr()*.41)
+ for(let j=0;j<7;j++)stones(196+j%4*19,420+Math.floor(j/4)*17+sin(j)*3,.43+fr()*.22)
 }
 function quarry(){
- ledge(269,378,1.55);ledge(866,349,.65);ledge(1388,656,1.27);ledge(316,584,1);
- for(const [x,y] of [[189,480],[245,494],[214,457],[295,528],[163,517],[227,538],[265,513]])block(x,y,.86);
+ ledge(252,375,.94);ledge(866,349,.65);ledge(1388,656,1.27);ledge(316,584,1);
+ for(const [x,y] of [[199,358],[251,375],[214,395],[286,399],[253,414],[226,434],[283,434]])block(x,y,.64);
  local(313,446,1.05,()=>{
   path('M-12 0L-5 -109H5L12 0ZM-84 -87L49 -108V-99L-84 -78ZM-58 -82L0 -30L36 -97M-80 -80V-51M-88 -45L-80 -51L-64 -46',2,paper);
   block(-78,-25,.58)
@@ -146,7 +153,11 @@ function terrain(d){
  if(d.i===4)estuary(d);
  if(d.i===5)wetlands();
  if(d.i===6)quarry();
- for(let j=0;j<4;j++)stones(d.ore[0]-49+j*31,d.ore[1]+fr()*21,.55+fr()*.28);
+ for(let j=0;j<4;j++){
+  if(d.i===1)stones(217+j*17,458+fr()*9,.34+fr()*.18);
+  else if(d.i===6)stones(236+j*25,449+fr()*5,.4+fr()*.22);
+  else stones(d.ore[0]-49+j*31,d.ore[1]+fr()*21,.55+fr()*.28)
+ }
 }
 function lodge(x,y,z){
  local(x,y,z,()=>{
@@ -166,7 +177,7 @@ function stilts(x,y,z){
   line([-26,-15,-37,3,-21,3,-13,-15],1.55)
  })
 }
-function townCenter(i){
+function heritageHall(i){
  const d=estates[i];
  local(...d.hall,1,()=>{
   if(i===0){keep(0,0,1.07);flag(0,-145,s.t)}

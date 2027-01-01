@@ -12,7 +12,7 @@ const estates=[
  {name:'산비탈 광산촌',entrance:'서쪽 갱도 입구',hall:[674,379],square:[722,459],shrine:[979,305],
   homes:[[577,485],[839,356],[925,543],[689,572],[1031,472],[797,663],[637,684],[1105,395]],
   barn:[879,610],book:[958,413],market:[536,623],mill:[1376,618],tower:[432,523],forge:[510,408],
-  fields:[[1085,618],[1214,580],[1174,698],[1308,678]],wood:[1224,277],ore:[353,388],hunt:[1028,187],work:[293,420],
+  fields:[[1085,618],[1214,580],[1174,698],[1308,678]],wood:[1224,277],ore:[307,512],hunt:[1028,187],work:[215,438],
   gate:[436,570],out:[-1,0],exit:[65,570],touch:[375,570],
   walls:[[[436,528],[444,383],[557,328]],[[610,283],[783,228],[994,217],[1076,251]],[[1135,303],[1188,405],[1065,534],[985,583]],[[930,663],[837,716],[573,730],[436,614]]],
   hills:[[58,353,1.46],[251,303,1.72],[418,256,1.27],[579,193,.84],[738,174,.75],[1479,306,1.45],[1334,354,.94],[1520,421,1.02],[142,816,1.27]],
@@ -52,7 +52,7 @@ const estates=[
  {name:'계단식 산성',entrance:'동쪽 돌문',hall:[938,315],square:[817,497],shrine:[542,397],
   homes:[[617,502],[1000,458],[757,633],[868,410],[565,616],[1125,427],[690,389],[1017,619]],
   barn:[924,624],book:[768,315],market:[1106,567],mill:[932,796],tower:[1195,447],forge:[457,568],
-  fields:[[353,707],[494,761],[598,704],[743,770]],wood:[1212,245],ore:[296,495],hunt:[560,225],work:[293,485],
+  fields:[[353,707],[494,761],[598,704],[743,770]],wood:[1212,245],ore:[296,495],hunt:[552,249],work:[293,485],
   gate:[1212,506],out:[1,0],exit:[1540,506],touch:[1274,506],
   walls:[[[1212,462],[1212,357],[1101,357],[1101,213]],[[1021,157],[833,157],[833,208],[693,208],[693,311],[625,311]],[[548,311],[479,311],[479,433],[390,433]],[[390,506],[390,649],[521,649]],[[601,663],[1107,663],[1107,624],[1212,624],[1212,548]]],
   hills:[[87,306,1.4],[256,264,1.46],[415,261,1.02],[576,186,.76],[1158,198,.73],[1323,319,1.17],[1489,347,1.65],[1397,802,1.24],[1522,752,1.45]],
@@ -101,12 +101,12 @@ function foundations(d){
  }
  return blocks
 }
-function navigatorFor(d){
+function navigatorFor(d,cart=false){
  const cols=161,N=cols*91,free=new Uint8Array(N),cache=new Map(),blocks=foundations(d);
  const point=k=>[k%cols*10,Math.floor(k/cols)*10];
  for(let n=0;n<N;n++){
   const [x,y]=point(n);
-  if(x<30||x>1570||y<70||y>880||waterAt(d.i,x,y))continue;
+  if(x<30||x>1570||y<70||y>880||waterAt(d.i,x,y)||moatAt(d,x,y)||roadRock(d,x,y)||cart&&cartRock(d,x,y))continue;
   if(d.i===5&&[[-3,3],[3,3],[-3,-3],[3,-3]].some(([u,v])=>waterAt(d.i,x+u,y+v)))continue;
   if(blocks.some(([a,b,u,v])=>x>=a&&x<=u&&y>=b&&y<=v))continue;
   if(d.segments.some(([a,b,u,v])=>{
@@ -181,7 +181,56 @@ function navigatorFor(d){
   }
   out.push(point(end));return out
  }
- return {snap:p=>point(snap(p)),pathFrom}
+ // Build one reverse search for the whole alarm, independent of the camera.
+ // Danger masks never enter the normal road cache. Block diagonal shortcuts.
+ function refugeRoutes(targets,hazards){
+  const risk=new Uint16Array(N),via=new Uint16Array(N),owner=new Uint8Array(N);
+  for(const [x,y,r] of hazards){
+   for(let j=Math.max(0,Math.floor((y-r)/10));j<=Math.min(90,Math.ceil((y+r)/10));j++)
+   for(let i=Math.max(0,Math.floor((x-r)/10));i<=Math.min(160,Math.ceil((x+r)/10));i++){
+    const n=j*cols+i,h=r*r-(x-i*10)**2-(y-j*10)**2;
+    if(h>0)risk[n]=Math.max(risk[n],Math.ceil(h))
+   }
+  }
+  let end=0;
+  for(const [j,target] of targets.entries()){
+   const n=snap(target);if(risk[n])continue;
+   via[n]=n;owner[n]=j;cells[end++]=n
+  }
+  for(let i=0;i<end;i++){
+   const n=cells[i];
+   for(let j=0;j<degree[n];j++){
+    const k=edges[n*8+j],delta=k-n;
+    if(via[k]||risk[k])continue;
+    if(Math.abs(delta)!==1&&Math.abs(delta)!==cols){
+     const step=Math.sign(delta)*cols;if(risk[n+step]||risk[k-step])continue
+    }
+    via[k]=n;owner[k]=owner[n];cells[end++]=k
+   }
+  }
+  return pos=>{
+   let n=snap(pos),out=[],step;
+   if(dist(pos,point(n))>1)out.push(point(n));
+   // Someone already caught inside the perimeter runs out along decreasing
+   // danger. If the exit is cut off, never revert to the civilian shortest path.
+   while(risk[n]){
+    let best=n;
+    for(let j=0;j<degree[n];j++){
+     const k=edges[n*8+j];
+     if(risk[k]<risk[best]||risk[k]===0&&via[k])best=k
+    }
+    if(best===n)break;
+    n=best;out.push(point(n))
+   }
+   if(!via[n])return {out,index:-1};
+   while(via[n]!==n){
+    if(step!==undefined&&step!==via[n]-n)out.push(point(n));
+    step=via[n]-n;n=via[n]
+   }
+   out.push(point(n));return {out,index:owner[n]}
+  }
+ }
+ return {snap:p=>point(snap(p)),pathFrom,refugeRoutes}
 }
 function paths(d){return d.nav||(d.nav=navigatorFor(d))}
 function restoreEstates(){

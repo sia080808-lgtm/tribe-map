@@ -54,7 +54,7 @@ const {pathToFileURL}=require('node:url'),{resolve}=require('node:path');
     for(const z of [1.59,1.7,2.2]){
      zoom=z;[cx,cy]=scenePlaces(estate())[at];bound();
      const staged=[];
-     stageActors(estate(),{kind:'war',from:1,beat:{k,at,who:'a'},q:.54},(y,f)=>staged.push(f),1,smooth(1.6,1.81,z),null);
+     stageActors(estate(),{kind:'war',from:1,beat:{k,at,who:'a'},q:.54},(y,f)=>staged.push(f),1,null);
      for(const f of staged)f();
      if(staged.length)drawings++
     }
@@ -62,11 +62,15 @@ const {pathToFileURL}=require('node:url'),{resolve}=require('node:path');
    for(const k of ['revolt','hunger','war','succession','creed','default','return','league']){
     book.brewing=[{k,at:3,pct:88}];
     [cx,cy]=scenePlaces(estate())[warningSite(k)];bound();
-    stageWarning(estate(),(y,f)=>{f();drawings++},1,1);
+    if(stageHint(estate())?.k!==k)throw Error('missing warning caption');
+    for(const z of [1,1.59,1.65,1.82,3.8]){
+     zoom=z;
+     stageActors(estate(),null,()=>{throw Error('phantom '+k+' at '+z)},1,null)
+    }
    }
    return [skip,cap,drawings,encodeGame(3,0,0)===start];
   })()`);
-  assert.deepEqual(flags,[2,3,32,true]);
+  assert.deepEqual(flags,[2,3,24,true]);
   const run=await ev(`(()=>{
    createWorld(17);acc=0;setView(true,0,false);
    for(let i=0;i<80;i++)animateTick();

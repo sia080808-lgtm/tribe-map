@@ -82,18 +82,19 @@ function nightKeep(scene,t,arm){
   keepGuard(x-39*(1-cos(pace)),208,sin(pace)>=0?-1:1,t+.5,arm,approach<1||pace>0)
  }
  const upper=197+49*sin((h-24)*.75);
- keepGuard(upper,120,Math.sign(cos((h-24)*.75))||1,t,arm,true,.76)
+ if(!refugeGuests(s,'hall').length)keepGuard(upper,120,Math.sign(cos((h-24)*.75))||1,t,arm,true,.76)
 }
 function keepDetails(scene,t){
  const sleep=scene.phase==='sleep',night=sleep||scene.phase==='retire'||scene.phase==='wake';
  const role=scene.host;
- const state=({sleep:'침실에서 취침',retire:'침실로 이동',wake:'아래층으로 이동',alarm:'긴급 회의',meal:'저녁 식사',write:'기록 확인',report:'보고 듣기',hearing:'다툼 중재',ruins:'성 밖'})[scene.phase]||'평의회 참석';
+ const state=scene.outing||({sleep:'침실에서 취침',retire:'침실로 이동',wake:'아래층으로 이동',alarm:'긴급 회의',meal:'저녁 식사',write:'기록 확인',report:'보고 듣기',hearing:'다툼 중재',ruins:'성 밖'})[scene.phase]||'평의회 참석';
  roomText($('hostDuty'),role+' · '+state);
- roomText($('guardDuty'),scene.phase==='ruins'?'비어 있음':scene.phase==='alarm'?'성문 방어':night?dayTime(t)>=30.6&&dayTime(t)<32.2?'보초 교대':'복도와 대청 순찰':'성문 경비')
+ roomText($('guardDuty'),s.occupation?'점령 중':s.alarm?.inner&&!s.alarm.clear?'안쪽 방어선':scene.phase==='ruins'?'비어 있음':scene.phase==='alarm'?'성문 방어':night?dayTime(t)>=30.6&&dayTime(t)<32.2?'보초 교대':'복도와 대청 순찰':'성문 경비')
 }
 function keepInterior(t,life){
- const arm=armsOf(chosen),stone=[0,4,6].includes(chosen),scene=life.court;
+ const arm=armsOf(chosen),stone=fortLevel(s)>=3,scene=life.court;
  const night=['retire','sleep','wake'].includes(scene.phase);
+ const sheltering=refugeGuests(s,'hall').length;
  path('M29 209V59L410 60V209ZM29 120L112 120M120 120H410M269 60V120M343 121V209',2.15,paper);
  if(stone){
   for(let j=0;j<11;j++)path('M'+(29+j*35)+' 61v-17h14v9h21v8',2,paper);
@@ -103,14 +104,17 @@ function keepInterior(t,life){
  line([18,210,136,211,243,210,425,211],2.35);
  staircase(172,207,116,120,10);
  // Private chamber, gallery and the guard room. The crest remains above the bed.
+ if(sheltering<=24){
  path('M46 119L47 70H102L101 119M46 70Q55 85 74 72Q91 84 102 70',1.65);
  path('M46 71L58 75L50 92L55 109L46 107Z',1.45,ink);
  restingBed(76,120,.9,t,scene.phase==='sleep');
  local(93,69,.45,()=>hangingShield(0,0,arm,t));
  if(night)path('M108 118V114L113 115V119H105',1.6,ink);
- roomWindow(158,111,true);roomWindow(235,111,true);
+ }
+ if(!sheltering){roomWindow(158,111,true);roomWindow(235,111,true);}
  local(197,61,.95,()=>hangingShield(0,0,arm,t));
- if(life.people.length)drawLodging(life,t);
+ if(sheltering)refugeRoom('hall',t);
+ else if(life.people.length)drawLodging(life,t);
  else{
   for(let j=0;j<3;j++)local(292+j*19,108,.7,()=>bladeSample((j+s.styles.blade)%4));
   if(leader(chosen).heir&&scene.present)restingBed(367,120,.84,t,night&&dayTime(t)>=26&&dayTime(t)<36)
@@ -125,10 +129,10 @@ function keepInterior(t,life){
   local(54,27.3,.87,courtTable)
  }else{
   local(54,27.3,.87,()=>drawCourt(scene,t,arm));
-  if(scene.phase!=='ruins'){
+  if(scene.phase!=='ruins'&&!s.occupation){
    keepGuard(62,208,1,t,arm,false);
    const x=185+41*sin(t*.69);
-   keepGuard(x,120,cos(t*.69)<0?-1:1,t,arm,true,.74)
+   if(!sheltering)keepGuard(x,120,cos(t*.69)<0?-1:1,t,arm,true,.74)
   }
  }
 }
@@ -142,7 +146,8 @@ function chapelLife(t){
  const people=group.map((p,i)=>({p,slot:i,act:'pray'}));
  const result=(phase,line,priest,warden)=>({key:'chapel',phase,line,priest,warden,group,people});
  if(ruins.has(s))return result('ruins','예배당이 비어 있어요.','피난 중','피난 중');
- if(s.raid||Object.values(s.damage||{}).some(f=>!f.out))
+ if(s.occupation&&s.alarm?.chapel)return result('warning','적군이 들이닥쳤어요. 모두 몸을 낮춰요.','주민 보호','항복');
+ if(sealed(s)||s.raid||Object.values(s.damage||{}).some(f=>!f.out))
   return result('warning','멀리 있는 사람도 들을 수 있게 종을 울려요.','주민 돌보기','비상종 울리기');
  if(h>=25&&h<29)return result('retire','저녁 기도를 마치고 숙소로 올라가요.','숙소로 이동','숙소로 이동');
  if(h>=29&&h<35)return result('sleep','두 사람은 예배당 옆 숙소에서 잠들었어요.','숙소에서 취침','숙소에서 취침');
@@ -162,7 +167,8 @@ function chapelRoster(f){
   row('성당지기 '+names[1],'<span id="wardenState"></span>')+
   row('마을의 기도','<span id="petition"></span>　›','pray')+
   '<h3>예배에 온 주민　'+f.group.length+'명</h3>';
- if(!f.group.length)html+='<p>여름과 겨울에 주민들이 모여요. 밤이 깊으면 다음 날 아침에 찾아와요.</p>';
+ if(sealed(s))html+='<p>피난하는 동안 예배를 쉬어요.</p>';
+ else if(!f.group.length)html+='<p>여름과 겨울에 주민들이 모여요. 밤이 깊으면 다음 날 아침에 찾아와요.</p>';
  else html+=f.group.map(p=>'<div class="roomMember"><canvas width="78" height="100" data-resident="'+p.id+'"></canvas>'+registerRow(p)+'</div>').join('');
  return html+row('마을 사람들','전체 보기　›','folks')
 }
@@ -265,6 +271,11 @@ function chapelPlate(t,f){
      path('M8 -1H20L14 -5V-14M9 -14H19V-17H9Z',1.7,paper);line([5,-20,12,-13,17,-17+sin(t*7)*4],2.25)
     }else line([6,-19,11,-15,13,-23],2.15)
    })
+  }
+  refugeRoom('chapel',t);
+  if(s.occupation&&s.alarm?.chapel){
+   const dt=t-s.alarm.chapel;
+   local(232+40*smooth(0,1.6,dt),209,.79,()=>fieldSoldier(s.occupation.from,true,t,0,dt<1.6,false,true))
   }
   for(let j=0;j<f.people.length;j++){
    const p=f.people[j].p,u=limit((t-(p.pewSince??t-2))/.83,0,1);

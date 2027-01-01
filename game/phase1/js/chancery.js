@@ -13,6 +13,7 @@ function legislature(k){
  if(k==='affairs'){
   const agents=pol.agents,events=pol.history.filter(e=>!['밀서','평의회','첩보'].includes(e.kind));
   let html='<small>통치자들이 스스로 결정합니다. 밀서는 관찰자에게만 보입니다.</small>';
+  html+=wide('intervention','군사 지원과 보복전')+wide('frontier','망명 · 구원 · 봉기');
   if(agents.length)html+='<h3>진행 중인 밀명</h3>'+agents.map(agentSummary).join('');
   const first=events[0];
   if(first)html+='<h3>최근 사건</h3>'+journalRows([first]);
@@ -121,7 +122,7 @@ function visitors(layer,visible){
   if(z.b!==chosen||clock()<z.arrive)continue;
   if(!z.approach)continue;
   const t=clock()+acc,pt=covertPosition(z,t);
-  if(visible(pt.x,pt.y,70,95))layer(pt.climb?1200:pt.y,()=>paintVisitor(z,pt,t))
+  if(pt.climb)layer(1200,()=>paintVisitor(z,pt,t));else onStreet(layer,z,pt.x,pt.y,()=>paintVisitor(z,pt,t))
 
  }
 }

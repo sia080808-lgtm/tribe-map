@@ -16,18 +16,18 @@ function drawLand(){
   }finally{c=pen;seed=oldSeed}
  }
  c.drawImage(atlasPaper,0,0,aw,ah);
- currents(true);windmillAtlas();
+ currents(true);atlasDistricts();windmillAtlas();
  for(const [i,x,y] of [[0,768,373],[1,252,270],[2,870,165],[3,1467,226],[4,1207,592],[5,454,687],[6,196,459]]){
   standard(armsOf(i),x,y,.85,clock()+acc,!!conflict(i));
  }
 }
-function grove(x,y,rx,ry,n,z=1){
+function grove(x,y,rx,ry,n,z=1,stamp=pine){
  const points=[];
  for(let i=0;i<n*6&&points.length<n;i++){
   const angle=fr()*6.283,r=Math.sqrt(fr()),a=x+cos(angle)*rx*r,b=y+sin(angle)*ry*r;
   if(points.every(([u,v])=>Math.hypot((u-a)*1.4,v-b)>24*z))points.push([a,b,z*(.46+.55*fr())]);
  }
- for(const [a,b,k] of points.sort((a,b)=>a[1]-b[1]))pine(a,b,k)
+ for(const [a,b,k] of points.sort((a,b)=>a[1]-b[1]))stamp(a,b,k)
 }
 function waterline(d,width){
  path(d,width+3,'','#786e5b');path(d,width,'','#dae2dc');

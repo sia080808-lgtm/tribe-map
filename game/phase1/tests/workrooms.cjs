@@ -28,10 +28,15 @@ const {pathToFileURL}=require('node:url');
   });
   assert.deepEqual(taps,[]);
   const day=await p.evaluate(()=>{
-   createWorld();setView(false,0,false);acc=0;
+   createWorld(9243);setView(false,0,false);acc=0;
    // Reach a staffed village by normal play, without placing buildings by hand.
-   while(clock()<2400&&!(dayTime(clock())<11&&shops.every(k=>s.people.some(p=>atPost(p)===k))))worldTick();
-   if(clock()>=2400)throw Error('No full workshop day');
+   // Seasonal worship can recall staff in the middle of a batch.
+   // Select an uninterrupted shift, with the next season after closing time.
+   const full=()=>clock()%24+21-dayTime(clock())<24&&dayTime(clock())<11&&world.v.find(v=>shops.every(k=>v.people.some(p=>atPost(p)===k)));
+   // Use the default world with a smithy and all six active shops.
+   while(clock()<5400&&!full())worldTick();
+   if(!full())throw Error('No full workshop day');
+   setView(false,full().i,false);
    const workers=shops.map(k=>staffOf(s,k)),ids=workers.map(p=>p.uid);
    if(new Set(ids).size!==6)throw Error('Double booking');
    const snap=()=>encodeGame(chosen,view,atlasMode,paused);

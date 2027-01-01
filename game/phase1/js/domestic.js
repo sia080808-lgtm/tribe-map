@@ -62,7 +62,15 @@ function councilScene(t){
  const present=leader(chosen).seat===chosen,host=present?leader(chosen).regent?'섭정':houses[chosen].title:'성의 관리인';
  const result=(phase,line,extra={})=>({phase,line,present,host,...extra});
  if(ruins.has(s))return result('ruins','사람들이 성을 다시 세울 날을 기다려요.');
- if(s.raid||s.raidAt>=t&&s.raidAt-t<6)return result('alarm','성문을 지킬 사람을 정하고 있어요.');
+ const place=rulerLocation(t);
+ if(place.place!=='hall'){
+  const msg=place.place==='parade'||place.place==='return'?'피신한 통치자가 대청으로 돌아오고 있어요.':
+   s.occupation?(s.occupation.lord?.name||'관리인')+' · '+place.reason:SIM.josa(host+'이(가) 자리를 비웠어요.');
+  return result('away',msg,{present:false,outing:place.reason})
+ }
+ if(s.occupation)return result('alarm',s.occupation.lord?.released?'통치자가 풀려나 철수를 기다려요.':'적군이 대청으로 다가오고 있어요.');
+ if(s.alarm?.inner&&!s.alarm.clear)return result('alarm','성 안의 두 번째 방어선에서 싸우고 있어요.');
+ if(sealed(s)||s.raid||s.raidAt>=t&&s.raidAt-t<6)return result('alarm','성문을 지킬 사람을 정하고 있어요.');
  const vote=s.relief?.vote;
  if(vote&&t>=vote.t&&t-vote.t<8){
   const elapsed=t-vote.t,speaker=Math.min(2,Math.floor(elapsed/1.5));
@@ -273,6 +281,11 @@ function drawCourt(scene,t,arm){
   path('M130 209L158 176L185 207M158 176L225 207M277 205L306 169',2.1);return
  }
  courtChair();
+ if(phase==='away'){
+  delegate(163,1,t,'write',1);
+  courtTable();
+  return
+ }
  local(218,201,1.02,()=>{
   const talking=phase==='debate'&&age<2||phase==='alarm';
   c.rotate(talking?.07*sin(t*5):.017*sin(t*2));
@@ -325,12 +338,12 @@ function roomMemberArt(){
 function updateRoomList(el,life,t){
  const l=leader(chosen);
  const info=life.key==='housing'?aidList():'';
- const signature=[info,s.relief?.stamp,s.relief?.vote.t,s.b.wall,s.damage?.[life.key]?.out,s.damage?.[life.key]?.paid,life.demo,life.worker?.house,s.styles.wave,s.lodging,s.abandoned[life.key],!!s.damage?.[life.key],...life.group.map(p=>p.uid+'/'+p.id+'/'+ageOf(p)),holder(chosen),l.gen,l.seat,Math.floor(l.age),Math.floor(l.heir?.age)].join('|');
+ const signature=[info,fortLevel(s),!!s.occupation,s.alarm?.chapel,...refugeGuests(s,life.key).map(p=>'refuge'+p.uid),s.relief?.stamp,s.relief?.vote.t,s.b.wall,s.damage?.[life.key]?.out,s.damage?.[life.key]?.paid,life.demo,life.worker?.house,s.styles.wave,s.lodging,s.abandoned[life.key],!!s.damage?.[life.key],...life.group.map(p=>p.uid+'/'+p.id+'/'+ageOf(p)),holder(chosen),l.gen,l.seat,Math.floor(l.age),Math.floor(l.heir?.age)].join('|');
  if(el.members!==signature){
   // Do not replace an active touch target just as a birth or departure occurs.
   if(director.held.size&&el.members)return;
   el.members=signature;
-  $('roomList').innerHTML=info||roomRoster(life.key,life);
+  $('roomList').innerHTML=info||warRefugeRows(life.key)+roomRoster(life.key,life);
   roomMemberArt()
  }
  for(const p of life.group){
@@ -365,7 +378,8 @@ function refreshRoom(el,force=false){
   $('roomPause').innerHTML=ic(paused?'play':'pause');
   $('roomPause').setAttribute('aria-label',paused?'계속하기':'일시 정지')
  }
- roomText($('roomLine'),life.line);
+ const sheltered=refugeGuests(s,key).length;
+ roomText($('roomLine'),sheltered&&s.occupation?(life.key==='chapel'&&s.alarm?.chapel?'주민들이 손을 들고 항복해요.':'적군이 떠날 때까지 몸을 낮춰요.'):sheltered?sheltered+'명이 이곳에 대피했어요. 식량 '+s.food:life.line);
  updateRoomList(el,life,t);
  sketch(el,()=>key==='housing'?housingPlate(t,life):refugeKey(key)?tentInterior(t,life):life.shop?workshopPlate(t,life):key==='hall'?keepInterior(t,life):key==='chapel'?chapelPlate(t,life):housePlate(key,t,life))
 }

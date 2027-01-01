@@ -85,6 +85,8 @@ function nightShift(p){
 }
 function watchTick(p,a){
  if(p.mission)return false;
+ if(p.outwork?.kind==='mason'&&p.outwork.cargo)return false;
+ if(p.outwork&&p.job===p.outwork.job&&p.phase>0)return false;
  if(p.job===15){
   if(s.damage?.[p.house]&&!s.damage[p.house].out)return returned(p);
   if(s.raid||s.raidAt-s.t<6||a<19||a>=wakeAt(p)){assign(p);return true}

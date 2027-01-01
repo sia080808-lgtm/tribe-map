@@ -36,6 +36,7 @@ function build(k){
  if(k==='market')return local(x,y,1,()=>{path('M-32 -34L-31 0M30 -35L29 -1M-35 -16L34 -16L34 0L-35 0Z M-38 -31L-26 -51L26 -51L38 -31Z',1.9,paper);for(let j=-3;j<=3;j++)line([j*10,-32,j*7,-50],j%2?4:1);for(let j=-2;j<3;j++)dot(j*9,-19,3.7)})
  if(k[0]==='h'){
   if(s.abandoned[k])return local(x,y,1,()=>path('M-34 0V-25L-13 -38L-8 -22L7 -15L16 -30L31 -20L33 -2ZM-33 -19L-8 -3M-8 -18L-27 1M12 -14L19 -8L12 -3',2,paper));
+  if(Number(k.slice(1))>=9)return streetShop(x,y,chosen);
   if(capacities[k]===2)return croft(x,y,.65);
   if(capacities[k]>=6)return manor(x,y,capacities[k]===8?.8:.68);
   if(chosen===2)return croft(x,y,.91);
@@ -53,8 +54,9 @@ function makeGround(){
  groundId=chosen;groundSeason=season();seed=4332+chosen*137;let a=document.createElement('canvas');a.width=W*1.6;a.height=H*1.6;c=a.getContext('2d');c.scale(1.6,1.6);c.lineCap=c.lineJoin='round';c.fillStyle=paper;c.fillRect(0,0,W,H);
  for(let i=0;i<5500;i++){c.globalAlpha=.024+fr()*.04;dot(fr()*W,fr()*H,fr()*.94)}c.globalAlpha=1;
  const d=estate();
- c.globalAlpha=.77;for(let q of d.hills)hill(...q);
- for(let q of d.trees)grove(...q);
+ c.globalAlpha=.77;drawSlopes(d);
+ startGrove(d);
+ for(const [x,y,rx,ry,n,z] of d.trees)grove(x,y,rx,ry,n,z,plantTree);
  for(let i=0;i<185;i++){
   const x=fr()*1580,y=fr()*700+104;
   if(waterAt(chosen,x,y)||dist([x,y],d.square)<160||dist([x,y],d.hall)<106||
@@ -62,7 +64,7 @@ function makeGround(){
   if(fr()>.75)tuft(x,y,.46+fr()*.44);
   else for(let j=0;j<4;j++)dot(x+fr()*18,y+fr()*6,.7+fr()*.5)
  }
- c.globalAlpha=1;terrain(d);surface=a;c=ctx
+ c.globalAlpha=1;terrain(d);gradedRoads(d);surface=a;c=ctx
 }
 function deer(x,y,size){local(x,y,size,()=>{let walk=sin(s.t*2.7+x)*2;
  path('M-19 -17L-25 -24L-17 -21Q-4 -20 10 -23L16 -37L28 -34L23 -30L18 -29L15 -15Q-4 -10 -19 -17Z',1.85,paper)
@@ -75,15 +77,20 @@ function townClip(factor){
  return (x,y,rx,ry)=>Math.abs(x-cx)<=halfW+rx+sceneMargin&&Math.abs(y-cy)<=halfH+ry+sceneMargin;
 }
 function localRender(factor){
- if(groundId!==chosen||groundSeason!==season())makeGround();
+ if(groundId!==chosen||groundSeason!==season()||stand?.d!==estate()||benchStamp!==benchPhases(estate()).join("/"))makeGround();
  c=ctx;c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle=paper;c.fillRect(0,0,w,h);c.translate(w/2,h/2);c.scale(sc*zoom*factor,sc*zoom*factor);c.translate(-cx,-cy);c.lineJoin=c.lineCap='round';
  const d=estate(),part=currentScene(),visible=townClip(factor);
+ liveRuler=rulerLocation(clock()+acc,part);
  c.drawImage(surface,0,0,W,H);
  currents(false,visible);
  for(let i=0;i<4;i++)if(visible(...d.fields[i],90,65))field(...d.fields[i],i);
+ drawMoat(d);
  const layers=[],posts=[];
  const layer=(y,draw,post=false)=>(post?posts:layers).push({y,draw});
+ layer.actors=[];drawGrove(layer,visible);
  queueWalls(d,layer,visible);
+ queueMasonry(d,layer,visible);
+ fortDefenses(d,layer,visible);
  for(const p of posts)layers.push(p);
  if(visible(...d.hall,170,245)||chosen===2)layer(d.hall[1],()=>townCenter(chosen));
  if(visible(...d.shrine,50,96))layer(d.shrine[1],altar);
@@ -105,41 +112,42 @@ function localRender(factor){
   const [x,y]=tentSite(s,k);
   if(visible(x,y,48,62))layer(y,()=>tentMark(x,y,s.t+acc))
  }
- if(s.build&&visible(s.build.x,s.build.y,50,60)){
+ if(s.build&&!s.build.yard&&visible(s.build.x,s.build.y,50,60)){
   let {x,y,done,need}=s.build;layer(y,()=>local(x,y,1,()=>{path('M-32 -2L-32 -31M30 -4L30 -39M-31 -23L31 -26M-30 -2L30 -4M-20 -1L-18 -29M25 -4L-16 -21',1.7);for(let j=0;j<done/need*6;j++)line([-31,-3-j*4,29,-4-j*4],2)}))
  }
- if(visible(...d.hunt,130,80))for(let i=0;i<3;i++)layer(d.hunt[1],()=>deer(d.hunt[0]-55+i*50+sin(s.t*.32+i)*17,d.hunt[1]+i%2*24,.63+i*.08));
+ workInk.traces(d,layer,visible,s.t+acc);
+ if(visible(...d.hunt,130,80))for(let i=0;i<3;i++)if(!s.people.some(p=>p.job===3&&p.outwork&&(p.phase===1||p.outwork.slot===i&&p.phase>0)))layer(d.hunt[1],()=>deer(d.hunt[0]-55+i*50+sin(s.t*.32+i)*17,d.hunt[1]+i%2*24,.63+i*.08));
  if(!curfew(s.t))for(let i=0;i<4;i++){const x=(s.t*12+i*37+272)%1550,y=122+sin(s.t*.7+i)*13+i*4;if(visible(x,y,14,13))local(x,y,.85,()=>{let v=sin(s.t*3+i)*4;path('M-12 '+(v-3)+'Q-5 -7 0 0Q4 -6 12 '+(v-4),1.7)})}
- if(visible(...d.hall,175,180)&&part?.beat.who!=='lord'&&!darkAt(s.t)&&!keepSchedule(s.t)&&leader(chosen).seat===chosen)layer(d.hall[1]+27,()=>local(...stewardPosition(d),1.05,()=>lordFigure(armsOf(chosen),s.t)));
+ hoistArt(d,layer,visible,clock()+acc);frontierArt(d,layer,visible);refugeArt(d,layer,visible);insideArt(d,layer,visible);
  visitors(layer,visible);incidentArt(d,layer,visible);
  // One fight per town. Use the original gate duel only when its location matches.
- const expeditionNow=conflict(chosen)?.war;
- const last=visualWorld===world?routs.get(chosen)?.z:null;
- const siegeNow=expeditionNow?.b===chosen&&expeditionNow.field&&s.t+acc>=expeditionNow.field.start?expeditionNow:last?.field&&s.t+acc-last.end<4?last:null;
- if(siegeNow)frontier(d,siegeNow,layer,visible);
+ const siegeNow=mapSiege(clock()+acc);
+ if(siegeNow?.line&&!siegeNow.resolved)onMapArmy(d,siegeNow,layer,visible);
+ aftermath(d,layer,visible);
  const gateDuel=part?.beat.k==='melee'&&part.beat.at==='gate'&&part.ph==='fight';
  const retreat=part?.ph==='end'&&part.beat.k==='rout'&&routs.get(chosen)?.plan?.gate==='main'&&routs.get(chosen).plan.walls;
- const battle=!siegeNow&&(!part||gateDuel||retreat)&&sceneLevel(chosen,d.gate,factor)===2?gateStage(d):null;
- const mix=smooth(1.6,1.81,zoom);
- if(!siegeNow)stageActors(d,part,layer,factor,mix,battle);
+ const battle=!siegeNow&&(!part||gateDuel||retreat)&&sceneLevel(chosen,d.gate,factor)?gateStage(d):null;
+ const stage=!['parade','return'].includes(liveRuler.place)&&!s.alarm&&!siegeNow&&!nearbyCare()&&!part?.action;
+ const family=stage&&part?.family&&[part.a,part.b].every(p=>!p||p.id!==focus&&!p.station&&!p.flight&&!p.rescue&&!p.mission&&!atPost(p)&&!inChapel(p)&&!indoors(s,p));
+ if(stage&&(!part?.family||family))stageActors(d,part,layer,factor,battle);
  for(const p of figures()){
-  if(!visible(p.x,p.y-24,72,58))continue;
-  if(part?.family&&focus!==p.id&&(part.a?.uid===p.uid||part.b?.uid===p.uid))continue;
-  if(siegeNow&&p.job===8&&dist([p.x,p.y],d.gate)<105&&p.id!==focus)continue;
-  const near=battle?.active&&dist([p.x,p.y],d.gate)<102;
-  if(near&&mix===1&&p.job===8&&p.id!==focus)continue;
-  layer(p.y,()=>{c.save();if(near&&p.id!==focus)c.globalAlpha*=1-(p.job===8?1:.69)*mix;villager(p);c.restore()})
+
+  if(family&&(part.a?.uid===p.uid||part.b?.uid===p.uid))continue;
+  if(battle?.active&&dist([p.x,p.y],d.gate)<102&&p.job===8&&p.id!==focus)continue;
+  walkOnStreet(layer,p,()=>villager(p))
  }
+ resolveStreet(d,layer,visible);
  for(const item of layers.sort((a,b)=>a.y-b.y))item.draw()
  if(s.feud>s.t){local(...offset(d.square,0,-30),1,()=>path('M0 -1L-2 -12M7 1L13 -6M-10 0L-17 -7',2.1))}
  
- if(battle){c.save();c.globalAlpha*=mix;gateBattle(d,battle);c.restore()}
+ if(battle)gateBattle(d,battle);
  if(season()===3){
  c.fillStyle='#e4eef52b';c.fillRect(0,0,W,H)
  for(let i=0;i<190;i++){let x=(i*71.42+sin(i*31)*7+sin(s.t+i)*15)%W,y=(i*i*71.37+s.t*29)%H;if(visible(x,y,3,3)){c.globalAlpha=.3;dot(x,y,1.9,'#797e82')}}
  c.globalAlpha=1}
+ liveRuler=null;
  twilight(false,visible);
- if(focus>=0){let p=s.people.find(p=>p.id===focus);if(p&&!p.station){p=atPost(p)?{...p,x:shopSite(s,postOf(p))[0],y:shopSite(s,postOf(p))[1]-25}:inChapel(p)?{...p,x:d.shrine[0],y:d.shrine[1]-25}:indoors(s,p)?{...p,x:doorOf(s,p)[0],y:doorOf(s,p)[1]-25}:interpolate(p);c.textAlign='center';c.font='21px Book';c.fillStyle=paper;c.fillRect(p.x-101,p.y-85,202,32);c.fillStyle=ink;c.fillText(p.name+' · '+duty(p),p.x,p.y-62,196)}}
+ if(focus>=0){let p=s.people.find(p=>p.id===focus);if(p&&!p.station){p=atPost(p)?{...p,x:shopSite(s,postOf(p))[0],y:shopSite(s,postOf(p))[1]-25}:inChapel(p)?{...p,x:d.shrine[0],y:d.shrine[1]-25}:indoors(s,p)?{...p,x:doorOf(s,p)[0],y:doorOf(s,p)[1]-25}:shownResident(p);c.textAlign='center';c.font='21px Book';c.fillStyle=paper;const dy=p.outwork?-111:-85;c.fillRect(p.x-101,p.y+dy,202,32);c.fillStyle=ink;c.fillText(p.name+' · '+duty(p),p.x,p.y+dy+23,196)}}
 }
 function bound(){cx=limit(cx,W/(2*zoom),W-W/(2*zoom));cy=limit(cy,H/(2*zoom),H-H/(2*zoom))}
 function resize(){

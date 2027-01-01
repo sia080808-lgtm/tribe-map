@@ -97,9 +97,6 @@ function lordFigure(i,t,walking=false){
  line([20,-4,21,-37],2);dot(21,-38,2.7);
  shield(i,-10,-16,.62);
 }
-function stewardPosition(d){
- return offset(d.hall,28+12*sin(s.t*.34+d.i),27+3*sin(s.t*.68+d.i));
-}
 function insigniaCanvas(canvas,place){
  const old=c;
  try{

@@ -20,10 +20,8 @@ function interpolate(p){
 function figures(){
  const list=[];
  for(const person of s.people){
-  if(person.rescue||person.station||atPost(person)||inChapel(person)||indoors(s,person))continue;
-  const p=interpolate(person);
-  // At map scale a party on one spot shares an outline. Keep the followed actor visible.
-  if(zoom<1.4&&p.id!==focus&&p.job!==8&&list.some(a=>Math.abs(a.x-p.x)<10&&Math.abs(a.y-p.y)<11))continue;
+  if(person.flight||person.call||person.rescue||person.station||atPost(person)||inChapel(person)||indoors(s,person))continue;
+  const p=townPose(estate(),interpolate(person));
   list.push(p)
  }
  return list
@@ -102,6 +100,9 @@ function handCart(t){
  })
 }
 function villager(p){
+ if(p.outwork?.kind==='mason'&&p.job===4)return workInk.mason(p);
+ if(p.job===4&&p.phase===1&&s.build?.timber>0&&p.sawAt!=null)return workInk.saw(p);
+ if(p.outwork&&p.job===p.outwork.job&&workInk.draw(p))return;
  const j=p.job,t=s.t+acc,f=p.phase===1,work=(t*(.70+.043*(p.id%4))+p.id*.376)%1;
  const pr=f&&j===7,child=p.child>s.t,dir=j===3&&f?(p.x<estate().hunt[0]?1:-1):p.dir||1;
  const phase=t*(10.4+p.id%5*.55)+p.id*3.71,step=f?0:sin(phase);
@@ -124,7 +125,7 @@ function villager(p){
    c.translate(0,-Math.abs(step)*2);
    c.rotate((p.uid&&ageOf(p)>=60?.17:0)+(chop?-.13+.54*swipe:f&&j===0?.16+.4*swipe:j===5?.13:step*.025))
   }
-  dressResident(p,zoom>=1.6);
+  dressResident(p,true);
   if(pr){line([-6,-20,4,-14,12,-23,7,-20,11,-16],2.1);return}
   line([-6,-22,-12,-14+step*3],1.95);
   if(p.phase===2&&j!==5){

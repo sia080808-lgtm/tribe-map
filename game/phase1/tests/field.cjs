@@ -24,16 +24,22 @@ const {pathToFileURL}=require('node:url');
   await ev('while(!world.roads.some(r=>r.war)&&clock()<1800)animateTick();setView(false,world.roads.find(r=>r.war).war.b,false)');
   await p.locator('#battleView').tap();
   const report=await p.evaluate(()=>{
-   const z=fieldWatch.z,frames=new Set(),start=encodeGame(chosen,0,0,true);
+   if(fieldWatch||!mapWatch||view||$('hud').hidden)throw Error('not on map');
+   const z=conflict(chosen).war,frames=new Set(),start=encodeGame(chosen,0,0,true);
+   while(clock()<z.field.start+8)animateTick();
+   panWar(true);render();
+   const u=z.line.units.find(q=>q.attack&&q.hp);
+   tap(w/2+(u.pt[0]-cx)*sc*zoom,h/2+(u.pt[1]-21-cy)*sc*zoom);
+   if(!mapWatch?.uid)throw Error('soldier');
    for(let i=0;i<7;i++){
-    while(clock()<z.field.start+i*3)animateTick();
-    drawField();frames.add($('fieldCanvas').toDataURL())
+    while(clock()<z.field.start+8+i*3)animateTick();
+    panWar();hud();render();frames.add($('land').toDataURL())
    }
-   while(clock()<z.end+5)animateTick();drawField();
-   const after=encodeGame(chosen,0,0,true);
+   while(clock()<z.end+5)animateTick();panWar();render();
+   const after=encodeGame(z.b,0,0,true); // Following a stretcher can change the selected village.
    if(!decodeGame(start))throw Error('restore');
    while(clock()<z.end+5)animateTick();
-   return [frames.size,after===encodeGame(chosen,0,0,true),!fieldWatch]
+   return [frames.size,after===encodeGame(z.b,0,0,true),!fieldWatch]
   });
   assert.deepEqual(report,[7,true,true]);
   assert.deepEqual(errors,[]);

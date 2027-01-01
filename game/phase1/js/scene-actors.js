@@ -26,24 +26,48 @@ function sceneTrack(d,part,places){
  const track={point,total};
  cache.set(key,track);return track
 }
-function blendLayer(layer,opacity){
- if(opacity===1)return layer;
- return (y,paint)=>layer(y,()=>{c.save();c.globalAlpha*=opacity;paint();c.restore()})
+function stageActors(d,part,layer,factor,battle){
+ if(!part||part.action)return;
+ if(part.family)return familyActors(d,part,layer,factor);
+ if(part.beat.who==='lord'&&rulerLocation(clock()+acc,part).place==='visit')return outdoorLord(d,part,layer,factor);
+ if(!battle)paintActors(d,part,layer,factor,2)
 }
-function stageActors(d,part,layer,factor,mix,battle){
- if(!part){if(!battle)stageWarning(d,layer,factor,mix);return}
- if(part.action)return;
- if(part.family)return familyActors(d,part,layer,factor,mix);
- if(mix<1)paintActors(d,part,blendLayer(layer,1-mix),factor,1);
- if(mix>0&&!battle)paintActors(d,part,blendLayer(layer,mix),factor,2);
+function outdoorLord(d,part,layer,factor){
+ const {beat:b,q}=part,t=clock()+acc,arm=armsOf(chosen),places=scenePlaces(d);
+ const fade=smooth(0,.08,q)*(1-smooth(.9,1,q));
+ if(b.k==='arrive'||b.k==='home'){
+  // Both homecoming scripts approach the gate from the road.
+  const track=sceneTrack(d,{beat:{k:"arrive",at:"road",who:"lord"}},places);
+  const [x,y,dir]=track.point(track.total-Math.min(track.total,135)*(1-q));
+  if(layer.actors||sceneLevel(chosen,[x,y],factor))onStreet(layer,"lord",x,y,()=>local(x,y,1,()=>{
+   c.globalAlpha*=fade;
+   showRuler('visit',()=>indoorWalk(0,0,dir,1,t,true,()=>lordFigure(arm,t,true)))
+  }));
+  return
+ }
+ const [x,y]=places[b.at];
+ if(!sceneLevel(chosen,[x,y],factor))return;
+ layer(y+3,()=>local(x,y,1,()=>{
+  c.globalAlpha*=fade;
+  showRuler('visit',()=>{
+  if(b.k==='kneel'){
+   const bend=smooth(.09,.67,q);
+   line([-4,-10+6*bend,-5-10*bend,0,0,0,7,-10+6*bend,9,0,13,0],2.5);
+   c.translate(0,5*bend);c.rotate(.38*bend);lordFigure(arm,t,true)
+  }else if(b.k==='yield'){
+   lordFigure(arm,t);handTalk(t);
+   for(const side of [-1,1])local(side*40,3,1,()=>{c.scale(-side,1);civilianSample(chosen)})
+  }else smallCourt(b.k,q,t,arm,true)
+  })
+ }))
 }
 function paintActors(d,part,layer,factor,detail){
  if(!part||view)return;
  const {beat:b,q}=part,t=clock()+acc,places=scenePlaces(d);
  const at=places[b.at]||places.square;
- const quality=Math.min(detail,sceneLevel(d.i,at,factor));
+ const quality=sceneLevel(d.i,at,factor)?detail:0;
  const fade=smooth(0,.08,q)*(1-smooth(.90,1,q));
- if(detail===2&&(quality===2||b.k==='mourn')&&inkAction(d,part,layer,at,fade,factor))return;
+ if(inkAction(d,part,layer,at,fade,factor))return;
  if(b.k==='burn'){
   if(!quality)return;
   const roof=b.at==='barn'?d.barn:b.at==='house'?d.homes[0]:null;
@@ -83,15 +107,15 @@ function paintActors(d,part,layer,factor,detail){
  const run=Math.min(track.total,walking?(fast?330:part.ph==='go'?650:215):54);
  const distance=track.total-run+run*smooth(0,walking?.95:.74,q);
  const [x,y,dir]=track.point(distance);
- const level=Math.min(detail,sceneLevel(d.i,[x,y],factor));
+ const level=layer.actors||sceneLevel(d.i,[x,y],factor)?detail:0;
  if(!level)return;
  if(cart){
-  layer(y,()=>local(x,y,1,()=>{
+  onStreet(layer,"sceneCart",x,y,()=>local(x,y,1,()=>{
    c.globalAlpha*=fade;
    if(b.k==='cart'&&b.at==='gate'&&part.kind==='war'&&level===2)hayWagon(dir,distance);
    else if(b.k==='cart')drawCart({x:0,y:0,dir,s:level===2?distance:0});
    else{carter(dir,level===2?distance:0);c.scale(dir,1);handCart(level===2?distance/5:0)}
-  }));
+  }),{left:44,right:44,half:16});
   return
  }
  const group=b.who==='folk'||b.k==='march'||fast||b.k==='muster';
@@ -100,14 +124,17 @@ function paintActors(d,part,layer,factor,detail){
   const gap=j*32;
   if(gap>distance)break;
   const [u,v,facing]=track.point(distance-gap);
-  if(!sceneLevel(d.i,[u,v],factor))continue;
-  layer(v,()=>local(u,v,1,()=>{
+  if(!layer.actors&&!sceneLevel(d.i,[u,v],factor))continue;
+  onStreet(layer,"scene"+j,u,v,()=>local(u,v,1,()=>{
    c.globalAlpha*=fade;
    const moving=level===2&&(walking||q<.7);
    if(b.who==='folk'){
     villager({x:0,y:0,job:9,id:j+1,dir:facing,phase:moving?0:1,home:d.i,child:0});
    }else if(b.who==='lord'){
-    lordFigure(defender,level===2?t:0)
+    // An official represents the household when the lord is in the keep.
+    indoorWalk(0,0,facing,1,t,walking?q<.95:q<.74,()=>{
+     civilian(d.i,1);line([6,-20,12,-15,15,-19],2)
+    })
    }else{
     const enemy=b.who==='a'&&part.from!==chosen;
     c.scale(enemy?-facing:facing,1);

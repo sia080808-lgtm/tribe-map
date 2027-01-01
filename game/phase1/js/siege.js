@@ -10,8 +10,8 @@ const companies=[
 ];
 const engines={stone:'투석기',ram:'공성추',foot:'보병',light:'기습대'};
 function outfit(u,v,plan,hasHorse,hasIron){
- const wall=plan?.walls===0?0:v.b.wall?2:v.b.fence?1:0;
- const warhorse=u.i===2&&hasHorse;
+ const wall=v.gap||plan?.walls===0?0:v.b.wall?2:v.b.fence?1:0;
+ const warhorse=hasHorse;
  const heavy=working(u,'forge')||hasIron;
  const assault=wall&&!['night','ruse'].includes(plan?.a);
  let engine='foot',price=[0,0,0];
@@ -23,7 +23,7 @@ function outfit(u,v,plan,hasHorse,hasIron){
  u.wood-=price[0];u.stone-=price[1];u.gold-=price[2];
  const attack=[v.i===2,wall>0,warhorse&&!wall,plan?.a==='feint',!!wall,engine==='light',!!wall][u.i]?2:0;
  const guard=[warhorse,!!v.b.forge,!wall,!!wall,!!wall,plan?.a==='night',!!wall][v.i]?2:0;
- return {wall,engine,price,warhorse,heavy,attack,guard}
+ return {wall,engine,price,warhorse,heavy,attack,guard:guard+Math.max(0,fortLevel(v)-3)}
 }
 function expedition(z,kit,deadline){
  const start=Math.max(z.at,z.reach-6);
@@ -36,7 +36,7 @@ function expedition(z,kit,deadline){
  const strikes=[];
  if(kit.engine==='stone'||kit.engine==='ram'){
   const n=kit.engine==='stone'?4:5;
-  for(let j=0;j<n;j++)strikes.push(kit.engine==='stone'?start+duration*.35+j*(duration*.36/(n-1)):advance+6+1.65*j)
+  for(let j=0;j<n;j++)strikes.push(kit.engine==='stone'?start+duration*(camp?.35:.27)+j*(duration*(camp?.36:.34)/(n-1)):Math.max(start+7,end-22)+1.65*j)
  }
  return {...kit,start,end,camp,advance,sortie,strikes,hits:0,breach:0,supplied:false}
 }
@@ -51,18 +51,24 @@ function pressure(z){
   z.size=Math.max(1,z.size-f.short);
   if(v.raid)v.raid.size=z.size
  }
- if(f.sortie&&!f.sallied&&t>=f.sortie+4.5){
+ if(!z.inner&&f.sortie&&!f.sallied&&t>=f.sortie+4.5){
   f.sallied=true;
   f.repulsed=v.council.drill+watchStrength(v)>u.council.drill+3;
   if(f.repulsed)z.size=Math.max(1,z.size-2);
   else z.extra-=1;
   if(v.raid)Object.assign(v.raid,{size:z.size,extra:z.extra})
  }
+ // A palisade can give way before all of the planned strikes are used.
+ // Also cancel unspent rounds when resuming an older, already breached save.
+ if(f.breach||v.gap){
+  if(f.strikes.length>f.hits)f.strikes.length=f.hits;
+  return
+ }
  while(f.hits<f.strikes.length&&t+.00001>=f.strikes[f.hits]){
   f.hits++;
   const n=f.engine==='stone'?f.wall===2?4:2:f.wall===2?5:3;
   if(!f.breach&&f.hits>=n){
-   f.breach=t;
+   f.breach=t;f.strikes.length=f.hits;
    if(!v.gap)v.gap={key:f.wall===2?'wall':'fence',burnt:f.wall===2,at:t,work:0};
    broadcast(villages[z.b]+(f.engine==='stone'?' 성벽이 무너졌다.':' 성문이 부서졌다.'),'전투',z.a,z.b)
   }
@@ -70,10 +76,25 @@ function pressure(z){
 }
 function mendBreach(v){
  const f=v.gap;
- if(!f||v.raid||conflict(v.i)||curfew(v.t)||ruins.has(v)||!payForRepair(v,f))return;
- if(v.people.some(p=>!p.mission&&!p.station&&!p.rescue&&ageOf(p,v.t)>=18))f.work+=.1/(f.burnt?30:15);
+ if(!f)return;
+ let p=kin(v,f.builder);
+ if(v.raid||sealed(v)||conflict(v.i)||curfew(v.t)||ruins.has(v)){
+  if(p){releaseCrew(v,p);delete f.builder}
+  return
+ }
+ if(!payForRepair(v,f))return;
+ if(!p){
+  const d=estates[v.i];
+  f.door=paths(d).snap(front(d,-22,20));
+  p=crew(v,f.door,'성문 자재 운반');if(!p)return;
+  f.builder=p.uid;f.began=v.t;f.route=footway(d,[p.x,p.y],f.door);
+  f.ready=v.t+Math.max(.7,f.route.total/111)
+ }
+ setFoot(p,tread(f.route,(v.t-f.began)/(f.ready-f.began)));
+ if(v.t<f.ready)return;
+ p.rescue='성문 수리';f.work+=.1/(f.burnt?30:15);
  if(f.work>=1){
-  delete v.gap;
+  releaseCrew(v,p);delete v.gap;
   atVillage(v.i,()=>add('성 입구를 고쳐 다시 지킬 수 있어요.','건축'))
  }
 }

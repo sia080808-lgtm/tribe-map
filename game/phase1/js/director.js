@@ -7,8 +7,9 @@ function wireDirector(){
  director.last=performance.now();
  window.addEventListener('pointerdown',e=>{
   director.held.add(e.pointerId);
-  if(!e.target.closest("#speed,#pause"))covertWatch=null;
-  director.intercept=director.origin&&e.target===canvas?e.pointerId:null;
+  const trackingRoad=view&&(mapWatch?.border!=null||mapWatch?.revenge!=null);
+  if(!e.target.closest("#speed,#pause")){covertWatch=null;mapWatch=null}
+  director.intercept=(director.origin||trackingRoad)&&e.target===canvas?e.pointerId:null;
   if(!e.target.closest('#directorOff'))stopDirector();
  },true);
  for(const k of ['pointerup','pointercancel'])window.addEventListener(k,e=>{
@@ -33,11 +34,19 @@ function setDirectorEnabled(enable){
 function updateCaption(){
  const el=$('sceneCaption');if(!el)return;
  let line='';
- if(!panelName&&!bare&&!view&&(zoom>=1.6||director.origin)){
+ if(!panelName&&!bare&&!view&&(zoom>=1.6||director.origin||s.alarm)){
   const part=currentScene(),pt=part&&(part.pt||scenePlaces(estate())[part.beat.at]);
   const onScreen=pt&&Math.abs(pt[0]-cx)*sc*zoom<w/2&&Math.abs(pt[1]-cy-20)*sc*zoom<h/2;
   const z=conflict(chosen)?.war;
-  if(covertWatch){
+  const aid=mapWatch?.e||nearbyCare();
+  const tracking=s.people.find(p=>p.id===focus&&p.flight);
+  if(tracking)line=tracking.name+' · '+tracking.rescue;
+  else if(s.occupation&&!mapWatch?.e)line=occupationShot(s,clock()+acc).say;
+  else if(z?.b===chosen&&z.inner&&!mapWatch?.e)line=wardMessage(z);
+  else if(!mapWatch?.e&&recoveryShot(s)&&(mapWatch||dist([cx,cy],recoveryShot(s).pt)<165))line=recoveryShot(s).say;
+  else if(s.alarm&&(s.alarm.clear||clock()<s.alarm.closed||!mapWatch&&(!s.raid||!director.origin)))line=flightSummary();
+  else if(aid&&(mapWatch?.e||dist([cx,cy],aidSite(aid,clock()+acc))<181))line=careText(aid,clock()+acc);
+  else if(covertWatch){
    const p=covertPosition(covertWatch,clock()+acc);
    line=clock()<covertWatch.arrive?'아직 마을에 도착하지 않았어요.':p.cover?'짐꾼으로 변장해 문을 지나가요.':p.climb?'줄을 잡고 담을 넘어요.':p.progress===1?'성 안에 도착했어요.':'들키지 않게 이동해요.'
   }else if(z?.b===chosen&&z.field&&clock()+acc>=z.field.start&&(director.origin||dist([cx,cy],estate().gate)<420))line=lineOfBattle(z,clock()+acc).line;
@@ -48,6 +57,12 @@ function updateCaption(){
    const hint=stageHint(estate());
    if(hint?.k===director.shot.spot.what)line=hint.say;
   }
+ }
+ if(!panelName&&!bare){
+  const revenge=revengeCaption();
+  if(revenge)line=revenge;
+  else if(mapWatch?.border!=null)line=borderLine(V(mapWatch.border));
+  else if(!view&&(s.rising||s.returnParade))line=borderLine(s);
  }
  if(el.textContent!==line)el.textContent=line;
  el.hidden=!line;
@@ -109,6 +124,7 @@ function followRaid(i){
 }
 function visitMark(spot){
  if(spot.live)return followRaid(spot.at);
+ if(spot.k==='war'){const z=world.roads.find(r=>r.war?.id===spot.war)?.war;if(z)return watchAction(z)}
  setView(false,shotTown(spot));
  const part=currentScene();
  [cx,cy]=shotPoint(spot,part);cy-=28;zoom=2.16;bound();
@@ -123,11 +139,11 @@ function beginShot(t){
  if(!spot){
   // Follow a real villager between stories, never issue them an order.
   D.run=0;
-  const town=world.v.find(v=>v.i===chosen&&v.people.some(p=>!p.station&&!indoors(v,p)))||
-   world.v.find(v=>v.people.some(p=>!p.station&&!indoors(v,p)));
+  const town=world.v.find(v=>v.i===chosen&&v.people.some(p=>!p.station&&!p.rescue&&!indoors(v,p)))||
+   world.v.find(v=>v.people.some(p=>!p.station&&!p.rescue&&!indoors(v,p)));
   const i=town?.i??chosen;
   if(view||chosen!==i)setView(false,i,!!view,true);
-  D.shot.resident=s.people.find(p=>!p.station&&!indoors(s,p))?.id;
+  D.shot.resident=s.people.find(p=>!p.station&&!p.rescue&&!indoors(s,p))?.id;
   return
  }
  D.run=spot.k===D.kind?D.run+1:1;D.kind=spot.k;
@@ -167,7 +183,7 @@ function directorUpdate(t){
   }
   target=shotPoint(shot.spot,part)
  }else{
-  const p=s.people.find(p=>p.id===shot.resident&&!p.station&&!indoors(s,p));
+  const p=s.people.find(p=>p.id===shot.resident&&!p.station&&!p.rescue&&!indoors(s,p));
   target=p?[p.x,p.y]:estate().square;
  }
  const ease=1-Math.exp(-dt*(shot.spot?Math.min(10,5*speed):2.4)/1000);

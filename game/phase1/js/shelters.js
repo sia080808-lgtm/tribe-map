@@ -10,6 +10,7 @@ function spaceLine(k){
  return (guests?'피난 '+guests+'명　':'')+people.length+' / '+shelterSize(s,k)+'명'
 }
 function repairLine(f){
+ if(!f.out&&s.occupation)return '철수 후 진화 대기';
  if(!f.out)return '불을 끄고 있어요.';
  if(!f.paid){
   const need=repairCost(f).map((n,i)=>Math.max(0,n-[s.wood,s.stone,s.gold][i]));

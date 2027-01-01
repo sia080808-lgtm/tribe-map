@@ -48,7 +48,7 @@ function troop(x,y,enemy,hit,i,phase=(s.t+acc)*9,arm=armsOf(chosen),pose='march'
  })
 }
 function guardFigure(p,f,dir,phase){
- const d=estate(),fight=p.job===8&&s.raid&&f&&s.t-s.raid.at>9;
+ const d=estate(),fight=p.job===8&&s.raid&&f&&s.t-s.raid.at>9&&!conflict(chosen)?.war?.line;
  const face=f?(d.out[0]||d.out[1]):dir,idx=Math.abs(Math.round(((p.y-d.gate[1])*d.out[0]-(p.x-d.gate[0])*d.out[1])/26)+1)%3;
  local(p.x,p.y,1,()=>{
   if(face<0)c.scale(-1,1);

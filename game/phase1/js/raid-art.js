@@ -27,32 +27,56 @@ function inkBeast(x,y,z,dir,t,horse,moving,fast=false,lower=0){
  })
 }
 const grazingGround=new WeakMap();
-function grazing(d,i,t){
- if(!grazingGround.has(d))grazingGround.set(d,[]);
- const cache=grazingGround.get(d);
- if(!cache[i]){
-  const p=d.i===2?[[172,393],[169,463],[296,393],[294,464],[232,380],[234,485]][i]:
+// Reserve the entire walking loop, including grazing, tail sweep and a
+// startle step. Keep animals out of gateways even on the turn of a loop.
+function grazeSites(d){
+ if(grazingGround.has(d))return grazingGround.get(d);
+ const list=[],used=[],nav=paths(d),shape=rampartShape(d);
+ for(let i=0;i<6;i++){
+  const anchor=d.i===2?[[172,393],[169,463],[296,393],[294,464],[232,380],[234,485]][i]:
    offset(pasture(d),i%3*78-76,Math.floor(i/3)*54);
-  cache[i]=footway(d,offset(p,-8,0),offset(p,8,(i%3-1)*8))
+  const [a,b]=nav.snap(anchor);
+  let best,score=Infinity;
+  for(let r=0;r<420&&r<=score;r+=10){
+   for(let u=-r;u<=r;u+=10)for(let v=-r;v<=r;v+=10){
+    if(Math.max(Math.abs(u),Math.abs(v))!==r)continue;
+    const x=a+u,y=b+v;
+    if(x<64||x>1536||y<72||y>854||dist(nav.snap([x,y]),[x,y]))continue;
+    if(used.some(([X,Y])=>Math.abs(x-X)<100&&Math.abs(y-Y)<64))continue;
+    if(touchesCurtain(d,x,y,58,58,60,16,12)||shape.gates.some(g=>Math.hypot(g.x-x,g.y-y)<95))continue;
+    if(shape.blocks.some(([l,t,h,k])=>x+51>=l&&x-51<=h&&y+6>=t&&y-15<=k))continue;
+    if([-42,-10,10,42].some(dx=>waterAt(d.i,x+dx,y)||dist(nav.snap([x+Math.sign(dx)*10,y]),[x+Math.sign(dx)*10,y])))continue;
+    const cost=Math.hypot(u,v)+Number(insideRing(d,[x,y])!==insideRing(d,anchor))*90;
+    if(cost<score){best=[x,y];score=cost}
+   }
+  }
+  const [x,y]=best||bodyPlace(d,a,b,58,58,60,16);
+  used.push([x,y]);list.push(footway(d,[x-10,y],[x+10,y]))
  }
+ grazingGround.set(d,list);return list
+}
+function grazing(d,i,t){
+ const cache=grazeSites(d);
  const leg=(t+i*5.3)%18,move=leg%9<2.5,f=leg%9/2.5,back=leg>=9;
  const [x,y,dir]=tread(cache[i],back?1-f:f);
  return {x,y,dir:back?-dir:dir,move,low:smooth(3.8,5,leg%9)-smooth(7.8,9,leg%9)}
 }
 function graze(d,layer,visible,t){
  const z=s.incident,panic=z&&z.kind==='cattle'&&t>z.contact-.9;
- const horses=Math.min(4,stock(s,2)),cows=Math.min(2,s.cows??2);
+ const horses=Math.min(4,(s.stud?.adults||[]).filter(h=>!h.role&&!s.stud.young.some(f=>f.mother===h.id&&t-f.birth<24)||h.role==="dam"&&t-(s.stud.pair?.at??0)>=5).length),cows=Math.min(2,s.cows??2);
  for(let j=0;j<horses+cows;j++){
   const slot=j<horses?j:4+j-horses;
   const a=grazing(d,slot,t);
-  if(!visible(a.x,a.y,70,80))continue;
+
   const startled=panic?sin(Math.min(Math.PI,(t-z.contact+.9)*.4)):0;
   const x=a.x+startled*(a.x<z?.end[0]?-8:8);
-  layer(a.y,()=>inkBeast(x,a.y,(slot%2?.69:.76),startled?(j%2?1:-1):a.dir,t+slot*1.7,j<horses,a.move||!!startled,!!startled,startled?0:a.low))
+  const size=slot%2?.69:.76,w=50*size+16;
+  const [u,v]=wallPose(d,x,a.y,w,w,64*size);
+  onStreet(layer,"graze"+slot,u,v,()=>inkBeast(u,v,size,startled?(j%2?1:-1):a.dir,t+slot*1.7,j<horses,a.move||!!startled,!!startled,startled?0:a.low),{left:39,right:39,half:21,priority:0})
  }
 }
 function atlasStock(t){
- for(let j=0;j<Math.min(2,stock(V(2),2));j++){
+ for(let j=0;j<Math.min(2,V(2).stud?.adults.filter(h=>!h.role).length||0);j++){
   const a=grazing(estates[2],j,t);
   inkBeast(970+j*34+(a.x-170)*.65,255+j*9,.47-j*.08,a.dir,t+2*j,true,a.move,false,a.low)
  }
@@ -137,16 +161,16 @@ function builderStage(f,layer,visible,t){
  }));
  if(!f.out){
   for(const b of f.team){
-   const p=kin(s,b.uid);if(!p||!visible(p.x,p.y,110,140))continue;
+   const p=kin(s,b.uid);if(!p)continue;
    const a=bucketPose(b,t),dir=a.act==='dip'?Math.sign(f.well[0]-p.x):a.act==='pour'?Math.sign(x-p.x)||1:p.dir;
-   layer(p.y+1,()=>{
+   onStreet(layer,p,p.x,p.y,()=>{
     emergencyFigure(p,t,a.act,a.q,dir);
     if(a.act==='pour')throwWater(p.x+dir*24,p.y-30,x,y-43,a.q)
    })
   }
  }else{
   const p=kin(s,f.builder);
-  if(p&&visible(p.x,p.y,78,83))layer(p.y,()=>emergencyFigure(p,t,t<f.ready?'boards':'hammer',(t*1.27)%1,t<f.ready?p.dir:Math.sign(x-p.x)||1))
+  if(p)onStreet(layer,p,p.x,p.y,()=>emergencyFigure(p,t,t<f.ready?'boards':'hammer',(t*1.27)%1,t<f.ready?p.dir:Math.sign(x-p.x)||1))
  }
 }
 function fallenFrame(){
@@ -220,13 +244,13 @@ function incidentArt(d,layer,visible){
  for(const f of damage)builderStage(f,layer,visible,t);
  if(!z||z.kind==='kitchen')return;
  const [x,y,dir]=raiderAt(z,t);
- if(visible(x,y,90,100))layer(y,()=>covertActor(z,t));
+ onStreet(layer,z,x,y,()=>covertActor(z,t));
  const guard=kin(s,z.guard),friend=kin(s,z.friend);
- if(guard&&visible(guard.x,guard.y,80,100))layer(guard.y,()=>local(guard.x,guard.y,1.1,()=>{
+ if(guard)onStreet(layer,guard,guard.x,guard.y,()=>local(guard.x,guard.y,1.1,()=>{
   c.scale(guard.dir||1,1);troop(0,0,false,false,0,t*14,armsOf(chosen),z.booked?'halt':'run');
   if(z.booked)line([4,-21,(x-guard.x)*guard.dir/1.1,y-guard.y-14],2.6)
  }));
- if(friend&&visible(friend.x,friend.y,75,75))layer(friend.y,()=>local(friend.x,friend.y,1,()=>{
+ if(friend)onStreet(layer,friend,friend.x,friend.y,()=>local(friend.x,friend.y,1,()=>{
   c.scale(-1,1);
   if(z.kind==='gate')troop(0,0,false,false,0,0,armsOf(chosen),'halt');
   else {civilian(chosen,friend.id);line([-4,-9,-5,0,3,-8,6,0],2.25)}
@@ -241,7 +265,7 @@ function incidentArt(d,layer,visible){
   const seek=t<z.hit?z.wagon:z.delivery;
   const f=t<z.hit?smooth(z.start,z.contact,t):smooth(z.hit+.65,z.hit+z.run+1.2,t);
   const [u,v,side]=tread(seek,f);
-  if(visible(u,v,77,90))layer(v-1,()=>{drawCart({x:u,y:v,dir:side,s:f*seek.total});if(z.struck&&!z.booked)line([u-10,v-17,u+4,v-9],3)})
+  onStreet(layer,seek,u,v,()=>{drawCart({x:u,y:v,dir:side,s:f*seek.total});if(z.struck&&!z.booked)line([u-10,v-17,u+4,v-9],3)},{left:35,right:35,half:15})
  }
  if(z.kind==='cattle'&&z.struck){
   for(let j=0;j<z.cows+z.horses;j++){
@@ -250,7 +274,8 @@ function incidentArt(d,layer,visible){
    const pos=tread(z.out,Math.max(0,u-.14*(j+1)));
    const orig=grazing(d,slot,z.booked?t:z.hit),blend=smooth(0,.22+j*.11,u);
    const a=tween(orig.x,pos[0],blend),b=tween(orig.y,pos[1],blend),f=blend<.9?(Math.sign(z.end[0]-orig.x)||1):pos[2];
-   if(visible(a,b,84,90))layer(b,()=>inkBeast(a,b,.76,z.booked?-f:f,t+j,isHorse,true,true))
+   const [X,Y]=wallPose(d,a,b,39,39,49);
+   onStreet(layer,"stolen"+j,X,Y,()=>inkBeast(X,Y,.76,z.booked?-f:f,t+j,isHorse,true,true),{left:37,right:37,half:15})
   }
  }
 }
@@ -258,7 +283,7 @@ function incidentArt(d,layer,visible){
 // Tools contact the ground at the end of the arm stroke. The work phase
 // comes from villager(), so restarting or changing zoom never resets a swing.
 function workDetail(p,t,q){
- if(zoom<1.6||p.phase!==1)return;
+ if(p.phase!==1)return;
  const j=p.job,X=p.x,Y=p.y;
  local(X,Y,1,()=>{
   c.scale(p.dir||1,1);
@@ -298,12 +323,12 @@ function handover(q,seal=false){
  if(seal)local(x,y,1,()=>{path('M-9 -6H9V6H-9ZM-8 -5L0 1L8 -5',1.6,paper);dot(0,1,1.8,verm)});
  else coinBag(x,y)
 }
-function smallCourt(k,q,t,arm){
+function smallCourt(k,q,t,arm,withLord=false){
  const writing=['trial','oath','parley','measure'].includes(k);
  for(const side of [-1,1])local(side*25,0,1,()=>{
   c.scale(-side,1);c.rotate(.05*sin(t*4+side));
-  line([-4,-10,-6,0,3,-8,5,0],2.2);
-  if(side>0&&(writing||k==='crown'))lordFigure(arm,t);else civilian(chosen,side+2);
+  if(side>0&&withLord)lordFigure(arm,t);
+  else{line([-4,-10,-6,0,3,-8,5,0],2.2);civilian(chosen,side+2)}
   if(k==='feast'){
    const h=(1-cos(q*8+side))*.5;
    line([6,-18,13,-13,14-h*6,-17-9*h],2.2);
@@ -313,7 +338,7 @@ function smallCourt(k,q,t,arm){
    else line([6,-20,12,-14,3,-18],2.2)
   }
  });
- if(k==='crown'){
+ if(k==='crown'&&withLord){
   local(25,-59+21*smooth(.2,.78,q),1,()=>path('M-11 0L-13 -12L-5 -6L0 -14L6 -6L13 -12L11 0Z',2,paper))
  }else if(writing||['give','bribe','loot'].includes(k))handover(q,writing)
 }

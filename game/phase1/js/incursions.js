@@ -34,6 +34,7 @@ function crew(v,at,job,guard=false){
 function releaseCrew(v,p){
  if(!p)return;
  delete p.rescue;p.job=9;p.phase=0;p.aim=[p.x,p.y];p.path=[];
+ if(sealed(v)){startFlight(p,v.t);return}
  atVillage(v.i,()=>assign(p))
 }
 function setFoot(p,pt){
@@ -88,7 +89,7 @@ function chooseRaid(convoy){
  for(const v of world.v){
   const b=v.i,m=leader(b);
   if(st.log.some(e=>e.prov===b&&e.kind==='revolt'&&st.t-e.t<4))continue;
-  if(v.incident||v.raid||ruins.has(v)||m.seat!==b||(v.safeUntil||0)>clock())continue;
+  if(v.incident||sealed(v)||v.raid||ruins.has(v)||m.seat!==b||(v.safeUntil||0)>clock())continue;
   const wagon=convoy&&world.roads.find(r=>r.trip?.b===b&&!r.trip.ambush&&r.trip.end-clock()>=5&&r.trip.end-clock()<=11);
   if(convoy&&!wagon)continue;
   for(const r of world.roads.filter(r=>involved(r,b))){
@@ -117,7 +118,11 @@ function ignite(v,key,secondary=false){
  const f=(v.damage??={})[key]={key,at:t,water:0,need:secondary?2:3,secondary,work:0,well,door,team:[]};
  if(secondary)tallyRaid('spread');
  reliefPlan(v);
- for(let i=0;i<(secondary?1:2);i++){
+ if(!sealed(v))sendWater(v,f)
+}
+function sendWater(v,f){
+ const {well,door,secondary}=f,d=estates[v.i],t=v.t,nav=paths(d);
+ for(let i=f.team.length;i<(secondary?1:2);i++){
   const p=crew(v,well,'물 긷기');if(!p)break;
   const draw=nav.snap(offset(well,i?23:-23,7)),spot=nav.snap(offset(door,i?24:-24,0));
   const fetch=footway(d,[p.x,p.y],draw),carry=footway(d,draw,spot);
@@ -136,6 +141,7 @@ function bucketPose(b,t){
 function fireTick(v,f){
  const d=estates[v.i],t=clock(),age=t-f.at;
  if(!f.out){
+  if(f.siege&&!sealed(v)&&f.team.length<2)sendWater(v,f);
   for(const b of f.team){
    const p=kin(v,b.uid);if(!p)continue;
    const a=bucketPose(b,t);setFoot(p,a.pt);
@@ -144,7 +150,7 @@ function fireTick(v,f){
   }
   if(!f.secondary&&!f.checked&&age>=4.3){
    f.checked=true;
-   const key=Object.keys(v.b).filter(k=>/^(h\d|barn|forge|mill|market|book)$/.test(k)&&!v.damage[k]&&!v.abandoned[k]&&dist(d.sites[k],d.sites[f.key])<195).sort((x,y)=>dist(d.sites[x],f.door)-dist(d.sites[y],f.door))[0];
+   const key=Object.keys(v.b).filter(k=>/^(h\d+|barn|forge|mill|market|book)$/.test(k)&&!v.damage[k]&&!v.abandoned[k]&&dist(d.sites[k],d.sites[f.key])<195).sort((x,y)=>dist(d.sites[x],f.door)-dist(d.sites[y],f.door))[0];
    if(key&&f.water<2&&covertRoll()<(v.factor<1?.76:.48))f.spark=key
   }
   if(f.spark&&age>=5.5){
@@ -162,7 +168,7 @@ function fireTick(v,f){
   releaseCrew(v,kin(v,f.builder));delete v.damage[f.key];reliefPlan(v);return
  }
  // Pause at night. The village pays once, even across several work days.
- if(t-f.out<1||curfew(t)||v.raid){
+ if(t-f.out<1||curfew(t)||v.raid||sealed(v)){
   if(f.builder){releaseCrew(v,kin(v,f.builder));delete f.builder}
   return
  }
@@ -217,8 +223,8 @@ function raidTick(v,z){
    }
   }
   if(z.kind==='cattle'){
-   z.horses=Math.min(2,stock(v,2));z.cows=Math.min(2-z.horses,v.cows??2);
-   change(v,2,-z.horses);v.cows=(v.cows??2)-z.cows
+   z.horses=Math.min(2,freeHerd(v).length);z.cows=Math.min(2-z.horses,v.cows??2);
+   z.herd=freeHerd(v).slice(0,z.horses).map(h=>takeHorse(v,h));v.cows=(v.cows??2)-z.cows
   }
   if(z.flame){
    if(z.kind==='fire'&&z.target==='barn')v.food=Math.max(0,v.food-Math.ceil(v.food*.08));
@@ -246,7 +252,7 @@ function raidTick(v,z){
   if(z.kind==='convoy'&&z.loot&&!z.caught&&u)change(u,z.cargo,z.loot);
   if(z.kind==='cattle'){
    const dest=z.caught||!u?v:u;
-   change(dest,2,z.horses);dest.cows=(dest.cows??2)+z.cows;
+   if(z.herd)z.herd.forEach(h=>stableHorse(dest,h));else change(dest,2,z.horses);dest.cows=(dest.cows??2)+z.cows;
    tallyRaid(z.caught?'rescued':'rustled')
   }
   releaseCrew(v,kin(v,z.guard));delete v.incident;

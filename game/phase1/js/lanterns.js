@@ -50,7 +50,7 @@ function twilight(map,visible){
   const hallLights=[[[0,-12],[-62,-43],[61,-43]],[[24,-22],[-63,-10],[88,-12]],[[24,-27],[-35,-27],[0,-15]],[[27,-27]],[[0,-124],[-44,-10]],[[21,-46]],[[0,-17],[-60,-39],[60,-39]]];
   if(visible(...d.hall,130,200))for(const pt of hallLights[i])candle(...offset(d.hall,...pt),i===4?67:35,6,10);
   if(visible(...d.shrine,35,90))candle(...offset(d.shrine,0,-53),25,4,7);
-  for(const p of s.people)if(p.job===8&&visible(p.x,p.y,70,80)&&!p.station&&!(s.raid&&dist([p.x,p.y],d.gate)<102))candle(interpolate(p).x+11*(p.phase===1?estate().out[0]||estate().out[1]:p.dir||1),interpolate(p).y-18,28+2*sin(t*4+p.id),4,6);
+  for(const p of s.people)if(p.job===8&&visible(p.x,p.y,70,80)&&!p.station&&!(s.raid&&dist([p.x,p.y],d.gate)<102))candle(shownResident(p).x+11*(p.phase===1?estate().out[0]||estate().out[1]:p.dir||1),shownResident(p).y-18,28+2*sin(t*4+p.id),4,6);
   for(const f of Object.values(s.damage||{}))if(!f.out){
    const [x,y]=site(f.key);
    if(visible(x,y,150,180)){

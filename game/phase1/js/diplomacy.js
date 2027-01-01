@@ -22,9 +22,17 @@ function villageInput(v){
     market:working(v,'market'),shrine:1,granary:working(v,'barn'),mill:working(v,'mill'),hungry:v.hunger>0};
 }
 function advanceMonth(){
-  for(const v of world.v)SIM.sync(st,v.i,villageInput(v));
+  for(const v of world.v){
+   const p=st.prov[v.i];
+   if(v.t>=192){
+    p.district=projectArea(v);p.strain=v.borough?.fatigue||0;
+    p.reserves=v.food/count(v);
+   }
+   SIM.sync(st,v.i,villageInput(v))
+  }
   SIM.step(st);
   politicsMonth();
+  reckonWrongs();
   if(st.m===2)applyClimate(); // even normal years have a new local yield
   readEvents();
 }
@@ -104,7 +112,7 @@ function dispatchPending(){
     const a=e.route[0],b=e.target;
     // Wait for carts to arrive. Keep the original worker and escrow intact.
     const valid=validPath(e);
-    const busy=conflict(a)||conflict(b)||e.roads.some(id=>world.roads[id]?.trip||
+    const busy=V(a).rising||V(b).rising||V(a).occupation||V(b).occupation||conflict(a)||conflict(b)||e.roads.some(id=>world.roads[id]?.trip||
       world.roads.some(r=>r.war?.roads.includes(id)));
     if(!valid||!campaignTime(e,war).viable){
       const result=SIM.resolve(st,war.id,{win:'draw'});
@@ -127,7 +135,8 @@ function decodeGame(raw){
   const engine=SIM.load(data.engine);
   if(!engine.ext||engine.world!=='seven'||engine.t!==Math.floor(data.world.v[0].t/8)||
      data.world.lastId>=engine.nextEv)return null;
-  world=data.world;st=engine;st.plans=true;chosen=data.chosen;s=V(chosen);restoreEstates();adaptNames();refreshLimits();polityInit();setWatch();for(const v of world.v){initFamilies(v);if(v.damage&&!v.relief)reliefPlan(v,true)}
+  world=data.world;
+  resetFortPlans(world.v);st=engine;st.plans=true;chosen=data.chosen;s=V(chosen);restoreEstates();adaptNames();refreshLimits();polityInit();setWatch();for(const v of world.v){readyHerd(v);initFamilies(v);if(v.damage&&!v.relief)reliefPlan(v,true)}
   // Existing expeditions keep their price, strength and settlement date.
   for(const r of world.roads)if(r.war&&!r.war.field){
    const z=r.war,b=V(z.b).b,wall=z.plan?.walls===0?0:b.wall?2:b.fence?1:0;

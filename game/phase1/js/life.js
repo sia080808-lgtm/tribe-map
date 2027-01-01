@@ -3,6 +3,7 @@ const techs=[[5,'강철 끌','사냥과 채석 수확이 1 늘어난다.'],[12,'
 const buildings={
  h1:['민가',605,427,0,0,0],h2:['민가',698,546,0,0,0],h3:['민가',871,572,0,0,0],
  h4:['민가',977,472,5,1,2],h5:['민가',583,551,7,1,3],h6:['민가',937,620,8,2,4],h7:['민가',679,323,10,3,5],h8:['민가',620,618,12,3,6],
+ h9:['외성 민가',0,0,6,3,3],h10:['외성 민가',0,0,6,3,3],h11:['외성 민가',0,0,7,4,4],h12:['외성 민가',0,0,8,4,4],
  barn:['곳간',537,488,5,2,2],book:['기록관',865,311,7,4,4],market:['장터',1042,541,8,3,4],mill:['방앗간',402,444,10,4,7],fence:['나무 울타리',1093,445,12,3,5],wall:['성벽',1101,570,10,23,10],tower:['망루',1138,468,8,13,9],forge:['대장간',743,657,14,16,12]};
 const limit=(v,a,b)=>Math.min(b,Math.max(a,v)),dist=(x,y)=>Math.hypot(x[0]-y[0],x[1]-y[1]);
 let s;
@@ -27,27 +28,31 @@ function start(seed,i,room){
  initFamilies(s);plan();for(let p of s.people)assign(p)
 }
 function plan(){
- if(s.build||ruins.has(s))return;
+ if(s.build||s.alarm||ruins.has(s))return;
  let n=pop(),b=s.b;
  const h=houseCount(s);
- const vacant=Object.keys(s.abandoned)[0],more=n>=housing(s)-2&&housing(s)<landLimit(s);
+ const vacant=Object.keys(s.abandoned)[0],more=(n>=housing(s)-2&&housing(s)<landLimit(s))||(fortLevel(s)>=4&&h<Math.min(12,8+Math.floor((n-21)/3))&&s.gold>10&&s.food>n);
  let opts=[[more&&(vacant||h<estate().homes.length),vacant||'h'+(h+1)],[1,'barn'],[n>=11,'book'],[n>=12,'market'],[year()>=2||s.risk,'fence'],[know(2),'mill'],[know(3)&&n>=14,'wall'],[n>=16&&b.wall,'tower'],[know(4)&&n>=18,'forge']];
  let key=opts.find(([ok,k])=>ok&&(!b[k]||s.abandoned[k]))?.[1];s.goal=key||'';
+ if((!key||key[0]!=='h')&&planFort(s))return;
  if(!key)return;
  let [name,,,w,r,g]=buildings[key],[x,y]=site(key);
  const [wood,stone,coins]=constructionNeed(s);
  if(s.wood<w+wood||s.stone<r+stone||s.gold<g+coins)return;
  recordBuild(s,key,'신축',[w,r,g]);
- s.wood-=w;s.stone-=r;s.gold-=g;s.build={key,x,y,done:0,need:key==='wall'?10:key==='fence'?6:key[0]==='h'?3:5};
+ s.wood-=w;s.stone-=r;s.gold-=g;s.build={key,x,y,timber:w,boards:0,done:0,need:key==='wall'?10:key==='fence'?6:key[0]==='h'?3:5};
  add(name+' 터에 자재를 모아 공사를 시작했다.','건축')
 }
 function walkTo(p,pt){
- const nav=paths(estates[p.home]);
+ const d=estates[p.home],nav=p.outwork?.cargo||p.outwork&&mountFor(V(p.home)||s,p)?.role==='load'?freightRoad(d):paths(d);
  p.aim=nav.snap(pt);p.path=nav.pathFrom([p.x,p.y],p.aim);
 }
 function around(pt,w,h){return offset(pt,(random()-.5)*w,(random()-.5)*h)}
 function assign(p){
- if(p.rescue||p.mission||nightShift(p))return;
+ if(p.rescue||p.mission)return;
+ cancelTask(s,p);
+ if(sealed(s)){startFlight(p,s.t);return}
+ if(nightShift(p))return;
  const d=estate(),fields=d.fields;let j=9,i=p.id,pt=around(d.square,84,39),f=season(),b=s.b,n=pop(),risk=s.food<n*1.6;
  p.phase=0;p.task='';p.job=-1;
  if(p.child>s.t){j=11;pt=ageOf(p)<5?doorOf(s,p):around(d.square,127,52)}
@@ -57,11 +62,13 @@ function assign(p){
  else if(s.feud>s.t&&num(10)<2){j=10;pt=offset(d.square,-18+num(10)*36,20)}
  else if((s.damage||s.gap)&&constructionNeed(s)[0]>s.wood&&!num(1)){j=1;pt=around(d.wood,93,49)}
  else if((s.damage||s.gap)&&constructionNeed(s)[1]>s.stone&&!num(2)){j=2;pt=around(d.ore,88,43)}
- else if(f<2&&num(0)<Math.ceil(n*(risk?.42:.29))&&s.crops<Math.min(n*5,144)){j=0}
+ else if(horseOpening(s)){j=14;pt=d.work.slice()}
+ else if(f<2&&num(0)<Math.ceil(n*(risk?.42:.29))&&s.crops<Math.min(n*5,200)){j=0}
  else if(f===2&&s.crops>0&&num(0)<Math.ceil(n*.38)){j=0}
  else if(num(3)<(risk||f===3?Math.ceil(n*.28):Math.max(1,Math.floor(n*.12)))){j=3;pt=around(d.hunt,117,48)}
- else if(s.build&&num(4)<Math.min(3,Math.ceil(n/6))){j=4;p.task=s.build.key;pt=[s.build.x+random()*60-30,s.build.y+15]}
- else if([1,2,4,5].includes(s.i)&&num(14)<1&&stock(s,s.i)<18){j=14;pt=d.work.slice()}
+ else if(s.build?.yard&&masonryOpen(s)&&yardLot(s)>=0&&!curfew(s.t))return startMason(s,p,yardLot(s));
+ else if(s.build&&s.build.key!=='wall'&&num(4)<Math.min(3,Math.ceil(n/6))){j=4;p.task=s.build.key;pt=[s.build.x+random()*60-30,s.build.y+15]}
+ else if([1,4,5].includes(s.i)&&num(14)<1&&stock(s,s.i)<18){j=14;pt=d.work.slice()}
  else if(num(1)<Math.ceil(n*.13)&&(s.wood<35||s.wood<s.stone)){j=1;pt=around(d.wood,93,49)}
  else if(num(2)<Math.ceil(n*.11)&&s.stone<40){j=2;pt=around(d.ore,88,43)}
  else if(b.fence&&num(8)<1){j=8;pt=front(d,-30,random()*64-32)}
@@ -70,24 +77,28 @@ function assign(p){
  else if(risk&&num(3)<6){j=3;pt=around(d.hunt,117,48)}
  else{let z=s.damage?.[p.house]?doorOf(s,p):p.house==="hall"?d.hall:site(p.house);pt=offset(z,random()*60-30,14+random()*12)}
  if(j===0){let o=num(0),a=fields[(o+Math.floor(i/4))%4];for(let k=0;k<9;k++){pt=[a[0]+random()*80-40,a[1]+random()*45-10];if(s.people.every(q=>q.job!==0||dist(q.aim,pt)>30))break;a=fields[(o+k)%4]}}
- p.job=j;walkTo(p,pt)
+ p.job=j;walkTo(p,outdoors(s,p,j,pt))
 }
 function complete(p){
  let j=p.job,b=s.b,f=season(),boost=s.until>s.t?s.bless:'';
  p.work++;
+ if(finishOutside(p))j=-1;
  if(j===0){
- if(f<2)s.crops+=(s.i===0?5:3)+Number(know(1))+(boost==='rain'?2:0);
- if(f===2){let w=Math.min(s.crops,9);s.crops-=w;let amount=Math.ceil(w*s.factor*(working(s,'mill')?1.28:1));s.harvest+=amount;s.food+=amount}
+ if(f<2)s.crops+=(s.t>=192?1:0)+(s.i===0?5:3)+Number(know(1))+(boost==='rain'?2:0);
+ if(f===2){let w=Math.min(s.crops,s.t>=192?12:9);s.crops-=w;let amount=Math.ceil(w*s.factor*(working(s,'mill')?1.28:1));s.harvest+=amount;s.food+=amount;s.stud.grain=Math.min(working(s,"barn")?155:62,(s.stud.grain||0)+amount)}
  }
- if(j===1)s.wood+=(know(4)?4:3)+(s.i===3?2:0);
- if(j===2)s.stone+=(know(0)?3:2)+(s.i===6?2:0);
+ if(j===1)s.wood+=(s.t>=192?2:0)+(know(4)?4:3)+(s.i===3?2:0);
+ if(j===2)s.stone+=(s.t>=192?1:0)+(know(0)?3:2)+(s.i===6?2:0);
+ if(j===3&&s.t>=192&&s.food<pop()*2)s.food++;
  if(j===3&&s.hunger&&s.food<pop()*2)s.food+=s.i===3?2:1;
  if(j===3&&random()<(f===3?.6:.75)){s.food+=know(0)?5:4;s.hides=Math.min(60,s.hides+1);if(!s.firstHunt){s.firstHunt=true;add(p.name+' · 첫 사냥에서 고기와 가죽을 가져왔다.','사냥')}}
- if(j===4&&s.build&&p.task===s.build.key){
- let z=s.build;z.done++;
+ if(j===4&&s.build&&s.build.key!=='wall'&&p.task===s.build.key&&(!s.build.upgrade||peaceForWorks(s))){
+ let z=s.build;
+ if(z.timber>0){const cut=Math.ceil(z.timber/(z.need-z.done));z.timber-=cut;z.boards+=cut;s.stud.boards=(s.stud.boards||0)+cut}
+ z.done++;
  if(z.done>=z.need){b[z.key]=1;delete s.abandoned[z.key];delete s.emptySince[z.key];s.build=null;s.order+=4;let title=buildings[z.key][0];add(title+' 완공'+(z.key[0]==='h'?' · 이제 '+cap()+'명까지 살 수 있다.':' · '+effects[z.key]),'건축')}
  }
- if(j===14)change(s,s.i,2);
+ if(j===14&&s.i!==2)change(s,s.i,2);
  if(j===12)s.wood++;
  s.food=Math.min(s.food,Math.max(pop()*3,working(s,'barn')?155:62));s.wood=Math.min(s.wood,70);s.stone=Math.min(s.stone,65);s.order=limit(s.order,0,100);
  assign(p)
@@ -111,7 +122,7 @@ function rite(){
 }
 function gatherForService(){
  delete s.serviceAt;
- if(s.raid||ruins.has(s)){s.ritual=0;return}
+ if(sealed(s)||s.raid||ruins.has(s)){s.ritual=0;return}
  const shrine=estate().shrine;
  s.ritual=s.t+Math.min(14,dayTime(s.t)<20?21-dayTime(s.t):14);
  for(let p of s.people.filter(p=>!p.mission&&!p.rescue&&p.child<=s.t&&p.job!==5&&p.job!==8).sort((a,b)=>dist([a.x,a.y],shrine)-dist([b.x,b.y],shrine)).slice(0,Math.min(5,Math.floor(pop()*.45))))assign(p);
@@ -128,63 +139,75 @@ function answer(k){
 }
 function defense(raid=s.raid){
  const b=s.b,plan=raid?.plan;
- const walls=plan?.walls===0||s.gap?0:(b.fence?2:0)+(b.wall?5:0)+(b.tower?2:0);
+ const walls=plan?.walls===0||s.gap?0:(b.fence?2:0)+(b.wall?5:0)+(b.tower?2:0)+masonryCover(s);
  const guards=s.people.filter(p=>p.job===8&&dist([p.x,p.y],estate().gate)<108).length;
  return Math.max(0,drillBonus(s)+(raid?.extra||0)+guards+walls+(plan?.def||0)+(working(s,'forge')?3:0)+(s.until>s.t&&s.bless==='shield'?9:0));
 }
 function turn(){
- let f=season(),n=pop(),b=s.b;s.gold+=Math.floor(n/5);if(b.wall&&f===0)s.gold=Math.max(0,s.gold-8);learn(1);
+ let f=season(),n=pop(),b=s.b;s.gold+=Math.floor(n/5);if(b.wall&&f===0)s.gold=Math.max(0,s.gold-(s.t>=192?3+fortLevel(s):8));learn(1);
  if(stock(s,5)>0&&s.order<95){change(s,5,-1);s.order=Math.min(100,s.order+8)}
  let salt=stock(s,4)>0;if(salt)change(s,4,-1);
  if(working(s,'market')&&s.hides>=4){s.hides-=4;s.sold+=2;s.gold+=2}
- let cost=Math.max(1,Math.ceil(n*(f===0?1.45:1))-(salt?3:0)),missing=Math.max(0,cost-s.food);
- s.food=Math.max(0,s.food-cost);if(f===1&&s.food>n*2)s.food-=Math.ceil((s.food-2*n)*.25);s.order+=missing?-19:2;
- if(missing){s.hunger++;add('끼니가 모자라 사냥꾼을 더 보낸다.','흉년');if(s.hunger>=2&&pop()>6&&s.people.some(q=>!q.mission&&!q.rescue)){let p=s.people.findLast(q=>!q.mission&&!q.rescue);leaveResident(s,p,"이주");add(p.name+' 주민이 먹을 것을 찾아 떠났다.','이주')}}
+ farmReserve(s,f);
+ let cost=Math.max(1,Math.ceil(n*(f===0?1.45:1))-(salt?3:0)),missing=settleRations(s,cost);
+ if(f===1&&s.food>n*2)s.food-=Math.ceil((s.food-2*n)*.25);s.order+=missing?-19:2;
+ if(missing){s.hunger++;add(sealed(s)?'포위로 식량 '+missing+'이 모자랐다. 평온이 떨어졌다.':'끼니가 모자라 사냥꾼을 더 보낸다.',sealed(s)?'식량 부족':'흉년');if(s.hunger>=2&&pop()>6&&s.people.some(q=>!q.mission&&!q.rescue)){let p=s.people.findLast(q=>!q.mission&&!q.rescue);leaveResident(s,p,"이주");add(p.name+' 주민이 먹을 것을 찾아 떠났다.','이주')}}
  else s.hunger=0;
  if(f===0){
- let lack=Math.max(0,Math.ceil(n/3)-s.wood);s.wood=Math.max(0,s.wood-Math.ceil(n/3));s.order-=lack*3;
+ let lack=Math.max(0,Math.ceil(n/3)-s.wood);s.wood=Math.max(0,s.wood-Math.ceil(n/3));s.order-=lack*(s.t>=192?2:3);
  let text=(year()+firstYear-2)+'년 · 수확 '+s.harvest+' · 장터 수입 '+s.sold+' · 주민 '+n+'명';
  s.years.unshift(text);s.years.length=Math.min(36,s.years.length);s.harvest=0;s.sold=0;s.crops=0;
- add('겨울을 났다. 다시 밭을 갈기 시작한다.','새해')
- }else if(f===1){add('밭을 돌보며 사냥꾼이 겨울 가죽을 모은다.','여름')}
- else if(f===2){add('황금빛 이삭이 고개를 숙인다. 추수가 시작됐다.','가을')}
+ add(sealed(s)?'새해가 왔지만 포위로 밭을 갈지 못한다.':'겨울을 났다. 다시 밭을 갈기 시작한다.','새해')
+ }else if(f===1){add(sealed(s)?'피난이 이어져 여름 농사가 멈췄다.':'밭을 돌보며 사냥꾼이 겨울 가죽을 모은다.','여름')}
+ else if(f===2){add(sealed(s)?'가을이 왔지만 추수를 나갈 수 없다.':'황금빛 이삭이 고개를 숙인다. 추수가 시작됐다.','가을')}
  else {add('첫눈이 내렸다. 가을에 거둔 곡식은 '+s.harvest+'이다.','겨울');s.crops=0}
- recover(s,f);
- seasonsOfLife(s,f);
+ horseTurn(s);recover(s,f);
+ seasonsOfLife(s,f);resettle(s,f);civicSeason(s,f);
  if((f===0||f===2)&&!ruins.has(s)&&n>cap())s.order-=6;
- if(f===3&&s.food>n*2&&s.order<75){s.food-=n;s.order+=10;add('긴 식탁을 차리고 이웃과 겨울 음식을 나눴다.','잔치')}
+ if(!sealed(s)&&f===3&&s.food>n*2&&s.order<75){s.food-=n;s.order+=10;add('긴 식탁을 차리고 이웃과 겨울 음식을 나눴다.','잔치')}
  if(f===3)for(let p of s.people)if(p.job===0&&p.phase!==2&&!p.mission)assign(p);
  if((year()>=2&&random()<.26||s.order<45)&&s.feud<=s.t&&s.t-s.miss>78){
  s.feud=s.t+18;s.miss=s.t;s.order-=14;add(s.food<n?'남은 곡식을 두고 두 집안이 다툰다.':b.market?'장터 수익을 나누다가 두 집안이 다툰다.':'밭의 경계를 두고 두 집안이 다툰다.','갈등');
  for(let p of s.people.slice(-6))if(p.child<=s.t&&num(10)<2)assign(p);
  }
- if((f===1||f===3)&&!s.raid)rite();
+ if((f===1||f===3)&&!s.raid&&!sealed(s))rite();
  if(working(s,'book')){let rec=s.log.find(o=>o.t>s.t-24&&['인구','기술','습격','방어','건축','갈등','흉년','응답','추모','야간'].includes(o.kind))||s.log[0];s.records.unshift([s.t,rec.text]);s.records.length=Math.min(100,s.records.length)}
  s.order=limit(s.order,0,100);
 }
 function tick(){
  let prev=Math.floor(s.t/24);s.t=Math.round((s.t+.1)*10)/10;
- if(Math.floor(s.t/24)!==prev)turn();
+ if(Math.floor(s.t/24)!==prev)turn();else issueRations(s);
 
 
+ stableTick(s);
  if(s.feud&&s.t>=s.feud){s.feud=0;s.gold=Math.max(0,s.gold-3);s.order=Math.min(100,s.order+6);add('마을 어른들이 중재해 두 집안이 화해했다.','갈등')}
  if(s.pray&&(s.t-s.pray.at>38||s.pray.ask==='rain'&&season()!==1||s.pray.ask==='peace'&&!s.feud&&s.order>57))s.pray=null;
  if(s.serviceAt&&s.serviceAt<=s.t)gatherForService();
  const daytime=dayTime(s.t);
  if(Number.isInteger(s.t))assignShifts(daytime);
- if(!curfew(s.t)&&Math.floor(s.t*10)%10===0)plan();
+ if(!curfew(s.t)&&Math.floor(s.t*10)%10===0){plan();yardReady(s)}
  for(let p of s.people){
+ if(sealed(s)&&able(p))startFlight(p,s.t);
+ if(p.outwork&&(p.job!==p.outwork.job||p.mission||p.rescue))cancelTask(s,p);
+ if(p.outwork?.kind==='mason'&&!masonryOpen(s)){assign(p);continue}
  if(p.rescue||p.station||shiftTick(p,daytime)||watchTick(p,daytime))continue;
+ if(p.phase===3){if(s.t>=p.until)complete(p);continue}
  if(p.phase===1){
  if(s.t<p.until&&!(p.job===10&&!s.feud)&&!(p.job===8&&!s.raid&&p.until>s.t+7))continue;
+ if(outsideReturn(p))continue;
  if([0,1,2,3,5].includes(p.job)){p.phase=2;walkTo(p,p.job===5?offset(estate().market,0,20):offset(s.b.barn?estate().barn:estate().square,random()*46-23,s.b.barn?20:0))}
  else{complete(p);continue}
  }
  let [x,y]=p.path[0]||p.aim;
  let d=Math.hypot(x-p.x,y-p.y),v=(p.job===15?10.4:p.job===8||p.job===7?9.4:p.job===5?7:8.1)+(p.id%5)*.4;
+ if(p.outwork&&p.job===p.outwork.job){
+  const h=mountFor(s,p);
+  if(p.outwork.cargo)v*=h?1.06:.77;else if(h)v*=1.16;
+  else if(p.phase===2)v*=p.outwork.kind==='catch'?.55:p.job===2?.79:.91
+ }
  if(d<=v){p.x=x;p.y=y;p.path.shift();if(p.path.length)continue;if(p.mission){p.station=true;continue}
- if(p.phase===2)complete(p);
- else{p.phase=1;if(postOf(p)){clockIn(p);continue}if(p.job===15)p.homeSince=s.t;if(p.job===7)p.pewSince=s.t;p.until=p.job===7?s.ritual:p.job===10?s.feud:p.job===8&&s.raid?(s.raid.end??s.raid.at+21):s.t+(p.job===6?6:p.job===8?2.4:1.85)+random()*1.25}}
- else{p.dir=x<p.x?-1:1;p.x+=(x-p.x)*v/d;p.y+=(y-p.y)*v/d}
+ if(p.phase===2){if(!unload(p))complete(p)}
+ else{p.phase=1;if(postOf(p)){clockIn(p);continue}if(p.job===15)p.homeSince=s.t;if(p.job===7)p.pewSince=s.t;p.until=p.job===7?s.ritual:p.job===10?s.feud:p.job===8&&s.raid?(s.raid.end??s.raid.at+21):s.t+(p.job===6?6:p.job===8?2.4:1.85)+random()*1.25;if(p.job===4)p.sawAt=s.t;startOutside(p)}}
+ else{if(!p.outwork?.cargo||Math.abs(x-p.x)>.1)p.dir=x<p.x?-1:1;p.x+=(x-p.x)*v/d;p.y+=(y-p.y)*v/d}
  }
 }

@@ -1,8 +1,8 @@
 // Residents keep their own address, relatives and history. A house number is
 // never recomputed from the population. Kinship keys survive a change of town.
-const capacities={h1:4,h2:4,h3:4,h4:2,h5:6,h6:4,h7:8,h8:4,hall:8};
+const capacities={h1:4,h2:4,h3:4,h4:2,h5:6,h6:4,h7:8,h8:4,h9:4,h10:4,h11:4,h12:4,hall:8};
 const homeName=k=>k==='hall'?'성 안 숙소':({2:'오두막',4:'민가',6:'큰 민가',8:'상인 저택'})[capacities[k]]+' '+k.slice(1)+'호';
-const homeKeys=v=>Object.keys(v.b).filter(k=>/^h[1-8]$/.test(k)&&v.b[k]);
+const homeKeys=v=>Object.keys(v.b).filter(k=>/^h([1-9]|1[0-2])$/.test(k)&&v.b[k]);
 const occupants=(v,k)=>v.people.filter(p=>p.house===k);
 const beds=(v,k)=>v.abandoned?.[k]?0:capacities[k];
 const freeBeds=(v,k)=>v.damage?.[k]?0:beds(v,k)-sleepersAt(v,k).length;
@@ -89,8 +89,9 @@ function receiveResident(v,p,infant,migrant){
 }
 function leaveResident(v,p,reason){
  if(!p||p.mission)return;
+ cancelTask(v,p);
  const spouse=kin(v,p.spouse);
- const loss=reason==='별세';
+ const loss=reason==='별세'||reason==='전사';
  if(spouse){
   spouse.spouse=null;spouse.aloneUntil=v.t+96;
   noteLife(spouse,SIM.josa(p.name+(loss?'에게 마지막 인사를 했다.':'과(와) 헤어졌다.')),v.t);
@@ -150,7 +151,7 @@ function pairUp(v,a,b){
  return true
 }
 function neighbours(v){
- const adults=v.people.filter(p=>ageOf(p,v.t)>=18&&!p.mission);
+ const adults=v.people.filter(p=>ageOf(p,v.t)>=18&&!p.mission&&!p.rescue);
  const a=adults[Math.floor(rollLife(v)*adults.length)];
  if(a&&adults.length>1){
   const friends=adults.filter(p=>p!==a&&p.uid!==a.spouse);
@@ -188,10 +189,10 @@ function neighbours(v){
  }
 }
 function cradle(v){
- const moms=v.people.filter(p=>p.sex==='여'&&ageOf(p,v.t)>=18&&ageOf(p,v.t)<=43&&!p.mission&&p.spouse&&v.t-(p.lastBirth??-500)>=192);
+ const moms=v.people.filter(p=>p.sex==='여'&&ageOf(p,v.t)>=18&&ageOf(p,v.t)<=43&&!p.mission&&!p.rescue&&p.spouse&&v.t-(p.lastBirth??-500)>=192);
  for(const mother of moms.sort((a,b)=>ageOf(a,v.t)-ageOf(b,v.t))){
   const father=kin(v,mother.spouse);
-  if(!father||father.mission||father.house!==mother.house)continue;
+  if(!father||father.mission||father.rescue||father.house!==mother.house)continue;
   if(freeBeds(v,mother.house)<1){
    const family=[mother,father,...v.people.filter(p=>p.parents.includes(mother.uid)&&ageOf(p,v.t)<18)];
    const next=freeHome(v,family.length+1);
@@ -218,7 +219,7 @@ function maintainHouses(v){
  }
  if(!v.relief&&v.b.tower&&!v.lodging&&count(v)>=16&&housing(v)<landLimit(v)){
   v.lodging=true;
-  const staff=v.people.filter(p=>!p.spouse&&ageOf(p,v.t)>=18&&!p.mission).sort((a,b)=>b.renown-a.renown);
+  const staff=v.people.filter(p=>!p.spouse&&ageOf(p,v.t)>=18&&!p.mission&&!p.rescue).sort((a,b)=>b.renown-a.renown);
   for(const p of staff.slice(0,2)){setAddress(v,p,'hall');noteLife(p,'성 안 숙소로 옮겼다.')}
   add('망루 옆에 성 안 숙소를 열었다.','건축')
  }
@@ -238,6 +239,7 @@ function seasonsOfLife(v,f){
   for(const p of [...v.people]){
    if(p.rescue||p.mission||ageOf(p,v.t)<p.lifespan)continue;
    leaveResident(v,p,'별세');v.deaths++;
+   if(count(v)<6&&!freeHome(v)&&!v.lodging&&freeBeds(v,'hall')>0)v.lodging=true;
    if(freeHome(v)&&(count(v)<6||v.people.filter(q=>ageOf(q,v.t)>=18).length<4)){
     const helper=person();add(helper.name+' · 빈 일자리를 찾아 이사 왔다.','이주')
    }
@@ -250,9 +252,9 @@ function seasonsOfLife(v,f){
  if(f===2)villageVoice(v);
  if(f===1||f===3)neighbours(v);
  if(v.raid||count(v)>=capacity(v)||!freeHome(v))return;
- const fed=v.food>=count(v)*1.15&&v.order>=38;
+ const fed=v.food>=count(v)*(v.t>=192?1.03:1.15)&&v.order>=38;
  const adults=v.people.filter(p=>ageOf(p,v.t)>=18).length;
- if(f===0&&fed&&adults>=Math.max(6,count(v)*.70))cradle(v);
+ if(f===0&&fed&&adults>=Math.max(6,count(v)*(v.t>=192?.62:.70)))cradle(v);
  if(f===2&&(fed||adults<5)){
   const newcomer=person();add(newcomer.name+' · 새 이웃이 이사 왔다.','인구')
  }
@@ -281,7 +283,7 @@ function worn(v,p){
 
 // A delegation is local. The feudal engine still decides whether a revolt starts.
 function villageVoice(v){
- const adults=v.people.filter(p=>!p.mission&&ageOf(p,v.t)>=18);
+ const adults=v.people.filter(p=>!p.mission&&!p.rescue&&ageOf(p,v.t)>=18);
  const voice=adults.sort((a,b)=>standing(b)-standing(a))[0];
  if(!voice)return;
  if(v.order<39&&standing(voice)>=34&&v.t>=(v.petitionAfter||0)){
@@ -303,12 +305,12 @@ function villageVoice(v){
 // A rejected suitor may settle with a trading partner if it really has room.
 // Called after all seven ticks to avoid giving a migrant two work shifts.
 function moveOn(v){
- const p=v.people.find(p=>p.moveAfter&&p.moveAfter<=v.t&&!p.spouse&&!p.mission);
+ const p=v.people.find(p=>p.moveAfter&&p.moveAfter<=v.t&&!p.spouse&&!p.mission&&!p.rescue);
  if(!p||v.raid)return;
  delete p.moveAfter;
  if(count(v)<=8||v.people.some(q=>q.parents.includes(p.uid)&&ageOf(q,v.t)<18))return;
  const dest=world.roads.filter(r=>involved(r,v.i)&&!blocked(r)).map(r=>V(partner(r,v.i)))
-  .filter(q=>!q.raid&&!ruins.has(q)&&q.food>count(q)*1.6&&q.order>=50&&count(q)<capacity(q)&&freeHome(q))
+  .filter(q=>!q.raid&&!sealed(q)&&!ruins.has(q)&&q.food>count(q)*1.6&&q.order>=50&&count(q)<capacity(q)&&freeHome(q))
   .sort((a,b)=>b.order-a.order)[0];
  if(!dest)return;
  leaveResident(v,p,'이주');atVillage(dest.i,()=>person(false,p));

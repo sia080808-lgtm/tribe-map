@@ -2,9 +2,10 @@
 const ruins=new WeakMap();
 function ruinLabel(v){return ruins.has(v)?'폐허 '+(ruins.get(v)+1)+'년째':''}
 function aidFor(v){
+ if(sealed(v))return;
  const i=v.i,overlord=SIM.top(st,leader(i)).seat;
  const donors=world.roads.filter(r=>involved(r,i)&&!blocked(r)).map(r=>V(partner(r,i)))
-  .filter(u=>!ruins.has(u)&&!u.raid&&u.order>=45&&u.food>3*count(u)+6);
+  .filter(u=>!ruins.has(u)&&!sealed(u)&&!u.raid&&u.order>=45&&u.food>3*count(u)+6);
  donors.sort((a,b)=>Number(b.i===overlord)-Number(a.i===overlord)||(b.food-3*count(b))-(a.food-3*count(a)));
  const u=donors[0];
  if(!u)return;

@@ -19,7 +19,8 @@ function indexScenes(snapshot){
 function scenePlaces(d){
  if(stagePoints.has(d))return stagePoints.get(d);
  // Gaps between the actual wall runs. Pick the far side of each settlement.
- const back=[[494,530],[956,622],[984,220],[760,665],[1110,332],[1228,606],[390,470]][d.i];
+ let back=[[494,530],[956,622],[984,220],[760,665],[1110,332],[1228,606],[390,470]][d.i];
+ if(d.inner)back=rampartShape(d).gates.slice(0,d.walls.length-1).map(g=>[g.x,g.y]).sort((a,b)=>dist(a,back)-dist(b,back))[0];
  const shore=[[1158,579],d.mill,d.work,d.mill,d.work,d.work,d.mill][d.i];
  const nav=paths(d);
  const places={home:offset(d.hall,-40,40),road:front(d,Math.min(132,dist(d.gate,d.exit)*.65)),
@@ -108,6 +109,25 @@ function localTimeline(book,i){
   }
  }
  return list.sort((a,b)=>b.priority-a.priority||b.start-a.start);
+}
+function mapSiege(t){
+ const z=conflict(chosen)?.war;
+ if(z?.b===chosen&&z.field&&t>=z.field.start)return z;
+ const last=visualWorld===world?routs.get(chosen)?.z:null;
+ return last?.field&&t-last.end<4?last:null
+}
+// A 'lord' beat can also mean an envoy, a cart or a flag. Only personal
+// appearances take the reigning lord away from the keep, at every zoom.
+function lordOuting(part,t){
+ const b=part?.beat;
+ if(b?.who!=='lord'||leader(chosen).seat!==chosen||leader(chosen).regent||ruins.has(s))return '';
+ if(sealed(s)||s.raid||s.raidAt>=t&&s.raidAt-t<6||mapSiege(t)||nearbyCare(t))return '';
+ if(b.k==='crown')return '성 앞에서 즉위식 참석';
+ if(b.k==='yield')return '성 앞에서 주민과 대화';
+ if(b.k==='kneel')return b.at==='gate'?'성문에서 서약':'성 앞에서 서약';
+ if(part.kind==='ally'&&['parley','oath'].includes(b.k))return '성문에서 동맹 회담';
+ if(part.kind==='release'&&b.k==='arrive'||part.kind==='ransom'&&b.k==='home')return '성으로 돌아오는 중';
+ return ''
 }
 function currentScene(time=clock()+acc){
  if(view)return null;

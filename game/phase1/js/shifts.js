@@ -25,9 +25,9 @@ function shopSite(v,k){
  const d=estates[v.i];
  return k==='tower'&&v.b.wall?watchPost(d):d.sites[k]
 }
-function canWork(v,k){return working(v,k)&&!ruins.has(v)&&!v.raid&&v.raidAt-v.t>=6}
+function canWork(v,k){return working(v,k)&&!ruins.has(v)&&!sealed(v)&&!v.raid&&v.raidAt-v.t>=6}
 function assignShifts(h){
- if(h>13||s.raid||ruins.has(s)||s.raidAt-s.t<6)return;
+ if(h>13||sealed(s)||s.raid||ruins.has(s)||s.raidAt-s.t<6)return;
  const sites=shops.filter(k=>working(s,k));
  if(!sites.length)return;
  const day=Math.floor(s.t/dayLength),map=s.shifts??={};
@@ -48,10 +48,10 @@ function assignShifts(h){
   const door=offset(shopSite(s,k),0,k==='mill'?36:24);
   const score=p=>(map[k]?.uid===p.uid?-2000:0)+(p.job===9?-300:0)+(p.job===4?500:0)+dist([p.x,p.y],door);
   const p=s.people.filter(p=>!postOf(p)&&!p.rescue&&!p.mission&&!p.station&&ageOf(p)>=18&&p.child<=s.t&&
-   ![7,8,10,15,3,0].includes(p.job)&&p.phase!==2).sort((a,b)=>score(a)-score(b))[0];
+   ![7,8,10,15,3,0,14].includes(p.job)&&p.phase<2&&!(p.outwork&&p.phase===1)).sort((a,b)=>score(a)-score(b))[0];
   if(!p)continue;
   map[k]={uid:p.uid,day,count:0};
-  p.job=trades[k].job;p.phase=0;p.task='';delete p.benchAt;
+  cancelTask(s,p);p.job=trades[k].job;p.phase=0;p.task='';delete p.benchAt;
   walkTo(p,door);staffed++
  }
 }
@@ -78,6 +78,11 @@ function shiftTick(p,h){
   s.shifts[k].count++;p.work++;
   // A page replaces the old generic scribe task. Other building bonuses
   // are still applied once at harvest, trade, storage or mobilisation.
+  if(k==='mill'){
+   // Milling changes the form of stored food, never its value a second time.
+   const b=ranch(s),lot=Math.min(s.food,b.grain||0,3);
+   if(lot){b.grain-=lot;b.flour=(b.flour||0)+lot}
+  }
   if(k==='book'){learn(know(5)?2:1);p.notes=(p.notes||0)+1}
   p.until+=trades[k].cycle
  }

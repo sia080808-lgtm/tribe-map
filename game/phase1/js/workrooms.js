@@ -23,7 +23,7 @@ function workshopLife(key,t){
  const group=worker?[worker]:[];
  const person=demo?{id:chosen+3,home:chosen}:inside?worker:null;
  const line=active?workSteps[key].find(a=>q<a[0])[1]:damage?(damage.out?'불이 꺼졌어요. 수리를 기다려요.':'불이 나서 모두 피했어요.'):
-  lost?'마을이 다시 일어설 날을 기다려요.':s.raid?'습격을 피해 일을 멈췄어요.':
+  lost?'마을이 다시 일어설 날을 기다려요.':sealed(s)||s.raid?'습격을 피해 일을 멈췄어요.':
   on?SIM.josa(worker.name+'이(가) 일하러 오고 있어요.'):
   worker&&returned(worker)?SIM.josa(worker.name+'이(가) '+(sleeping(worker)?'집에서 자고 있어요.':'집에서 쉬고 있어요.')):
   worker&&worker.job===15?SIM.josa(worker.name+'이(가) 집으로 돌아가요.'):
