@@ -63,11 +63,83 @@ for (const world of ['seven', 'feudal']) {
     for (let v = 0; v < 7; v++) SIM.sync(st, v, { people: 10 + (i + v * 5) % 20, foodMonths: 6 + (v + i) % 9, order: 40 + (i * 7 + v * 11) % 55, fort: v % 3 });
     SIM.step(st); assert(st.lords.every(l => !l.army), '바깥 싸움 모드에서는 군대를 모으지 않는다');
     for (const e of SIM.feed(st, 0, lastId)) { lastId = e.id; seen[e.kind] = 1; assert(!['battle', 'siege', 'raid'].includes(e.kind), e.kind + ' 사건이 나왔다');
-      if (e.kind == 'war') { const win = ['attacker', 'defender', 'draw'][n++ % 3], r = SIM.resolve(st, e.war, { win }); assert(r.ok, r.why); res[win]++; assert.equal(SIM.resolve(st, e.war, { win }).why, 'over'); assert(!SIM.view(st).wars.some(w => w.id == e.war)); } }
+      if (e.kind == 'war' && st.wars.some(w => w.id == e.war && !w.over)) { const win = ['attacker', 'defender', 'draw'][n++ % 3], r = SIM.resolve(st, e.war, { win }); assert(r.ok, r.why); res[win]++; assert.equal(SIM.resolve(st, e.war, { win }).why, 'over'); assert(!SIM.view(st).wars.some(w => w.id == e.war)); } }
   }
   sane(st); assert(res.attacker > 3 && res.defender > 3, JSON.stringify(res));
   SIM.sync(st, 0, { people: 12, foodMonths: 5, order: 70, fort: 2 }); const v0 = SIM.view(st).villages[0]; assert.equal(v0.pop, 240); assert.equal(v0.foodMonths, 5); assert.equal(v0.order, 70); assert.equal(v0.fort, 2);
   for (const k of ['war', 'peace', 'succ']) assert(seen[k], k + ' 사건이 없다');
   ok('바깥 싸움 모드 (전쟁 ' + n + '번: ' + JSON.stringify(res) + ')');
+}
+// 9. 동맹은 기한이 지나면 끝났다고 알리고, 0번 우두머리의 금수도 참으로 읽힌다
+{
+  const st = SIM.create(2, 'seven'); SIM.tr(st, 0, 1).ally = st.t + 2; assert.equal(SIM.view(st).roads[0].ally, true);
+  SIM.step(st); assert.equal(SIM.view(st).roads[0].ally, true); SIM.step(st); SIM.step(st);
+  assert.equal(SIM.view(st).roads[0].ally, false); assert(SIM.feed(st).some(e => e.kind == 'expire' && e.road == 0));
+  const T = SIM.tr(st, 0, 4); T.embargo = true; T.embargoBy = 0; assert.equal(SIM.view(st).roads[3].embargo, true);
+  ok('동맹 만료와 금수');
+}
+// 10. 전쟁의 끝: 이긴 쪽이 다섯 길 가운데 하나를 고르고, 그 결과가 세계에 남는다
+const FXK = { gold: 1, people: 1, order: 1, ruin: 1, food: 1 }, TERMS = ['tribute', 'vassal', 'puppet', 'annex', 'raze', 'free'];
+const whole = st => { for (const p of st.prov) { const l = st.lords[p.owner]; assert(l && l.alive, p.n + '의 주인이 죽은 영주다'); }
+  for (const l of st.lords) if (l.alive) { assert.equal(st.prov[l.seat].owner, l.id, l.nm + '이(가) 본거지를 쥐고 있지 않다'); assert(SIM.own(st, l).some(q => !q.waste), l.nm + '에게 사람 사는 땅이 없다'); assert(l.liege == null || st.lords[l.liege].alive, l.nm + '의 주군이 죽었다'); assert(isFinite(l.tre)); } };
+{
+  const seen = {}, kinds = {}; let razed = 0, fell = 0;
+  for (const seed of [1, 2, 3, 4, 5, 6]) { const st = SIM.create(seed, 'seven'); st.ext = true; let lastId = 0;
+    for (let i = 0; i < 12 * 120; i++) {
+      for (let v = 0; v < 7; v++) SIM.sync(st, v, { people: 24 + (v * 3 + i) % 8, foodMonths: 8, order: 70 + (i + v) % 25, fort: 2, silver: 40 + ((Math.floor(i / 12) * 37 + v * 211 + seed * 53) % 1400), attack: 18 + (v * 5 + seed) % 5, defense: 15 + (v * 3 + seed) % 4 });
+      SIM.step(st); if (i % 12 == 0) whole(st);
+      for (const e of SIM.feed(st, 0, lastId)) { lastId = e.id; kinds[e.kind] = 1;
+        for (const f of e.fx) { assert(FXK[f.k], '모르는 효과 ' + f.k); for (const k of ['from', 'to', 'at']) if (f[k] != null) assert(Number.isInteger(f[k]) && f[k] >= -1 && f[k] < 7, e.kind + ' ' + k + '=' + f[k]);
+          if (f.k == 'gold') assert(Number.isInteger(f.n) && f.n >= 1 && (f.from >= 0 || f.to >= 0), e.text); if (f.k == 'people') assert(f.at >= 0 && (f.frac < 0 || f.n > 0), e.text); if (f.k == 'order') assert(f.at >= 0 && isFinite(f.n)); }
+        if (e.kind == 'war' && st.wars.some(w => w.id == e.war && !w.over)) { const tgt = e.target, before = st.prov[tgt].owner, r = SIM.resolve(st, e.war, { win: 'attacker' }); assert(r.ok);
+          const pe = SIM.feed(st, 0, lastId).find(x => x.kind == 'peace' && x.war == e.war); assert(pe, '강화 사건이 없다');
+          if (e.goal != 'raid' && e.goal != 'rebel') { assert(TERMS.includes(pe.terms), '끝맺음이 없다: ' + pe.text); seen[pe.terms] = (seen[pe.terms] || 0) + 1;
+            if (pe.terms == 'raze') { razed++; const v = SIM.view(st).villages[tgt]; assert(v.waste, '불탄 땅이 폐허로 보이지 않는다'); assert(pe.fx.some(f => f.k == 'people' && f.frac < 0) && pe.fx.some(f => f.k == 'ruin')); }
+            if (pe.terms == 'annex') assert.notEqual(st.prov[tgt].owner, before, '합병했는데 주인이 그대로다');
+            if (pe.terms == 'vassal') assert.equal(st.lords[r.defender].liege, r.attacker); } } } }
+    fell += st.stat.fall || 0; whole(st); sane(st); }
+  for (const t of ['tribute', 'vassal', 'puppet', 'annex', 'raze']) assert(seen[t], t + ' 끝맺음이 한 번도 나오지 않았다');
+  for (const k of ['fall', 'rise', 'works', 'court', 'levy', 'due', 'league', 'loan', 'improve']) assert(kinds[k], k + ' 사건이 한 번도 나오지 않았다');
+  assert(razed > 0 && fell > 0);
+  ok('전쟁의 끝 다섯 가지와 효과 목록 (' + JSON.stringify(seen) + ', 멸망 ' + fell + ')');
+}
+// 11. 엔진 혼자 돌 때는 효과 목록이 비어 있다 (엔진이 제 장부를 직접 고친다)
+{
+  for (const world of ['seven', 'feudal']) { const st = SIM.create(5, world); for (let i = 0; i < 12 * 200; i++) { SIM.step(st); if (i % 12 == 0) whole(st); }
+    assert(SIM.feed(st).every(e => e.fx.length == 0), world + ': 혼자 도는데 fx가 붙었다'); sane(st); }
+  ok('혼자 돌 때는 fx 없음, 200년 뒤에도 주인 없는 땅 없음');
+}
+// 12. 폐허는 언젠가 다시 선다: 새 나라가 서거나 이웃이 사람을 옮겨 심는다
+{
+  let back = 0, n = 0;
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) { const st = SIM.create(seed, 'seven'), p = st.prov[5], A = st.lords[0], L = st.lords[5];
+    SIM.raze(st, A, p); st.exiles.push({ house: L.house, cul: L.cul, nm: L.nm, home: 5, t: st.t, v: L.v }); SIM.give(st, p, A); assert(!L.alive && SIM.view(st).villages[5].waste && SIM.view(st).exiles.length == 1);
+    for (let i = 0; i < 12 * 120 && st.prov[5].waste; i++) SIM.step(st); n++; if (!st.prov[5].waste) back++; whole(st); }
+  assert(back >= n - 1, `폐허 ${n}곳 가운데 ${back}곳만 다시 섰다`);
+  ok(`폐허에서 다시 일어남 (${back}/${n})`);
+}
+// 13. 빈집: 군대를 보낸 나라는 집이 비었다고 읽힌다
+{
+  const st = SIM.create(3, 'seven'); st.ext = true; for (let v = 0; v < 7; v++) SIM.sync(st, v, { people: 30, silver: 500, attack: 20, defense: 16 });
+  SIM.step(st); for (let v = 0; v < 7; v++) SIM.sync(st, v, { silver: 500 }); for (const w of st.wars) w.over = 'none';
+  assert(!SIM.away(st, st.lords[0])); const w = SIM.declare(st, st.lords[0], st.lords[4], 'conquer', 4, '검사'); assert(w && SIM.away(st, st.lords[0]) && !SIM.away(st, st.lords[4]));
+  const ev = SIM.feed(st).find(e => e.kind == 'war'); assert(ev.fx.length == 1 && ev.fx[0].k == 'gold' && ev.fx[0].from == 0 && ev.fx[0].to == -1, '군자금 효과가 없다'); assert(ev.help && Array.isArray(ev.help.att));
+  SIM.resolve(st, w.id, { win: 'defender' }); for (let i = 0; i < 6; i++) SIM.step(st); assert(!SIM.away(st, st.lords[0]));
+  ok('빈집과 군자금');
+}
+// 14. 옛 저장본도 열린다
+{
+  const a = SIM.create(4, 'seven'); for (let i = 0; i < 24; i++) SIM.step(a); const o = JSON.parse(SIM.save(a));
+  for (const k of ['exiles', 'loans', 'faiths', 'nextFaith', 'hegemon', 'leagueAt', 'leagueWar']) delete o[k]; for (const l of o.lords) { delete l.amb; delete l.raidy; }
+  const b = SIM.load(JSON.stringify(o)); for (let i = 0; i < 12 * 40; i++) SIM.step(b); sane(b); whole(b); SIM.view(b);
+  ok('새 칸이 없는 옛 저장본');
+}
+// 15. 살림 밑천: 땅마다 먹여 살릴 수 있는 사람 수가 다르고, 길이 막히면 줄어든다
+{
+  const st = SIM.create(1, 'seven'), caps = st.prov.map(p => SIM.living(st, p).cap); assert(caps.every(c => c > 5 && c < 60), caps.join(' ')); assert(Math.max(...caps) > Math.min(...caps) * 1.5, '마을마다 차이가 없다');
+  const v = SIM.view(st).villages[4].living; for (const k of ['field', 'flock', 'fish', 'wood', 'craft']) assert(v.by[k] >= 0); assert(v.by.fish > 0 && v.by.craft > 0, '소금포에 고기잡이와 소금 장사가 없다');
+  const before = SIM.living(st, st.prov[4]).by.craft; for (const o of [0, 3, 5]) { const T = SIM.tr(st, 4, o); T.embargo = true; T.embargoBy = o; } assert(SIM.living(st, st.prov[4]).by.craft < before * .2, '길이 다 막혔는데 장사로 먹는 몫이 그대로다');
+  const c0 = SIM.living(st, st.prov[0]).cap; st.prov[0].cleared += 8; assert(SIM.living(st, st.prov[0]).cap > c0);
+  ok('살림 밑천 (' + caps.map(Math.round).join(' ') + ')');
 }
 console.log('모두 통과');

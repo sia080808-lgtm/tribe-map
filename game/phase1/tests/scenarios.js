@@ -92,7 +92,7 @@ for(const seed of [9243,17,231]){
  const open=st.wars.filter(w=>!w.over).map(w=>w.id);
  const marching=world.roads.filter(r=>r.war).map(r=>r.war.id);
  assert.deepEqual(open.slice().sort(),[...marching,...world.pending.map(e=>e.war)].sort());
- assert.equal(st.stat.war,resolved.size+open.length);
+ assert.equal(st.stat.war,resolved.size+open.length+(st.stat.moot||0));
  assert.equal(world.standoffs||0,draws.size);
  assert.equal(world.fights,resolved.size-draws.size);
  assert(world.trades>0&&world.pacts>0);

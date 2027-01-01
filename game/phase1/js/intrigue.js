@@ -82,7 +82,7 @@ function hearCases(v){
     if(e.kind!=='scout'){
      if(bonded(tr)){tr.ally=0;tr.marriage=0;result+=' 동맹이 깨졌다.';tally('rupture')}
      tr.pact=false;
-     if(e.kind==='strike'){tr.embargo=m.id;result+=' 교역을 금지했다.'}
+     if(e.kind==='strike'){tr.embargo=true;tr.embargoBy=m.id;result+=' 교역을 금지했다.'}
     }
    }
   }else tally('released');

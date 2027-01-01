@@ -40,7 +40,7 @@ const domestic = (st, l, own) => {
       if (!p.bld.mill && p.pe > 140 && !C.nomad) opts.push([.35, 'mill', p, 60, 6]);
       if (p.bld.market < 3 && p.tradeVol > 45 * (p.bld.market + 1)) opts.push([.3 + C.trade * .4, 'market', p, 90 * (p.bld.market + 1), 8]);
       if (p.bld.shrine < 3 && big > 100) opts.push([.15 + (p.unrest > 40 ? .3 : 0) + (l.excom ? .6 : 0) + (l.piety < 40 ? .15 : 0), 'shrine', p, 80 * (p.bld.shrine + 1), 10]);
-      if (!C.nomad && p.pe / (p.cleared * 4 + 1) > 1.02 && p.cleared < p.arable && p.wood > 8) opts.push([.45 + (p.hunger > 0 ? .3 : 0), 'assart', p, 35, 5]); }
+      if (!st.ext && !C.nomad && p.pe / (p.cleared * 4 + 1) > 1.02 && p.cleared < p.arable && p.wood > 8) opts.push([.45 + (p.hunger > 0 ? .3 : 0), 'assart', p, 35, 5]); }
     opts.sort((x, y) => y[0] - x[0]); const o = opts.find(o => o[3] < l.tre - l.upk * 3);
     if (o && o[0] > .3) { l.tre -= o[3]; l.build = { what: o[1], prov: o[2].id, until: st.t + o[4] }; }
   }
@@ -80,6 +80,9 @@ SIM.temple = (st, l, n, p) => {
   const need = (l.kn * 3 + l.maa + l.merc + l.ha) * .75 + 20, can = (seat.store + l.tre / 2) / need, must = 2 + (C.nomad ? 0 : p.fort * 3.5 / (l.tech.trebuchet ? 1.6 : 1));
   const fa = can >= must ? 1 : l.v.ji >= 6 ? .5 : .88;                                                                                        // 꾀 없는 장수는 군량을 세지 않는다
   const R = ratio * dao * tian * di * jiang * fa / (1 + (C.nomad ? .1 : p.fort * .3));
+  if (st.ext && p.xDef != null && st.prov[l.seat].xAtk != null) {                                   // 싸움은 화면이 치른다: 화면의 셈법(공격 무리 > 수비)으로 견준다
+    const atk = SIM.force(st, l) + friends * .3, def = (p.xDef + (SIM.realmProv(st, n).length - 1) * .6 + theirs * .2) * (1 + (1 - know) * (SIM.h3(l.id, n.id, st.year) - .5) * .5) * (SIM.away(st, n) ? .8 : 1);
+    const r2 = atk / (def + 1); return { ratio: r2, dao, tian, di, jiang, fa, R: r2, pWin: 1 / (1 + Math.exp(-(atk - def) / 2.5)) }; }
   return { ratio, dao, tian, di, jiang, fa, R, pWin: R ** 1.5 / (1 + R ** 1.5) };
 };
 
@@ -104,24 +107,25 @@ const council = (st, l, own) => {
   }
   // 3. 장삿길 약속
   if (st.t > (l.cd.pact || 0) && rnd(st) < .3 + C.trade * .4) { l.cd.pact = st.t + 12; const o = ns.find(o => !tr(st, l.id, o.id).pact && l.op[o.id] > 22 && o.op[l.id] > 22 && !SIM.hostile(st, l.id, o.id)); if (o) { tr(st, l.id, o.id).pact = true; log(st, 'trade', `${nm(l)}과(와) ${nm(o)}이(가) 서로의 장사꾼에게 길을 열어 주기로 했다.`, { lords: [l.id, o.id] }); } }
-  for (const o of ns) { const T = tr(st, l.id, o.id); if (!T.embargo && l.op[o.id] < -35 && l.v.ji >= 6 && C.trade >= .4) { T.embargo = l.id; T.pact = false; log(st, 'trade', `${nm(l)}이(가) ${nm(o)}(으)로 가는 장삿길을 막았다.`, { lords: [l.id, o.id] }); } else if (T.embargo == l.id && l.op[o.id] > 0) T.embargo = false; }
+  for (const o of ns) { const T = tr(st, l.id, o.id); if (!T.embargo && l.op[o.id] < -35 && l.v.ji >= 6 && C.trade >= .4) { T.embargo = true; T.embargoBy = l.id; T.pact = false; log(st, 'trade', `${nm(l)}이(가) ${nm(o)}(으)로 가는 장삿길을 막았다.`, { lords: [l.id, o.id] }); } else if (T.embargo && T.embargoBy == l.id && l.op[o.id] > 0) T.embargo = false; }
   // 4. 싸울 것인가. 상책은 꾀를 치고, 다음은 동맹을 치고, 다음은 군대를 치고, 성을 치는 것이 가장 아래다
-  if (st.t < (l.cd.war || 0) || l.wex > 35 || (l.tre < l.upk * 2 && C.raid < .4)) return;
+  if (st.t < (l.cd.war || 0) || l.wex > 35 || (l.tre < l.upk * 2 && l.raidy < .4)) return;
   let best = null;
   for (const n of ns) { if ((SIM.allied(st, l.id, n.id) || SIM.truce(st, l.id, n.id)) && (l.v.sin >= 4 || rnd(st) > .12)) continue; const T = tr(st, l.id, n.id), nC = D.CULTURE[n.cul];
     const tp = SIM.realmProv(st, n).filter(p => st.adj[p.id].some(x => SIM.top(st, st.lords[st.prov[x.to].owner]).id == l.id));
     for (const p of tp) { const tc = SIM.temple(st, l, n, p); if (!tc.di) continue; const own1 = st.lords[p.owner];
       const pen = (SIM.truce(st, l.id, n.id) ? .3 + l.v.sin * .06 : 0) + (SIM.allied(st, l.id, n.id) ? .6 : 0) + (nC.faith == C.faith && C.faith == 'church' && !l.claims[n.id] ? .12 * l.piety / 50 : 0) + (T.tribute && T.tribute.to == l.id ? .35 : 0) + (T.pact ? .3 : 0) + clamp(l.op[n.id], 0, 100) / 250 + l.wex / 100;
-      const other = ns.filter(o => o != n && l.op[o.id] < 10 && SIM.est(st, l, o) > myF * .8).length ? .2 : 0;                                   // 뒤를 노리는 이웃이 있으면 집을 비우지 않는다
-      const glory = C.ambition * .18 + (l.legit < 42 ? .1 : 0) + (f.includes('reckless') ? .15 : 0) + (l.grudge[n.id] || 0) / 180 + (l.claims[n.id] ? .2 : 0);
+      const other = ns.filter(o => o != n && l.op[o.id] < 10 && !SIM.away(st, o) && SIM.est(st, l, o) > myF * .8).length ? .12 + l.v.ji * .02 : 0;                                   // 뒤를 노리는 이웃이 있으면 집을 비우지 않는다
+      const empty = SIM.away(st, n) ? (l.v.ji >= 6 ? .3 : .15) : 0, heg = st.hegemon == n.id ? .15 + (empty ? .15 : 0) : 0, debt = l.debtCB == n.id ? .2 : 0;   // 빈집을 친다 (攻其無備), 너무 커진 이웃을 깎는다, 떼인 빚을 받는다
+      const glory = empty + heg + debt + l.amb * .18 + (l.legit < 42 ? .1 : 0) + (f.includes('reckless') ? .15 : 0) + (l.grudge[n.id] || 0) / 180 + (l.claims[n.id] ? .2 : 0);
       const opts = [];
-      if (C.raid > .25 && p.fort <= 2) opts.push(['raid', C.raid * (.25 + (p.food / (pop(p) + 1) > 3 ? .15 : 0) + p.sheep / 2000 + p.bu / 600) * clamp(tc.ratio * tc.tian * tc.di * 1.5, .2, 1.5) + (seat.hunger > .03 ? .3 : 0) + (l.tre < l.upk * 3 ? .15 : 0) - pen * .6 - other * .5, '굶주린 겨울과 빈 곳간']);
-      const gain = value(st, l, p) * (.5 + C.ambition), cost = (1 - tc.pWin) * (.55 + (10 - l.v.yong) * .04);
+      if ((l.raidy > .25 || (empty && (l.v.ji >= 6 || l.v.yong >= 7))) && (p.fort <= 2 || empty)) opts.push(['raid', (empty ? .2 : 0) + Math.max(l.raidy, empty ? .3 : 0) * (.25 + (p.food / (pop(p) + 1) > 3 ? .15 : 0) + p.sheep / 2000 + p.bu / 600) * clamp(tc.ratio * tc.tian * tc.di * 1.5, .2, 1.5) + (seat.hunger > .03 ? .3 : 0) + (l.tre < l.upk * 3 ? .15 : 0) - pen * .6 - other * .5, empty ? '집을 비운 이웃' : '굶주린 겨울과 빈 곳간']);
+      const gain = value(st, l, p) * (.5 + l.amb), cost = (1 - tc.pWin) * (.55 + (10 - l.v.yong) * .04);
       const last = n.seat == p.id && SIM.own(st, n).length == 1;                                                                            // 마지막 남은 땅은 빼앗지 않고 무릎을 꿇린다
-      if ((!C.nomad || p.ter == 'steppe') && !last) opts.push(['conquer', tc.pWin * gain - cost - pen - other + glory, l.claims[n.id] ? '빼앗긴 땅을 되찾는다' : l.grudge[n.id] > 30 ? '묵은 원한' : p.cul == l.cul ? '같은 모자를 쓴 사람들의 땅' : '땅 욕심']);
+      if ((!C.nomad || p.ter == 'steppe') && !last) opts.push(['conquer', tc.pWin * gain - cost - pen - other + glory, debt ? '떼인 빚을 받는다' : empty ? '집을 비운 이웃' : heg ? '너무 커진 이웃' : l.claims[n.id] ? '빼앗긴 땅을 되찾는다' : l.grudge[n.id] > 30 ? '묵은 원한' : p.cul == l.cul ? '같은 모자를 쓴 사람들의 땅' : '땅 욕심']);
       if (tc.ratio > (last ? 1.3 : 1.8) && SIM.realmProv(st, n).length <= 3 && n.seat == p.id) opts.push(['subjugate', tc.pWin * (gain * 1.3) - cost - pen - other + glory, '힘이 곧 법']);
       for (const [goal, u, cb] of opts) if (!best || u > best.u) best = { u, goal, n, p, cb, tc }; } }
-  if (!best || best.u < .24 - C.ambition * .08) return;
+  if (!best || best.u < .24 - l.amb * .08) return;
   const { n, p, goal, tc } = best; l.cd.war = st.t + (goal == 'raid' ? 20 : 30);
   // 점과 제사: 옛 신을 믿는 부족은 싸움 전에 제비를 뽑는다. 꾀 많은 장수는 점을 믿지 않는다
   if (C.faith == 'pagan' && rnd(st) < .3) { if (l.v.ji < 7) { l.cd.war = st.t + 6; log(st, 'omen', `${nm(l)}이(가) 싸움을 앞두고 제비를 뽑았으나 점괘가 나빴다. 칼을 도로 꽂았다.`, { lords: [l.id] }); return; } }
@@ -139,7 +143,7 @@ const council = (st, l, own) => {
 
 // 땅을 얻은 뒤: 혼자 다 쥘 수 없다. 믿는 부하에게 떼어 주고 맹세를 받는다 (봉토)
 SIM.afterConquest = (st, A, p, old) => {
-  const C = D.CULTURE[A.cul], own = SIM.own(st, A), limit = 2 + Math.floor(A.v.eom / 4) + (C.succ == 'council' || C.succ == 'order' ? 1 : 0);
+  const C = D.CULTURE[A.cul], own = SIM.lands(st, A), limit = SIM.roomFor(st, A);                       // 폐허는 떼어 줄 땅이 아니다
   if (own.length <= limit || !A.alive) return;
   const far = own.filter(q => q.id != A.seat).sort((a, b) => Math.hypot(b.x - st.prov[A.seat].x, b.y - st.prov[A.seat].y) - Math.hypot(a.x - st.prov[A.seat].x, a.y - st.prov[A.seat].y))[0];
   const v = SIM.addLord(st, A.cul, far.id, { like: A.v, liege: A.id, kn: Math.min(2, Math.floor(A.kn * .15)), maa: Math.min(10, Math.floor(A.maa * .2)), ha: Math.floor(A.ha * .2), legit: 50 });

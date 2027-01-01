@@ -45,7 +45,7 @@ function hud(){
  $('speed').textContent=speed+'×';$('pause').innerHTML=ic((paused||panelName)?'play':'pause');
  let detail=focus>=0?s.people.find(p=>p.id===focus):null;
  let war=conflict(chosen)?.war;
- let latest=world.news.find(o=>o.kind!=='교역'&&clock()-o.t<7)||world.news[0];
+ let latest=world.news.find(o=>o.major&&clock()-o.t<7)||world.news.find(o=>o.kind!=='교역'&&clock()-o.t<7)||world.news[0];
  let msg=detail?detail.name+' · '+duty(detail)+'　'+(sleeping(detail)?'집 안':detail.mission?villages[world.roads[detail.route].war?.b??partner(world.roads[detail.route],chosen)]+' 방면':detail.phase===2?'돌아오는 길':detail.phase===1?'일하는 중':'이동 중'):performance.now()<flashUntil?flash:view?(latest?.text||'수레나 군대를 누르면 목적지로 이동합니다.'):s.raid?villages[s.raid.from]+' 침공　수비 '+defense()+' / 공격 '+s.raid.size:war?(war.a===chosen?villages[war.b]+' 원정 중':villages[war.a]+' 군대가 다가오고 있다.'):s.log[0]?.text;
  if(!$('latest'))$('event').innerHTML=button('latest','');$('latest').textContent=msg
 }
@@ -63,8 +63,8 @@ function openPane(k,extra=''){
  }
  t+=wide('labels',['지도에 특산물 재고 표시','지도에 주민 수 표시','지도에 지명만 표시'][atlasMode])+wide('network','교역과 전쟁 소식')+wide('new','새 세계 시작')
  }else if(k==='network'){
- name='변경 소식';
- t='<small>교역 '+world.trades+'회 · 동맹 체결 '+world.pacts+'회 · 전투 종료 '+world.fights+'회 · 회군 '+(world.standoffs||0)+'회</small>';
+ name='일곱 마을 소식';
+ t='<small>교역 '+world.trades+'회 · 동맹 '+world.pacts+'회 · 끝난 싸움 '+world.fights+'회 · 싸우지 않고 돌아온 횟수 '+(world.standoffs||0)+'회</small>';
  t+='<p>'+esc(SIM.WX[st.wx.type].n)+' · 수레나 군대를 누르면 목적지로 이동합니다.</p>';
  for(const e of world.pending)t+=row(e.route.map(i=>villages[i]).join(' → '),'출정 준비　›','enter'+e.target);
  for(const r of world.roads.filter(r=>r.war||r.trip)){
@@ -76,9 +76,9 @@ function openPane(k,extra=''){
  for(const bond of world.bonds)t+=row(villages[bond.a]+' · '+villages[bond.b],bond.married?'혼인 동맹':'방어 동맹');
  for(const v of world.v){
   const l=leader(v.i),top=SIM.top(st,l);
-  t+=row(villages[v.i],esc(l.nm)+(l.regent?' · 섭정':top!==l?' · '+esc(top.nm)+'의 봉신':' · 독립')+'　›','enter'+v.i);
+  t+=row(villages[v.i],esc(l.nm)+(l.regent?' · 대신 다스리는 중':top!==l?' · '+esc(top.nm)+'에게 충성':' · 독립')+'　›','enter'+v.i);
  }
- t+='<h3>연대기</h3>'+world.news.slice(0,70).map(e=>'<div class=log><small>'+date(e.t)+'　'+esc(e.kind)+'</small>'+esc(e.text)+'</div>').join('')
+ t+='<h3>연대기</h3>'+world.news.slice(0,70).map(e=>'<div class=log><small>'+date(e.t)+'　'+esc(e.kind==='강화'?'전쟁 끝':e.kind)+'</small>'+esc(e.text)+'</div>').join('')
  }else if(k==='prayers'){
  name='일곱 마을의 기도';let a=world.v.filter(v=>v.pray);t=a.length?a.map(v=>row(villages[v.i],esc(v.pray.voice)+' · '+favors[v.pray.ask]+'　›','hear'+v.i)).join(''):'<p>여름과 겨울에 마을마다 예배당에 모입니다.</p>'
  }else if(k==='home'){
@@ -89,9 +89,9 @@ function openPane(k,extra=''){
  t+=row('영지 정무','평의회 · 경비 · 첩보　›','rule'+chosen);
  t+='<p>'+h.story+'</p>';
  const ruler=leader(chosen);
- t+=row(esc(SIM.nm(ruler)),ruler.gen+'대 · '+ruler.age+'세'+(ruler.regent?' · 섭정':''));
- if(ruler.liege!=null)t+=row('주군',esc(SIM.nm(st.lords[ruler.liege])));
- t+=row('주민　'+pop()+' / '+cap()+'명','일손 보기　›','folks')+row('식량　'+s.food,'밭의 이삭　'+s.crops)+row('나무　'+s.wood,'돌　'+s.stone)+row('금화　'+s.gold,'가죽　'+s.hides);
+ t+=row(esc(SIM.nm(ruler)),ruler.gen+'대 · '+ruler.age+'세'+(ruler.regent?' · 대신 다스리는 중':''));
+ if(ruler.liege!=null)t+=row('충성을 약속한 영주',esc(SIM.nm(st.lords[ruler.liege])));
+ t+=row('주민　'+pop()+'명','마을 사람들　›','folks')+row('식량　'+s.food,'밭의 이삭　'+s.crops)+row('나무　'+s.wood,'돌　'+s.stone)+row('금화　'+s.gold,'가죽　'+s.hides);
  t+=row(places[chosen],items[chosen]+' '+stock(s,chosen))+row('교역 실적','수출 '+s.exported+' · 수입 '+s.imported)+row('동맹',allies(chosen).map(i=>villages[i]).join(' · ')||'없음');
  let front=conflict(chosen)?.war;
  if(front)t+=row('전쟁',villages[partner(front,chosen)]+' · '+front.reason);
@@ -99,14 +99,14 @@ function openPane(k,extra=''){
  t+='<h3>창고</h3><p>'+[1,2,4,5].map(g=>items[g]+' '+stock(s,g)).join('　')+'</p><small>철은 공격과 방어에, 말은 원정에 쓰입니다. 소금은 한 계절 식량 소비를 3 줄이고 약초는 평온을 8 높입니다. 대장간이 있으면 원정 때 나무와 돌로 공성 장비를 만듭니다.</small>';
  t+='<p>계절마다 주민 수만큼 식량을 먹고, 겨울을 날 때는 약 1.45배와 땔감을 씁니다. 세금은 주민 다섯 명당 금화 1입니다. 돌 성벽을 유지하려면 매년 금화 8이 듭니다.</p>';
  if(next){let [label,x,y,w,r,g]=buildings[next];t+='<h3>'+label+(s.build?' 공사 중':' 건축 준비')+'</h3><p>'+(s.build?'공정 '+s.build.done+' / '+s.build.need:'필요한 자재　나무 '+w+' · 돌 '+r+' · 금화 '+g)+'</p>'}
- t+='<h3>마을 시설</h3><p>민가 '+cap()/4+'채 · '+(Object.keys(b).filter(j=>j[0]!=='h').map(j=>buildings[j][0]).join(' · ')||'성채 · 예배당')+'</p>'+wide('archive','기술과 기록')+wide('continent','세계 지도 보기')
+ t+='<h3>마을 시설</h3><p>민가 '+houseCount(s)+'채 · '+(Object.keys(b).filter(j=>j[0]!=='h').map(j=>buildings[j][0]).join(' · ')||'성채 · 예배당')+'</p>'+wide('archive','기술과 기록')+wide('continent','세계 지도 보기')
  }else if(k==='folks'){
- name='마을 사람들';t='<small>주민 '+pop()+'명 · 빈자리 '+(cap()-pop())+'명</small><p>이름을 누르면 그 주민을 따라갑니다.</p>'+s.people.map(p=>row(esc(p.name),duty(p)+'　›','watch'+p.id)).join('')
+ name='마을 사람들';t='<small>지금 '+pop()+'명이 살아요. '+(pop()>cap()?(pop()-cap())+'명이 살 자리가 모자라요.':cap()===pop()?'지금은 빈자리가 없어요.':(cap()-pop())+'명이 더 살 수 있어요.')+'</small><p>집에는 모두 '+(houseCount(s)*4)+'명이 살 수 있어요. 이 땅에서 먹고살 수 있는 사람은 '+landLimit(s)+'명이에요.</p><p>이름을 누르면 그 주민을 따라갑니다.</p>'+s.people.map(p=>row(esc(p.name),duty(p)+'　›','watch'+p.id)).join('')
  }else if(k==='archive'){
  name='기록 보관소';t='<small>'+(s.b.book?'기록관 운영 중':'구전으로 전하는 시대')+'　·　지식 '+s.lore+'</small><p>계절이 바뀌면 경험이 쌓입니다. 기록관이 생기면 서기가 마을의 일을 글로 남겨 기술 발전을 앞당깁니다.</p>';
  t+=techs.map(([v,n,d])=>'<div class=log>'+n+'　'+(s.lore>=v?'습득':s.lore+' / '+v)+'<small>'+d+'</small></div>').join('')+'<h3>해마다 남긴 기록</h3>'+(s.years.map(y=>'<p>'+esc(y)+'</p>').join('')||'<p>첫 겨울을 기다리고 있습니다.</p>')+s.records.map(([a,u])=>'<div class=log><small>'+date(a)+'</small>'+esc(u)+'</div>').join('')
  }else if(k==='log'){
- name='마을 연대기';t=wide('archive','기록 보관소　·　지식 '+s.lore)+s.log.map(e=>'<div class=log><small>'+date(e.t)+'　'+esc(e.kind)+'</small>'+esc(e.text)+'</div>').join('')
+ name='마을 연대기';t=wide('archive','기록 보관소　·　지식 '+s.lore)+s.log.map(e=>'<div class=log><small>'+date(e.t)+'　'+esc(e.kind==='강화'?'전쟁 끝':e.kind)+'</small>'+esc(e.text)+'</div>').join('')
  }else if(k==='pray'){
  name='예배당';let a=s.pray;
  t='<small>신앙 '+s.faith+'　·　여름과 겨울에 예배당에 모입니다.</small>';

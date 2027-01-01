@@ -1,15 +1,11 @@
 // The engine owns decisions. The resident model owns supplies, losses and blessings.
 let st;
-const warGoals={raid:'약탈',subjugate:'굴복',conquer:'정복',claim:'영지 계승권',rebel:'반란 진압'};
-const topics={war:'선전포고',peace:'강화',ally:'동맹',marriage:'혼인',betray:'파기',vassal:'봉신',
-  rebel:'독립',tribute:'조공',succ:'계승',weather:'날씨',demand:'요구',spy:'첩보',church:'교회',omen:'점괘',fall:'몰락'};
 function startPolitics(seed){
   st=SIM.create(seed,'seven');
   st.ext=true;
   // SIM.feed excludes t=0. Initial weather is already rolled by SIM.create.
   world.lastId=st.nextEv-1;
-  applyClimate();
-  readEvents();
+  return SIM.view(st);
 }
 function applyClimate(){
   for(const v of world.v){
@@ -20,6 +16,8 @@ function applyClimate(){
 function villageInput(v){
   const n=count(v),b=v.b;
   return {people:n,foodMonths:v.food*3/n,order:v.order,silver:v.gold*10,
+    attack:nArmy(v)+drillBonus(v)+3.5+(b.forge?2:0)+(stock(v,1)>0?2:0)+(stock(v,2)>0?2:0),
+    defense:atVillage(v.i,defense)-(v.raid?.extra||0),
     fort:(b.fence?1:0)+(b.wall?2:0)+(b.tower?1:0),
     market:b.market||0,shrine:1,granary:b.barn||0,mill:b.mill||0,hungry:v.hunger>0};
 }
@@ -39,26 +37,28 @@ function blocked(r){
 function leader(i){return st.lords[st.prov[i].owner]}
 function treaty(a,b){return st.tr[SIM.key(a,b)]}
 function bonded(t){return !!t&&(t.ally>st.t||!!t.marriage)}
+function refreshLimits(){
+  const snapshot=SIM.view(st);
+  for(const v of world.v)landLimits.set(v,Math.round(snapshot.villages[v.i].living.cap));
+  return snapshot;
+}
 function readEvents(){
-  const changes=new Set();
+  const snapshot=refreshLimits(),changes=new Set();
   for(const e of SIM.feed(st,0,world.lastId)){
+    applyFx(e);
     world.lastId=e.id;
-    if(e.shadow||!topics[e.kind])continue;
-    const [a,b]=e.villages;
-    const target=e.kind==='war'?e.target:b;
+    if(e.shadow||e.quiet||!topics[e.kind])continue;
     if(e.kind==='war'&&liveWar(e.war))world.pending.push(e);
-    if(['ally','marriage','betray'].includes(e.kind))changes.add(SIM.key(...e.lords));
-    broadcast(chronicleText(e.text),topics[e.kind],a,target);
-    Object.assign(world.news[0],{eventId:e.id,warId:e.war});
+    if(['ally','marriage','betray','expire'].includes(e.kind))changes.add(SIM.key(...e.lords));
+    tellEvent(e);
   }
   // A dead ruler or reunification can close a war without a peace event.
   for(const r of world.roads)if(r.war&&!liveWar(r.war.id))recall(r);
   world.pending=world.pending.filter(e=>liveWar(e.war));
-  updateDiplomacy(changes);
+  updateDiplomacy(changes,snapshot);
 }
-function updateDiplomacy(changes){
-  // No expiry event is emitted. Check treaty dates after consuming the feed.
-  // In particular, SIM.view().ally stays truthy when an old end month is nonzero.
+function updateDiplomacy(changes,snapshot){
+  // Fall back to a local notice for a broken bond with no corresponding event.
   const prev=new Map(world.bonds.map(b=>[b.key,b])),next=[];
   for(const [key,t] of Object.entries(st.tr)){
     if(!bonded(t))continue;
@@ -72,7 +72,6 @@ function updateDiplomacy(changes){
     if(!changes.has(key))broadcast(villages[a]+' · '+villages[b]+' 동맹 종료','외교',a,b);
   }
   world.bonds=next;
-  const snapshot=SIM.view(st);
   for(const r of world.roads){
     const info=snapshot.roads[r.id],a=snapshot.villages[r.a].top,b=snapshot.villages[r.b].top;
     const t=a===b?null:treaty(a,b);
@@ -105,7 +104,7 @@ function dispatchPending(){
       const result=SIM.resolve(st,war.id,{win:'draw'});
       if(result.ok){
         world.standoffs=(world.standoffs||0)+1;
-        minute(a,'회군',villages[b]+' 원정 중단 · '+(!valid?'경로 단절':busy?'행군로 정체':'병력이나 군량 부족'),b,true)
+        minute(a,'회군',villages[b]+'에 가려던 군대가 돌아왔다. '+(!valid?'길이 끊겼다.':busy?'길이 막혔다.':'병사나 먹을 것이 모자랐다.'),b,true)
       }
       settled=true;
     }else if(busy||!march(e,war))waiting.push(e);
@@ -122,6 +121,6 @@ function decodeGame(raw){
   const engine=SIM.load(data.engine);
   if(!engine.ext||engine.world!=='seven'||engine.t!==Math.floor(data.world.v[0].t/8)||
      data.world.lastId>=engine.nextEv)return null;
-  world=data.world;st=engine;chosen=data.chosen;s=V(chosen);restoreEstates();adaptNames();polityInit();setWatch();
+  world=data.world;st=engine;chosen=data.chosen;s=V(chosen);restoreEstates();adaptNames();refreshLimits();polityInit();setWatch();
   return data;
 }

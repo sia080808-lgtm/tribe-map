@@ -6,14 +6,20 @@ const buildings={
  barn:['곳간',537,488,5,2,2],book:['기록관',865,311,7,4,4],market:['장터',1042,541,8,3,4],mill:['방앗간',402,444,10,4,7],fence:['나무 울타리',1093,445,12,3,5],wall:['성벽',1101,570,10,23,10],tower:['망루',1138,468,8,13,9],forge:['대장간',743,657,14,16,12]};
 const limit=(v,a,b)=>Math.min(b,Math.max(a,v)),dist=(x,y)=>Math.hypot(x[0]-y[0],x[1]-y[1]);
 let s;
-const season=()=>Math.floor(s.t/24)%4,year=()=>Math.floor(s.t/96)+1,pop=()=>s.people.length,cap=()=>Object.keys(s.b).filter(k=>k[0]==='h').length*4,know=n=>s.lore>=techs[n][0],num=j=>s.people.filter(p=>p.job===j).length;
+// A field supports people, but it isn't a house. Keep physical sites separate.
+const landLimits=new WeakMap();
+const houseCount=v=>Object.keys(v.b).filter(k=>k[0]==='h'&&v.b[k]).length;
+const landLimit=v=>landLimits.get(v)??Infinity;
+const capacity=v=>Math.min(4*houseCount(v),landLimit(v));
+const season=()=>Math.floor(s.t/24)%4,year=()=>Math.floor(s.t/96)+1,pop=()=>s.people.length,cap=()=>capacity(s),know=n=>s.lore>=techs[n][0],num=j=>s.people.filter(p=>p.job===j).length;
 function random(){s.seed=(1664525*s.seed+1013904223)>>>0;return s.seed/4294967296}
 function add(text,kind='생활'){s.log.unshift({text,kind,t:s.t});s.log.length=Math.min(180,s.log.length)}
 function person(child=false){
  const base=estate().square;let id=s.id++,p={id,home:s.i,name:givenName(s.i,id),x:base[0]-36+random()*72,y:base[1]-24+random()*48,job:9,phase:0,until:s.t+.2,child:child?s.t+96:0,born:s.t,work:0,aim:base,path:[base],task:'',action:''};[p.x,p.y]=paths(estate()).snap([p.x,p.y]);s.people.push(p);return p
 }
-function start(seed,i){
+function start(seed,i,room){
  s={seed,i,stores:Array(8).fill(0),t:0,id:0,people:[],b:{h1:1,h2:1,h3:1},gold:16,food:48,wood:7,stone:2,order:81,lore:0,faith:0,crops:0,log:[],build:null,pray:null,bless:'',until:0,ritual:0,raid:null,feud:0,risk:0,miss:0,records:[],years:[],harvest:0,sold:0,hides:0,def:0,weather:'온화한 봄',factor:1,raidAt:250,history:[],hunger:0};
+ landLimits.set(s,room);
  add('열 사람이 강가에 정착했다. 첫 겨울을 준비한다.','개척');
  const d=estate();
  const starts=[...d.fields.slice(0,2),...d.homes.slice(0,3),d.wood,d.shrine,d.square,d.hall,d.ore];
@@ -23,7 +29,8 @@ function start(seed,i){
 function plan(){
  if(s.build)return;
  let n=pop(),b=s.b;
- let opts=[[n>=cap()-2&&cap()<32,'h'+(cap()/4+1)],[1,'barn'],[n>=11,'book'],[n>=12,'market'],[year()>=2||s.risk,'fence'],[know(2),'mill'],[know(3)&&n>=14,'wall'],[n>=16&&b.wall,'tower'],[know(4)&&n>=18,'forge']];
+ const h=houseCount(s);
+ let opts=[[n>=h*4-2&&h<estate().homes.length&&h*4<landLimit(s),'h'+(h+1)],[1,'barn'],[n>=11,'book'],[n>=12,'market'],[year()>=2||s.risk,'fence'],[know(2),'mill'],[know(3)&&n>=14,'wall'],[n>=16&&b.wall,'tower'],[know(4)&&n>=18,'forge']];
  let key=opts.find(([ok,k])=>ok&&!b[k])?.[1];s.goal=key||'';
  if(!key)return;
  let [name,,,w,r,g]=buildings[key],[x,y]=site(key);
@@ -57,7 +64,7 @@ function assign(p){
  else if(f===3&&num(12)<2){j=12;pt=offset(d.barn,random()*42-21,24)}
  else if(f<2&&s.crops<n*6){j=0}
  else if(risk&&num(3)<6){j=3;pt=around(d.hunt,117,48)}
- else{let z=d.homes[Math.floor(random()*cap()/4)];pt=offset(z,random()*60-30,14+random()*12)}
+ else{let z=d.homes[Math.floor(random()*houseCount(s))];pt=offset(z,random()*60-30,14+random()*12)}
  if(j===0){let o=num(0),a=fields[(o+Math.floor(i/4))%4];for(let k=0;k<9;k++){pt=[a[0]+random()*80-40,a[1]+random()*45-10];if(s.people.every(q=>q.job!==0||dist(q.aim,pt)>30))break;a=fields[(o+k)%4]}}
  p.job=j;walkTo(p,pt)
 }
@@ -113,7 +120,7 @@ function turn(){
  if(s.b.market&&s.hides>=4){s.hides-=4;s.sold+=2;s.gold+=2}
  let cost=Math.max(1,Math.ceil(n*(f===0?1.45:1))-(salt?3:0)),missing=Math.max(0,cost-s.food);
  s.food=Math.max(0,s.food-cost);if(f===1&&s.food>n*2)s.food-=Math.ceil((s.food-2*n)*.25);s.order+=missing?-19:2;
- if(missing){s.hunger++;add('끼니가 모자라 사냥꾼을 더 보낸다.','흉년');if(s.hunger>=2&&pop()>6){let p=s.people.splice(s.people.findLastIndex(q=>!q.mission),1)[0];add(p.name+' 일가가 먹을 것을 찾아 떠났다.','이주')}}
+ if(missing){s.hunger++;add('끼니가 모자라 사냥꾼을 더 보낸다.','흉년');if(s.hunger>=2&&pop()>6&&s.people.some(q=>!q.mission)){let p=s.people.splice(s.people.findLastIndex(q=>!q.mission),1)[0];add(p.name+' 일가가 먹을 것을 찾아 떠났다.','이주')}}
  else s.hunger=0;
  if(f===0){
  let lack=Math.max(0,Math.ceil(n/3)-s.wood);s.wood=Math.max(0,s.wood-Math.ceil(n/3));s.order-=lack*3;
@@ -126,7 +133,7 @@ function turn(){
  if(f===0||f===2){
  if(f===0&&year()>17&&pop()>=28){let old=s.people.splice(s.people.findIndex(q=>!q.mission),1)[0];add(old.name+'의 삶을 기록관에 남겼다.','추모');s.order=Math.max(0,s.order-6)}
  if(pop()<cap()&&s.food>=n*1.15&&s.order>=38){let p=person(f===0);add(p.name+(f===0?' · 새 생명이 태어났다.':' · 새 주민이 마을에 정착했다.'),'인구')}
- else if(n>=cap()&&cap()<32)s.order-=6;
+ else if(n>cap()||(n===cap()&&n<landLimit(s)&&houseCount(s)<estate().homes.length))s.order-=6;
  }
  if(f===3&&s.food>n*2&&s.order<75){s.food-=n;s.order+=10;add('긴 식탁을 차리고 이웃과 겨울 음식을 나눴다.','잔치')}
  if(f===3)for(let p of s.people)if(p.job===0&&p.phase!==2&&!p.mission)assign(p);

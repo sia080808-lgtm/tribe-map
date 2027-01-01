@@ -15,8 +15,9 @@ function createWorld(seed=9243){
  chosen=0;
  world={version:4,marches:1,estates:1,seed,v:[],roads:routes.map(([a,b],id)=>({a,b,id,trust:0,last:-100,ally:false,trip:null,war:null})),
    news:[],trades:0,fights:0,pacts:0,nextSale:4,lastId:0,pending:[],bonds:[]};
+ const initial=startPolitics(seed);
  for(let i=0;i<7;i++){
-   start(Math.floor(chance()*1e9)+1,i);
+   start(Math.floor(chance()*1e9)+1,i,Math.round(initial.villages[i].living.cap));
 
    s.log.at(-1).text=places[i]+'에 열 사람이 정착했다.';
    s.food=[59,32,39,38,35,42,31][i];s.gold+=i===4?12:0;
@@ -25,7 +26,7 @@ function createWorld(seed=9243){
    world.v.push(s);
  }
  s=V(0);
- startPolitics(seed);polityInit();setWatch();
+ applyClimate();readEvents();polityInit();setWatch();
  for(let i of [0,8,10]){let r=world.roads[i];dispatch(r,r.a,r.b,r.a)}
 }
 const involved=(r,i)=>r.a===i||r.b===i,partner=(r,i)=>r.a===i?r.b:r.a;
