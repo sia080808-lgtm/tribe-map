@@ -410,12 +410,55 @@ const faith = st => {
   for (const id of live) if (!st.prov.some(p => p.creed == id) && !st.lords.some(l => l.alive && l.faith == id)) { st.faiths[id].dead = st.t; log(st, 'faith', `'${st.faiths[id].n}'의 가르침은 따르는 이가 없어 잊혔다.`, { creed: id }); }
 };
 
+// ── 7. 살림 밑천: 이 땅이 몇 사람을 먹여 살리는가 ────────────
+// 밭, 짐승, 물고기, 숲, 그리고 캐고 만든 것을 팔아 사 오는 곡식. 화면 쪽 주민 수(엔진 인구 ÷ scale)로 돌려준다.
+//   cap은 보통 해의 부양 인구, now는 올해 날씨와 막힌 길까지 셈한 값. 주민이 now보다 많으면 굶고 떠난다
+SIM.living = (st, p) => {
+  const T = D.TERRAIN[p.ter], l = st.lords[p.owner], rot = l.tech.threeField ? 2 / 3 : 1 / 2, u = 26 / st.scale, r1 = x => Math.round(x * 10) / 10;
+  const ways = st.adj[p.id], top = SIM.top(st, l), open = ways.length ? ways.filter(({ to }) => { const o = SIM.top(st, st.lords[st.prov[to].owner]), K = st.tr[SIM.key(top.id, o.id)] || {}; return o.id == top.id || !(K.embargo || SIM.hostile(st, top.id, o.id) || st.prov[to].waste); }).length / ways.length : 0;
+  const res = ['iron', 'salt', 'stone', 'herb', 'vine', 'spice'].filter(k => p.res[k]).length, ruin = (1 - p.dev * .5) * (p.waste ? .1 : 1);
+  const by = {
+    field: p.cleared * rot * T.fert * (p.fertMod || 1) * (1 + .06 * p.bld.mill) * (l.tech.heavyPlough && (p.ter == 'plain' || p.ter == 'river') ? 1.1 : 1) * .21 * u,
+    flock: (p.sheep * .02 + p.horses * .015) * u,
+    fish: T.fish * 5 * (1 + .35 * (p.boats || 0)) * u,
+    wood: (p.wood * .03 + p.pigs * .02) * u,
+    craft: (res * (3 + 2 * p.bld.market) + p.bld.market) * open * u,                       // 길이 막히면 사 올 곡식도 끊긴다
+  };
+  const fixed = by.flock + by.fish + by.wood + by.craft, people = p.xPeople ?? pop(p) / st.scale;
+  for (const k in by) by[k] = r1(by[k] * ruin);
+  return { cap: r1((by.field + by.flock + by.fish + by.wood + by.craft)), now: r1(by.field * (p.wxf || 1) + by.flock + by.fish + by.wood + by.craft), by, open: r1(open), people: r1(people), room: r1((by.field + by.flock + by.fish + by.wood + by.craft) - people) };
+};
+// 살림을 넓힌다 (바깥 모드, 해마다 영주 하나가 하나씩): 숲을 밭으로, 늪에 물길을, 배를 더, 양 떼를 더
+const IMP = { assart: ['숲을 베어 새 밭을 일궜다', 60], drain: ['물길을 파고 둑을 쌓아 젖은 땅을 말렸다', 100], boats: ['고깃배를 더 지어 띄웠다', 80], flock: ['양 떼를 사들여 풀밭에 풀었다', 50] };
+const improve = (st, l, own) => {
+  if (SIM.atWar(st, l) || (l.v.eom <= 4 && l.v.ji <= 6)) return; const opts = [];
+  for (const p of own) { const L = SIM.living(st, p), T = D.TERRAIN[p.ter], crowded = L.people >= L.cap - 2; if (!crowded && l.v.ji + l.v.in < 14) continue;
+    if (p.cleared + 8 <= p.arable && p.wood > 6) opts.push([T.fert * 1.2, 'assart', p]);
+    if ((p.drain || 0) < 3 && ['marsh', 'river', 'coast'].includes(p.ter) && p.cleared + 8 > p.arable) opts.push([.9, 'drain', p]);
+    if (T.fish > 0 && (p.boats || 0) < 3) opts.push([T.fish * 1.4, 'boats', p]);
+    if (p.sheep + 60 <= p.past) opts.push([1, 'flock', p]); }
+  opts.sort((a, b) => b[0] - a[0]); const o = opts[0]; if (!o || rnd(st) > .2 + l.v.ji * .04 + l.v.in * .03) return;
+  const [, kind, p] = o, cost = IMP[kind][1] * (1 + (kind == 'assart' ? p.cleared / 150 : kind == 'boats' ? (p.boats || 0) * .6 : kind == 'drain' ? (p.drain || 0) * .5 : p.sheep / 300)); if (l.tre < 100 + cost * 1.5) return;
+  const before = SIM.living(st, p).cap; l.tre -= cost;
+  if (kind == 'assart') { p.cleared += 8; p.wood = Math.max(0, p.wood - 5); p.woodMax = Math.max(4, p.woodMax - 4); } else if (kind == 'drain') { p.drain = (p.drain || 0) + 1; p.arable += 16; p.cleared += 6; } else if (kind == 'boats') p.boats = (p.boats || 0) + 1; else p.sheep += 60;
+  log(st, 'improve', `${nm(l)}이(가) 은 ${Math.round(cost)}닢을 들여 ${p.n}에서 ${IMP[kind][0]}. 이제 ${Math.round(SIM.living(st, p).cap)}명이 먹고살 수 있다 (전에는 ${Math.round(before)}명).`, { prov: p.id, lords: [l.id], improve: kind, fx: [G(st, cost, l.seat, -1)] });
+};
+// 사람은 먹을 것을 따라 움직인다 (바깥 모드, 봄마다)
+const migrate = st => { for (const p of st.prov) { if (p.waste || p.xPeople == null) continue; const L = SIM.living(st, p), l = SIM.top(st, st.lords[p.owner]);
+    if (L.people > L.cap + 3 && L.people > 6 && st.t > (p.cdMove || 0)) { const n = Math.min(2, Math.ceil((L.people - L.cap - 2) / 2)); p.cdMove = st.t + 24;      // 화면이 cap을 주민 상한으로 쓰면 이 일은 거의 일어나지 않는다
+      const q = st.adj[p.id].map(x => st.prov[x.to]).filter(q => !q.waste && q.xPeople != null && !SIM.hostile(st, l.id, SIM.top(st, st.lords[q.owner]).id)).map(q => [q, SIM.living(st, q).room]).filter(x => x[1] >= n + 1).sort((a, b) => b[1] - a[1])[0];
+      p.xPeople -= n; if (q) { q[0].xPeople += n; log(st, 'move', `${p.n}의 땅으로는 다 먹고살 수 없어 ${n}명이 ${q[0].n}(으)로 옮겨 갔다.`, { prov: p.id, fx: [{ k: 'people', at: q[0].id, n: n * st.scale, from: p.id }] }); }
+      else log(st, 'move', `${p.n}의 땅으로는 다 먹고살 수 없어 ${n}명이 보따리를 싸서 먼 곳으로 떠났다.`, { prov: p.id, fx: [{ k: 'people', at: p.id, frac: -n / L.people, to: -1 }] }); }
+    else if (L.room >= 4 && p.unrest < 35 && rnd(st) < .3) { p.xPeople += 1; log(st, 'move', `${p.n}에 땅이 남는다는 소문을 듣고 한 집이 이사 왔다.`, { prov: p.id, fx: [{ k: 'people', at: p.id, n: st.scale, from: -1 }] }); } } };
+
 // ── 다달이, 해마다 ───────────────────────────────────────────
 SIM.fateStep = st => {
   for (const p of st.prov) { if (p.plague > 0) { p.plagued = st.t + 60; if (st.ext && !p.pestOn) { p.pestOn = 1; log(st, 'pest', `${p.n}에 돌림병이 돌았다. 집집마다 문을 걸어 잠갔으나 다섯 가운데 하나가 죽었다.`, { prov: p.id, big: 1, fx: [{ k: 'people', at: p.id, frac: -.2, to: -1 }, { k: 'order', at: p.id, n: -8 }] }); } } else p.pestOn = 0; if (p.waste) { p.unrest = 0; p.pe = Math.min(p.pe, 60 + (st.t - p.waste) * .2); } }
   if (st.m == 5) for (const l of st.lords) if (l.alive) burden(st, l, SIM.own(st, l));
+  if (st.ext && st.m == 3) migrate(st);
   if (st.m != 0) return;
   wasteland(st); balance(st); loans(st);
+  if (st.ext) for (const l of st.lords) if (l.alive) improve(st, l, SIM.lands(st, l));
   for (const l of st.lords) if (l.alive) money(st, l, SIM.lands(st, l));
   faith(st);
 };

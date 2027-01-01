@@ -40,7 +40,7 @@ const domestic = (st, l, own) => {
       if (!p.bld.mill && p.pe > 140 && !C.nomad) opts.push([.35, 'mill', p, 60, 6]);
       if (p.bld.market < 3 && p.tradeVol > 45 * (p.bld.market + 1)) opts.push([.3 + C.trade * .4, 'market', p, 90 * (p.bld.market + 1), 8]);
       if (p.bld.shrine < 3 && big > 100) opts.push([.15 + (p.unrest > 40 ? .3 : 0) + (l.excom ? .6 : 0) + (l.piety < 40 ? .15 : 0), 'shrine', p, 80 * (p.bld.shrine + 1), 10]);
-      if (!C.nomad && p.pe / (p.cleared * 4 + 1) > 1.02 && p.cleared < p.arable && p.wood > 8) opts.push([.45 + (p.hunger > 0 ? .3 : 0), 'assart', p, 35, 5]); }
+      if (!st.ext && !C.nomad && p.pe / (p.cleared * 4 + 1) > 1.02 && p.cleared < p.arable && p.wood > 8) opts.push([.45 + (p.hunger > 0 ? .3 : 0), 'assart', p, 35, 5]); }
     opts.sort((x, y) => y[0] - x[0]); const o = opts.find(o => o[3] < l.tre - l.upk * 3);
     if (o && o[0] > .3) { l.tre -= o[3]; l.build = { what: o[1], prov: o[2].id, until: st.t + o[4] }; }
   }

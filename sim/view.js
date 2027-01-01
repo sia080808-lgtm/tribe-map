@@ -36,6 +36,7 @@ SIM.view = st => {
         siege: p.siege ? { by: p.siege.by, months: st.t - p.siege.start } : null,
         armies: a.map(o => o.id), bless: p.bless && p.bless.until > st.t ? p.bless.k : null,
         pray: (st.prayers.find(q => q.prov == p.id) || {}).k || null,
+        living: SIM.living(st, p),                                                                    // 이 땅이 먹여 살릴 수 있는 사람 수와 그 내역
         waste: !!p.waste, wasteYears: p.waste ? Math.floor((st.t - p.waste) / 12) : 0,               // 불타 버려진 땅
         held: !!p.held && !p.waste,                                                                   // 빼앗은 지 얼마 안 돼 수비대가 지키는 땅
         work: p.work ? { kind: p.work.kind, pct: Math.round(p.work.paid / p.work.cost * 100) } : null, great: [...(p.great || [])],   // 짓고 있는 대역사와 다 지은 것
@@ -108,7 +109,7 @@ SIM.command = (st, c) => {
 //     hungry     이번 달 굶었는가
 SIM.sync = (st, i, o) => {
   const p = st.prov[i], l = st.lords[p.owner]; if (!p) return false;
-  if (o.people != null) p.pe = Math.max(20, o.people * st.scale - p.bu - p.cl);
+  if (o.people != null) { p.pe = Math.max(20, o.people * st.scale - p.bu - p.cl); p.xPeople = o.people; }
   if (o.foodMonths != null) p.food = o.foodMonths * pop(p);
   if (o.hungry != null) p.hunger = o.hungry ? .1 : 0;
   if (o.order != null) p.unrest = clamp(100 - o.order, 0, 100);

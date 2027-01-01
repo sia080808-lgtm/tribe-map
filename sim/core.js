@@ -81,10 +81,10 @@ SIM.SHADOW = new Set(['famine', 'relief', 'build', 'trade', 'plague', 'revolt', 
 //   SIM.feed(st, 달)            그 달 뒤에 생긴 사건
 //   SIM.feed(st, 0, 사건 id)    그 사건 뒤에 생긴 사건. id는 다시 쓰이지 않고 저장해도 남으므로, 불러온 뒤 같은 사건을 두 번 처리하지 않는다
 // 장부 사건: 화면에 굳이 띄우지 않아도 되지만 fx는 꼭 적용해야 하는 것들
-SIM.QUIET = new Set(['court', 'levy', 'garrison', 'due']);
+SIM.QUIET = new Set(['court', 'levy', 'garrison', 'due', 'move']);
 SIM.feed = (st, since = 0, afterId = 0) => st.log.filter(e => e.t > since && e.id > afterId).map(e => {
   const seats = (e.lords || []).map(i => st.lords[i].seat), r = seats.length == 2 ? st.edges.find(x => (x.a == seats[0] && x.b == seats[1]) || (x.a == seats[1] && x.b == seats[0])) : null;
-  return { id: e.id, t: e.t, year: e.y, month: e.m + 1, kind: e.kind, shadow: !!st.ext && SIM.SHADOW.has(e.kind), quiet: SIM.QUIET.has(e.kind), ...(e.route ? { goal: e.goal, target: e.target, route: e.route, roads: e.route.slice(1).map((b, i) => st.adj[e.route[i]].find(x => x.to == b).e.id) } : {}), text: e.text, big: !!e.big, lords: e.lords || [], villages: seats, road: r ? r.id : -1, place: e.prov ?? -1, hub: e.prov != null ? SIM.hub(st, st.prov[e.prov]) : -1, war: e.war ?? 0, ...(e.terms ? { terms: e.terms } : {}), ...(e.work ? { work: e.work, done: !!e.done } : {}), ...(e.creed ? { creed: e.creed } : {}), ...(e.help ? { help: e.help } : {}), fx: e.fx || [] };
+  return { id: e.id, t: e.t, year: e.y, month: e.m + 1, kind: e.kind, shadow: !!st.ext && SIM.SHADOW.has(e.kind), quiet: SIM.QUIET.has(e.kind), ...(e.route ? { goal: e.goal, target: e.target, route: e.route, roads: e.route.slice(1).map((b, i) => st.adj[e.route[i]].find(x => x.to == b).e.id) } : {}), text: e.text, big: !!e.big, lords: e.lords || [], villages: seats, road: r ? r.id : -1, place: e.prov ?? -1, hub: e.prov != null ? SIM.hub(st, st.prov[e.prov]) : -1, war: e.war ?? 0, ...(e.terms ? { terms: e.terms } : {}), ...(e.work ? { work: e.work, done: !!e.done } : {}), ...(e.creed ? { creed: e.creed } : {}), ...(e.improve ? { improve: e.improve } : {}), ...(e.help ? { help: e.help } : {}), fx: e.fx || [] };
 });
 
 SIM.step = st => {

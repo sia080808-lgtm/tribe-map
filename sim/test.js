@@ -99,7 +99,7 @@ const whole = st => { for (const p of st.prov) { const l = st.lords[p.owner]; as
             if (pe.terms == 'vassal') assert.equal(st.lords[r.defender].liege, r.attacker); } } } }
     fell += st.stat.fall || 0; whole(st); sane(st); }
   for (const t of ['tribute', 'vassal', 'puppet', 'annex', 'raze']) assert(seen[t], t + ' 끝맺음이 한 번도 나오지 않았다');
-  for (const k of ['fall', 'rise', 'works', 'court', 'levy', 'due', 'league', 'loan']) assert(kinds[k], k + ' 사건이 한 번도 나오지 않았다');
+  for (const k of ['fall', 'rise', 'works', 'court', 'levy', 'due', 'league', 'loan', 'improve']) assert(kinds[k], k + ' 사건이 한 번도 나오지 않았다');
   assert(razed > 0 && fell > 0);
   ok('전쟁의 끝 다섯 가지와 효과 목록 (' + JSON.stringify(seen) + ', 멸망 ' + fell + ')');
 }
@@ -133,5 +133,13 @@ const whole = st => { for (const p of st.prov) { const l = st.lords[p.owner]; as
   for (const k of ['exiles', 'loans', 'faiths', 'nextFaith', 'hegemon', 'leagueAt', 'leagueWar']) delete o[k]; for (const l of o.lords) { delete l.amb; delete l.raidy; }
   const b = SIM.load(JSON.stringify(o)); for (let i = 0; i < 12 * 40; i++) SIM.step(b); sane(b); whole(b); SIM.view(b);
   ok('새 칸이 없는 옛 저장본');
+}
+// 15. 살림 밑천: 땅마다 먹여 살릴 수 있는 사람 수가 다르고, 길이 막히면 줄어든다
+{
+  const st = SIM.create(1, 'seven'), caps = st.prov.map(p => SIM.living(st, p).cap); assert(caps.every(c => c > 5 && c < 60), caps.join(' ')); assert(Math.max(...caps) > Math.min(...caps) * 1.5, '마을마다 차이가 없다');
+  const v = SIM.view(st).villages[4].living; for (const k of ['field', 'flock', 'fish', 'wood', 'craft']) assert(v.by[k] >= 0); assert(v.by.fish > 0 && v.by.craft > 0, '소금포에 고기잡이와 소금 장사가 없다');
+  const before = SIM.living(st, st.prov[4]).by.craft; for (const o of [0, 3, 5]) { const T = SIM.tr(st, 4, o); T.embargo = true; T.embargoBy = o; } assert(SIM.living(st, st.prov[4]).by.craft < before * .2, '길이 다 막혔는데 장사로 먹는 몫이 그대로다');
+  const c0 = SIM.living(st, st.prov[0]).cap; st.prov[0].cleared += 8; assert(SIM.living(st, st.prov[0]).cap > c0);
+  ok('살림 밑천 (' + caps.map(Math.round).join(' ') + ')');
 }
 console.log('모두 통과');
