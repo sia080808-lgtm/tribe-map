@@ -60,6 +60,7 @@ function spotTap(x,y){
  return (r.trip||r.war)&&touchesJourney(r,u,v)
  });
  if(hot?.trip?.ambush&&V(hot.trip.b).incident)return followRaid(hot.trip.b);
+ if(hot?.war?.field){setView(false,hot.war.b,false);return openField(hot.war)}
  if(hot)return setView(false,(hot.trip||hot.war).b);
  for(const z of world.politics.agents)if(clock()<z.arrive){
   const [ax,ay]=agentPoint(z);
@@ -152,8 +153,8 @@ function travelers(r){
  const dx=ahead[0]-behind[0],dy=ahead[1]-behind[1];
  const dir=Math.abs(dx)>5?Math.sign(dx):Math.sign(towns[(r.war||r.trip).b][0]-towns[(r.war||r.trip).a][0])||1;
  const [x,y]=at(s);
- if(!r.war||(r.war.plan?.a==='ruse'&&clock()<r.war.arrive))return [{x,y,dir,s}];
- if(clock()>=r.war.arrive)return [{x:x-18,y},{x:x+18,y}];
+ if(!r.war||(r.war.plan?.a==='ruse'&&clock()<(r.war.field?.advance??r.war.arrive)))return [{x,y,dir,s}];
+ if(clock()>=(r.war.field?.advance??r.war.arrive))return [{x:x-18,y},{x:x+18,y}];
  // Stagger spearmen sideways on steep legs so the silhouettes remain distinct.
  const spread=dy/56;
  return [0,1,2].map(i=>{
@@ -189,7 +190,12 @@ function drawTravelers(){
     const p=units[0];inkAgent({kind:'strike',id:2},p.x-p.dir*31,p.y+8,p.dir,1.08);
    }
   }
-  else if(clock()<r.war.arrive){
+  else if(clock()<(r.war.field?.advance??r.war.arrive)){
+   const f=r.war.field;
+   if(f?.camp&&clock()>f.start+7){
+    const p=units[1];local(p.x,p.y,.9,()=>inkTent(0,0,smooth(f.start+7,f.start+12,clock()+acc)));
+    continue
+   }
    for(const {x,y,dir,s,i} of units)local(x,y,.88,()=>{
     c.scale(dir,1);troop(0,0,false,false,i,s*.27,armsOf(r.war.a));
    });

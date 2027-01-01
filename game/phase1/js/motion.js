@@ -9,7 +9,7 @@ function animateTick(){
  worldTick();
  if(before!==world.fights)for(const [z,def] of battles){
   if(clock()<z.end||V(z.b).raid)continue;
-  routs.set(z.b,{at:clock(),held:V(z.b).def>def,from:z.a,size:z.size,plan:z.plan});
+  routs.set(z.b,{z,at:clock(),held:V(z.b).def>def,from:z.a,size:z.size,plan:z.plan});
  }
 }
 function interpolate(p){

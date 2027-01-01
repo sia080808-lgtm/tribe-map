@@ -24,6 +24,7 @@ function duty(p){if(p.rescue)return p.rescue;if(postOf(p))return atPost(p)?jobs[
 function hud(){
  lightHUD();
  $('doors').hidden=!!view;
+ $('battleView').hidden=view||!conflict(chosen)?.war?.field;
  $('event').classList.toggle('quietTown',!view);
  $('watchRaid').hidden=view||!publicScene(s,clock()+acc);
  
@@ -99,11 +100,13 @@ function openPane(k,extra=''){
  name='일곱 마을 소식';
  t='<small>교역 '+world.trades+'회 · 동맹 '+world.pacts+'회 · 끝난 싸움 '+world.fights+'회 · 싸우지 않고 돌아온 횟수 '+(world.standoffs||0)+'회</small>';
  t+='<p>'+esc(SIM.WX[st.wx.type].n)+' · 수레나 군대를 누르면 목적지로 이동합니다.</p>';
+ t+=wide('fieldSample','공성전 미리 보기');
  for(const e of world.pending)t+=row(e.route.map(i=>villages[i]).join(' → '),(e.plan?.battle===false?'들판 습격':'출정 준비')+'　›','enter'+e.target);
  for(const r of world.roads.filter(r=>r.war||r.trip)){
   const z=r.war||r.trip,heading=(z.route||[z.a,z.b]).map(i=>villages[i]).join(' → ');
   const desc=r.war?campaignLabel(z):items[z.g]+' '+z.n+' · '+Math.ceil(z.end-s.t)+'초';
-  t+=row(heading,desc+'　›','enter'+z.b);
+  t+=row(heading,desc+'　›',(z.field?'battle':'enter')+z.b);
+  if(z.field)t+='<small>'+companies[z.a][0]+' · '+engines[z.field.engine]+(z.field.price.some(Boolean)?'　'+costLine(z.field.price):'')+'</small>';
   if(z.plan)t+=planDetails(z)
  }
  t+=wide('sundial','야간 기록')+wide('affairs','영지 정무 · 밀서와 판결')+'<h3>동맹과 통치</h3>';
@@ -171,12 +174,14 @@ function tap(x,y){
  let pt=[cx+(x-w/2)/sc/zoom,cy+(y-h/2)/sc/zoom],near=s.people.filter(p=>!p.station&&!atPost(p)&&!inChapel(p)&&!indoors(s,p)).map(p=>[p.id,dist(pt,[p.x,p.y-16])]).sort((a,b)=>a[1]-b[1])[0];
  const d=estate();
  for(const k of camps(s))if(dist(pt,offset(tentSite(s,k),0,-16))<32)return openPane('room',k);
+ if(conflict(chosen)?.war?.b===chosen&&conflict(chosen).war.field&&dist(pt,d.gate)<72)return command('battleView');
  if(dist(pt,offset(d.hall,0,-54))<70)return openPane('home','hall');
  for(const k of homeKeys(s))if(dist(pt,offset(site(k),0,-29))<36)return openPane('room',k);
  if(!darkAt(clock())&&leader(chosen).seat===chosen&&dist(pt,offset(stewardPosition(d),0,-25))<25)return openPane('home');
  if(dist(pt,offset(d.shrine,0,-30))<48)return openPane('room','chapel');
  const shop=shopHit(pt);if(shop)return openPane('room',shop);
  if(near&&near[1]<31)return openPane('bio',s.people.find(p=>p.id===near[0]))
+ if(conflict(chosen)?.war?.b===chosen&&conflict(chosen).war.field&&dist(pt,d.gate)<72)return command('battleView');
  if(dist(pt,offset(d.hall,0,-54))<74)return openPane('home','hall');
  if(dist(pt,d.touch)<48||dist(pt,d.gate)<34)return openPane('place','bridge');
  if(d.fields.some(f=>dist(pt,f)<63))return openPane('place','farm')
@@ -184,6 +189,18 @@ function tap(x,y){
  focus=-1;zoom=1;bound();hud()
 }
 function command(k){
+ if(fieldWatch)return fieldCommand(k);
+ if(k.startsWith('tail')){
+  const z=world.politics.agents.find(q=>q.id===+k.slice(4));
+  if(z){setView(false,z.b,false);covertWatch=z;trackVisitor();render()}
+  return
+ }
+ if(k==='fieldSample')return sampleSiege();
+ if(k.startsWith('battle')){
+  const i=k==='battleView'?chosen:Number(k.slice(6)),z=conflict(i)?.war;
+  if(z?.field){setView(false,z.b,false);return openField(z)}
+  return
+ }
  if(k==='insideHouse'){
   const weight=k=>s.damage?.[k]?-1:sleepersAt(s,k).reduce((n,p)=>n+(indoors(s,p)?20:1),0);
   return openPane('room',homeKeys(s).sort((a,b)=>weight(b)-weight(a))[0]||'hall')
@@ -247,25 +264,27 @@ function wire(){
   if(e.detail&&pressed!==b)return;
   if(b&&b.id!=='return')command(b.dataset.do||b.id)
  }
- $('hud').insertAdjacentHTML('beforeend','<nav id="doors" hidden>'+button('insideHouse',ic('home')+'집 안')+button('roomhall',ic('crown')+'성 안')+button('roomchapel','예배당')+button('workplaces','일터')+button('watchRaid','현장')+'</nav>');
- wireDirector();gestures();
- window.onresize=resize;window.onpagehide=save;document.onvisibilitychange=()=>{save();now=performance.now()};window.onkeydown=e=>{if(e.key==='Escape'){if(panelName)hide();else if(!view)setView(true)}}
+ $('hud').insertAdjacentHTML('beforeend','<nav id="doors" hidden>'+button('insideHouse',ic('home')+'집 안')+button('roomhall',ic('crown')+'성 안')+button('roomchapel','예배당')+button('workplaces','일터')+button('battleView','전장')+button('watchRaid','현장')+'</nav>');
+ wireField();wireDirector();gestures();
+ window.onresize=resize;window.onpagehide=save;document.onvisibilitychange=()=>{save();now=performance.now()};window.onkeydown=e=>{if(e.key==='Escape'){if(fieldWatch)return leaveField();if(panelName)hide();else if(!view)setView(true)}}
 }
 function loop(t){
  let elapsed=Math.min(.25,(t-now)/1000);if(elapsed<(view?.029:.039)){requestAnimationFrame(loop);return}
  now=t;let prev=s.t;
+ if(fieldWatch?.demo){drawField(elapsed);requestAnimationFrame(loop);return}
  const room=activeRoom();
  if(!paused&&(!panelName||room)&&!document.hidden){
  acc+=elapsed*speed;while(acc>=.1){animateTick();acc-=.1}
- if(t-lastSave>4200)save();
+ if(t-lastSave>4200&&prev!==s.t)save();
  }
+ if(fieldWatch){drawField();requestAnimationFrame(loop);return}
  if(room){
   director.last=t;
   if(!document.hidden)refreshRoom(room);
   requestAnimationFrame(loop);return
  }
  if(!panelName&&focus>=0)follow();
- directorUpdate(t);
+ if(covertWatch)trackVisitor();else directorUpdate(t);
  if(Math.floor(prev*2)!==Math.floor(s.t*2)||main.classList.contains('moonlit')!==(darkness(clock()+acc)>.78))hud()
  if(!panelName||trans||t<500)render();
  requestAnimationFrame(loop)

@@ -223,6 +223,21 @@ small{font-size:.82em;color:#695e51;line-height:1.65}
 #main.narrow #doors button{padding:0 .5em}
 #main.tiny #doors button{min-width:3em;padding:0 .15em}
 #main #doors:has(#watchRaid:not([hidden])) svg,#main.narrow #doors svg,#main.tiny #doors svg{display:none}
+#fieldView{position:absolute;inset:0;z-index:40;display:grid;grid-template-rows:var(--bar) minmax(0,1fr) var(--bar);background:var(--sheet);color:var(--stroke);font-size:var(--fs);pointer-events:auto}
+#fieldView[hidden],#fieldView button[hidden]{display:none}
+#fieldView header,#fieldView footer{margin:0 3%;display:flex;align-items:center;gap:1em}
+#fieldView header{border-bottom:1px solid var(--rule)}
+#fieldView footer{border-top:1px solid var(--rule)}
+#fieldView #fieldCanvas{position:static;display:block;width:100%;height:100%}
+#fieldView button{font-size:inherit;height:100%;padding:0 .45em;color:inherit}
+#fieldView #fieldDay{position:absolute;left:50%;transform:translateX(-50%);color:var(--muted)}
+#fieldR{margin-left:auto;color:var(--red)}
+#fieldText{flex:1}
+#fieldView svg{width:1.35em;height:1.35em}
+#main #doors #battleView{color:var(--red)}
+#main #doors:has(#battleView:not([hidden])) svg{display:none}
+#main.narrow #doors:has(#battleView:not([hidden])) #roomchapel{display:none}
+#main.tiny #doors:has(#battleView:not([hidden])) #insideHouse{display:none}
 </style><main id=main><canvas id=land></canvas><div id=hud><button id=crest title="게임 방법"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="20"/><path d="M16 16l32 32M48 16L16 48M32 1L37 27L60 32L37 37L32 63L27 37L4 32L27 27Z" fill="#fcf7ef"/><path d="M32 1L32 32L27 27Z M60 32L32 32L37 27Z M32 63V32L37 37Z M4 32H32L27 37Z" fill="currentColor"/><circle cx="32" cy="32" r="2.6" fill="#fcf7ef"/></svg><div><span class="regionName"></span><strong>웨일스 변경</strong></div></button>
 
 <div id=date></div><div id=stats></div><div id=tools></div><div id=event></div><div id=tempo></div>
@@ -2272,9 +2287,117 @@ function battlePlace(z){
  return p?.walls===0?'성 밖에서 두 군대가 맞붙었다.':estates[z.b].entrance+'에서 싸움이 시작됐다.';
 }
 function campaignLabel(z){
+ if(z.field?.camp&&clock()>=z.field.start&&clock()<z.field.advance)return '포위 중';
  if(clock()>=z.arrive)return '싸우는 중';
  if(clock()>=z.reach)return z.plan?.a==='starve'?'포위 중':z.plan?.when==='night'?'밤을 기다리는 중':z.plan?.when==='dawn'?'새벽을 기다리는 중':'성 앞에서 대기 중';
  return '행군 중';
+}
+
+;
+// One saved timeline drives the campaign, estate view and continuous battlefield.
+const companies=[
+ ['긴 창','누비옷','창을 세워 기병을 막아요.','pike'],
+ ['전투 망치','쇠사슬 갑옷','무거운 망치로 문을 두드려요.','hammer'],
+ ['기병창','가슴 갑옷','말을 타고 들판을 달려요.','horse'],
+ ['긴 활','숲 망토','멀리서 화살을 쏴요.','bow'],
+ ['석궁','쇠미늘 갑옷','방패 뒤에서 석궁을 쏴요.','cross'],
+ ['짧은 활','가죽옷','밤에 빠르게 치고 빠져요.','short'],
+ ['넓은 도끼','판금 갑옷','두꺼운 갑옷을 입고 성을 지켜요.','axe']
+];
+const engines={stone:'투석기',ram:'공성추',foot:'보병',light:'기습대'};
+function outfit(u,v,plan,hasHorse,hasIron){
+ const wall=plan?.walls===0?0:v.b.wall?2:v.b.fence?1:0;
+ const warhorse=u.i===2&&hasHorse;
+ const heavy=working(u,'forge')||hasIron;
+ const assault=wall&&!['night','ruse'].includes(plan?.a);
+ let engine='foot',price=[0,0,0];
+ if(assault&&u.wood>=8&&u.stone>=4&&u.gold>=6&&(working(u,'forge')||u.lore>=36||working(u,'mill'))){
+  engine='stone';price=[8,4,6]
+ }else if(assault&&u.wood>=4&&u.gold>=2){
+  engine='ram';price=[4,0,2]
+ }else if(plan?.a==='night'||plan?.a==='ruse'||wall&&u.gold<3)engine='light';
+ u.wood-=price[0];u.stone-=price[1];u.gold-=price[2];
+ const attack=[v.i===2,wall>0,warhorse&&!wall,plan?.a==='feint',!!wall,engine==='light',!!wall][u.i]?2:0;
+ const guard=[warhorse,!!v.b.forge,!wall,!!wall,!!wall,plan?.a==='night',!!wall][v.i]?2:0;
+ return {wall,engine,price,warhorse,heavy,attack,guard}
+}
+function expedition(z,kit,deadline){
+ const start=Math.max(z.at,z.reach-6);
+ const camp=!!kit.wall&&kit.engine!=='light'&&deadline-start>=47;
+ const end=Math.min(deadline,Math.max(z.arrive+21,start+(camp?79:33)));
+ const duration=end-start,advance=Math.max(start+9,end-(camp?18:Math.min(16,duration*.48)));
+ // A brief sortie is sent out only if there is time before the main charge.
+ const dark=start+12+(26-dayTime(start+12)+dayLength)%dayLength;
+ const sortie=camp&&dark+9<advance-1?dark:0;
+ const strikes=[];
+ if(kit.engine==='stone'||kit.engine==='ram'){
+  const n=kit.engine==='stone'?4:5;
+  for(let j=0;j<n;j++)strikes.push(kit.engine==='stone'?start+duration*.35+j*(duration*.36/(n-1)):advance+6+1.65*j)
+ }
+ return {...kit,start,end,camp,advance,sortie,strikes,hits:0,breach:0,supplied:false}
+}
+function pressure(z){
+ const f=z.field;
+ if(!f)return;
+ const t=clock(),v=V(z.b),u=V(z.a);
+ if(f.camp&&!f.supplied&&t>=f.start+31){
+  f.supplied=true;
+  const need=Math.ceil(z.n/2),sent=Math.min(u.food,need);
+  u.food-=sent;f.short=need-sent;
+  z.size=Math.max(1,z.size-f.short);
+  if(v.raid)v.raid.size=z.size
+ }
+ if(f.sortie&&!f.sallied&&t>=f.sortie+4.5){
+  f.sallied=true;
+  f.repulsed=v.council.drill+watchStrength(v)>u.council.drill+3;
+  if(f.repulsed)z.size=Math.max(1,z.size-2);
+  else z.extra-=1;
+  if(v.raid)Object.assign(v.raid,{size:z.size,extra:z.extra})
+ }
+ while(f.hits<f.strikes.length&&t+.00001>=f.strikes[f.hits]){
+  f.hits++;
+  const n=f.engine==='stone'?f.wall===2?4:2:f.wall===2?5:3;
+  if(!f.breach&&f.hits>=n){
+   f.breach=t;
+   if(!v.gap)v.gap={key:f.wall===2?'wall':'fence',burnt:f.wall===2,at:t,work:0};
+   broadcast(villages[z.b]+(f.engine==='stone'?' 성벽이 무너졌다.':' 성문이 부서졌다.'),'전투',z.a,z.b)
+  }
+ }
+}
+function mendBreach(v){
+ const f=v.gap;
+ if(!f||v.raid||conflict(v.i)||curfew(v.t)||ruins.has(v)||!payForRepair(v,f))return;
+ if(v.people.some(p=>!p.mission&&!p.station&&!p.rescue&&ageOf(p,v.t)>=18))f.work+=.1/(f.burnt?30:15);
+ if(f.work>=1){
+  delete v.gap;
+  atVillage(v.i,()=>add('성 입구를 고쳐 다시 지킬 수 있어요.','건축'))
+ }
+}
+// A disguised visitor uses a real road. A climber crosses one solid wall
+// segment at a reachable point, never a gap, building, or the main gate.
+function secretWay(z,d,nav,start){
+ const v=V(z.b),goal=offset(d.hall,0,38);
+ if((v.b.wall||v.b.fence)&&!v.gap&&(z.id+z.b)%2){
+  const side=d.i%2?1:-1;
+  for(const sign of [side,-side])for(const seg of d.segments){
+   const [x,y,u,w]=seg;
+   for(const q of [.4,.6,.25,.75]){
+    const pt=[x+(u-x)*q,y+(w-y)*q],dx=pt[0]-d.gate[0],dy=pt[1]-d.gate[1];
+    if((dy*d.out[0]-dx*d.out[1])*sign<61||dist(pt,d.gate)>153)continue;
+    const a=nav.snap(offset(pt,24*d.out[0],24*d.out[1])),b=nav.snap(offset(pt,-24*d.out[0],-24*d.out[1]));
+    const dp=p=>(p[0]-pt[0])*d.out[0]+(p[1]-pt[1])*d.out[1];
+    if(dp(a)<13||dp(b)>-13||dist(a,pt)>38||dist(b,pt)>38)continue;
+    const first=[start,...nav.pathFrom(start,a)];
+    if(first.some(p=>dp(p)<-12)||dist(first.at(-1),a)>3)continue;
+    z.entry='climb';z.crest=pt;z.height=v.b.wall?44:23;z.step=first.length-1;
+    return [...first,pt,b,...nav.pathFrom(b,goal)]
+   }
+  }
+ }
+ z.entry='cloak';
+ const approach=[start,...nav.pathFrom(start,d.gate)];
+ z.step=approach.length-1;
+ return [...approach,...nav.pathFrom(approach.at(-1),goal)]
 }
 
 ;
@@ -2335,8 +2458,8 @@ function assign(p){
  else if(s.council&&num(8)<s.council.guards&&!risk){j=8;pt=front(d,-25,num(8)*25-24)}
  else if(s.ritual>s.t&&num(7)<Math.min(6,Math.floor(n*.45))){j=7;pt=offset(d.shrine,-53+num(7)*23,27+num(7)%2*18)}
  else if(s.feud>s.t&&num(10)<2){j=10;pt=offset(d.square,-18+num(10)*36,20)}
- else if(s.damage&&constructionNeed(s)[0]>s.wood&&!num(1)){j=1;pt=around(d.wood,93,49)}
- else if(s.damage&&constructionNeed(s)[1]>s.stone&&!num(2)){j=2;pt=around(d.ore,88,43)}
+ else if((s.damage||s.gap)&&constructionNeed(s)[0]>s.wood&&!num(1)){j=1;pt=around(d.wood,93,49)}
+ else if((s.damage||s.gap)&&constructionNeed(s)[1]>s.stone&&!num(2)){j=2;pt=around(d.ore,88,43)}
  else if(f<2&&num(0)<Math.ceil(n*(risk?.42:.29))&&s.crops<Math.min(n*5,144)){j=0}
  else if(f===2&&s.crops>0&&num(0)<Math.ceil(n*.38)){j=0}
  else if(num(3)<(risk||f===3?Math.ceil(n*.28):Math.max(1,Math.floor(n*.12)))){j=3;pt=around(d.hunt,117,48)}
@@ -2408,7 +2531,7 @@ function answer(k){
 }
 function defense(raid=s.raid){
  const b=s.b,plan=raid?.plan;
- const walls=plan?.walls===0?0:(b.fence?2:0)+(b.wall?5:0)+(b.tower?2:0);
+ const walls=plan?.walls===0||s.gap?0:(b.fence?2:0)+(b.wall?5:0)+(b.tower?2:0);
  const guards=s.people.filter(p=>p.job===8&&dist([p.x,p.y],estate().gate)<108).length;
  return Math.max(0,drillBonus(s)+(raid?.extra||0)+guards+walls+(plan?.def||0)+(working(s,'forge')?3:0)+(s.until>s.t&&s.bless==='shield'?9:0));
 }
@@ -2464,7 +2587,7 @@ function tick(){
  let d=Math.hypot(x-p.x,y-p.y),v=(p.job===15?10.4:p.job===8||p.job===7?9.4:p.job===5?7:8.1)+(p.id%5)*.4;
  if(d<=v){p.x=x;p.y=y;p.path.shift();if(p.path.length)continue;if(p.mission){p.station=true;continue}
  if(p.phase===2)complete(p);
- else{p.phase=1;if(postOf(p)){clockIn(p);continue}if(p.job===15)p.homeSince=s.t;if(p.job===7)p.pewSince=s.t;p.until=p.job===7?s.ritual:p.job===10?s.feud:p.job===8&&s.raid?s.raid.at+21:s.t+(p.job===6?6:p.job===8?2.4:1.85)+random()*1.25}}
+ else{p.phase=1;if(postOf(p)){clockIn(p);continue}if(p.job===15)p.homeSince=s.t;if(p.job===7)p.pewSince=s.t;p.until=p.job===7?s.ritual:p.job===10?s.feud:p.job===8&&s.raid?(s.raid.end??s.raid.at+21):s.t+(p.job===6?6:p.job===8?2.4:1.85)+random()*1.25}}
  else{p.dir=x<p.x?-1:1;p.x+=(x-p.x)*v/d;p.y+=(y-p.y)*v/d}
  }
 }
@@ -2568,8 +2691,9 @@ function march(event,war){
  const u=V(a),v=V(b),troops=freePeople(u).slice(0,Math.min(nArmy(u),u.food,count(u)-2));
  if(troops.length<2)return false;
  let size=drillBonus(u)+Number(!!reportAt(a,b))+troops.length+2+Math.floor(chance()*4)+(working(u,'forge')?2:0);
- const siege=plan?.walls!==0&&working(u,'forge')&&u.wood>=10&&u.stone>=6&&u.gold>=6&&v.b.wall;
- if(siege){size+=6;u.wood-=10;u.stone-=6;u.gold-=6}
+ const kit=outfit(u,v,plan,stock(u,2)>0,stock(u,1)>0);
+ const siege=['stone','ram'].includes(kit.engine);
+ size+=kit.attack+(kit.engine==='stone'?2:kit.engine==='ram'?1:0);
  for(let [g,n] of [[1,2],[2,2]])if(stock(u,g)>0){size+=n;change(u,g,-1)}
  let support=war.dl.map(id=>st.lords[id].seat).find(i=>i!==a&&i!==b&&!conflict(i)&&V(i).food>count(V(i))+3);
  if(support!==undefined)V(support).food-=3;
@@ -2578,7 +2702,10 @@ function march(event,war){
  const {reach,arrive,end}=campaignTime(event,war);
  size=Math.max(1,size+(plan?.att||0));
  r.war={id:war.id,route,roads,a,b,goal,size,siege,at:clock(),reach,arrive,end,plan,
-   support:support??-1,extra:iron+Number(!!reportAt(b,a))+(support!==undefined?2:0),reason:tactics[plan?.a]||warGoals[goal]||'원정',n:troops.length};
+   support:support??-1,extra:kit.guard+iron+Number(!!reportAt(b,a))+(support!==undefined?2:0),reason:tactics[plan?.a]||warGoals[goal]||'원정',n:troops.length};
+ const z=r.war;
+ z.field=expedition(z,kit,(war.start+12)*8);
+ z.end=z.field.end;
  v.risk=1;v.raidAt=arrive;
  if(support!==undefined)atVillage(support,()=>add(villages[b]+' 수비대에 군량 3을 보냈다.','지원'))
  return true
@@ -2586,7 +2713,7 @@ function march(event,war){
 function nArmy(v){return Math.min(8,Math.max(3,Math.floor(count(v)*.29)+Number(activeLaw(v,"levy"))))}
 function clash(r){
  let z=r.war;
- atVillage(z.b,()=>{s.raid={at:clock(),size:z.size,extra:z.extra,from:z.a,plan:z.plan};for(let p of freePeople(s).slice(0,8))assign(p)});
+ atVillage(z.b,()=>{s.raid={at:clock(),end:z.end,size:z.size,extra:z.extra,from:z.a,plan:z.plan};for(let p of freePeople(s).slice(0,8))assign(p)});
  const text=battlePlace(z)+(z.support>=0?' '+villages[z.support]+'에서 지원군이 왔다.':'');
  broadcast(villages[z.b]+' · '+text,'전투',z.a,z.b);
  if(darkAt(clock()))nightRecord(V(z.b),'밤의 전투',text,estates[z.b].gate);
@@ -2605,7 +2732,7 @@ function finish(r){
   p.renown=Math.min(40,p.renown+8);p.coins+=2;noteLife(p,held?'마을을 지켜 믿음을 얻었다.':'원정에서 공을 세웠다.',winner.t)
  }
  for(const side of [u,v])side.council.drill=Math.max(0,side.council.drill-(side===loser?3:1));
- recall(r);world.fights++;
+ z.held=held;z.resolved=true;recall(r);world.fights++;
  broadcast(villages[winner.i]+(held?' 방어 성공':' 승전')+' · 금화 '+gold+(grain?'과 식량 '+grain:'')+' 획득','전투',a,b);
  readEvents(); // includes the peace treaty generated by resolve, exactly once
 }
@@ -2619,12 +2746,14 @@ function worldTick(){
  s=V(chosen);
  for(const r of world.roads){
    if(r.trip&&clock()>=r.trip.end)arrive(r);
+   if(r.war)pressure(r.war);
    if(r.war&&clock()>=r.war.arrive&&!V(r.war.b).raid)clash(r);
    if(r.war&&clock()>=r.war.end)finish(r);
  }
  if(Math.round(clock()*10)%80===0){for(const v of world.v)moveOn(v);advanceMonth()}
  if(world.pending.length)dispatchPending();
  nightEvent();incidentTick();
+ for(const v of world.v)if(v.gap)mendBreach(v);
  if(!curfew(clock())&&clock()>=world.nextSale){exchange();world.nextSale=clock()+5}
 }
 
@@ -2791,7 +2920,7 @@ function villageInput(v){
   return {people:n,foodMonths:v.food*3/n,order:v.order,silver:v.gold*10,
     attack:nArmy(v)+drillBonus(v)+3.5+(working(v,'forge')?2:0)+(stock(v,1)>0?2:0)+(stock(v,2)>0?2:0),
     defense:atVillage(v.i,()=>defense(null)),
-    fort:(b.fence?1:0)+(b.wall?2:0)+(b.tower?1:0),
+    fort:v.gap?0:(b.fence?1:0)+(b.wall?2:0)+(b.tower?1:0),
     market:working(v,'market'),shrine:1,granary:working(v,'barn'),mill:working(v,'mill'),hungry:v.hunger>0};
 }
 function advanceMonth(){
@@ -2901,6 +3030,12 @@ function decodeGame(raw){
   if(!engine.ext||engine.world!=='seven'||engine.t!==Math.floor(data.world.v[0].t/8)||
      data.world.lastId>=engine.nextEv)return null;
   world=data.world;st=engine;st.plans=true;chosen=data.chosen;s=V(chosen);restoreEstates();adaptNames();refreshLimits();polityInit();setWatch();for(const v of world.v){initFamilies(v);if(v.damage&&!v.relief)reliefPlan(v,true)}
+  // Existing expeditions keep their price, strength and settlement date.
+  for(const r of world.roads)if(r.war&&!r.war.field){
+   const z=r.war,b=V(z.b).b,wall=z.plan?.walls===0?0:b.wall?2:b.fence?1:0;
+   z.field={wall,engine:'foot',price:[0,0,0],start:z.reach-6,end:z.end,
+    advance:z.end-15,camp:false,sortie:0,strikes:[],hits:0,breach:0,supplied:true}
+  }
   return data;
 }
 
@@ -3147,6 +3282,10 @@ function planMission(v){
     kind='fund';score+=4+(friendly&&dispute?3:0);cause=risk||(u.feud>clock()?'마을 분쟁':rivalry?'정적 견제':'상권 확보');
    }else continue;
   }
+  // When the target has walls but a siege train is out of reach, prefer
+  // an existing covert opportunity. Never bypass the intelligence or truce checks.
+  const outmatched=(u.b.wall||u.b.fence)&&!u.gap&&(v.wood<8||v.stone<4||v.gold<11);
+  if(outmatched&&rivalry)score+=kind==='strike'?5:kind==='fund'?3:1;
   if(v.gold<agentFees[kind]+5)continue;
   const power=t.anger.map((n,k)=>n/10+(k===1&&friendly?4:0)+(k===2&&rivalry?4:0)+rollCourt()*3);
   options.push({a,b,road:road.id,kind,cause,relation,score,party:link?.party??power.indexOf(Math.max(...power))})
@@ -3206,7 +3345,7 @@ function resolveAgent(z){
  }
  const linked=sourceLink(a,b);
  const night=darkAt(clock())?(watchStrength(u)<2?-.09:.07):0;
- const risk=limit(night+({scout:.09,fund:.19,strike:.34})[kind]+watchStrength(u)*.066-(linked?.09:0)-(a===3&&v.wood>=8?.10:0)-(l.v.ji-5)*.015,.04,.88);
+ const risk=limit((z.entry==='climb'?(u.b.tower?.08:-.06):z.entry==='cloak'?(linked?-.06:.03):0)+night+({scout:.09,fund:.19,strike:.34})[kind]+watchStrength(u)*.066-(linked?.09:0)-(a===3&&v.wood>=8?.10:0)-(l.v.ji-5)*.015,.04,.88);
  if(rollCourt()<risk){detain(z,agentTypes[kind]);return}
  if(kind==='scout'){
   const text='금화 '+u.gold+' · 경비 '+watchmen(u)+'명 · '+successionLabel(m);
@@ -3274,9 +3413,14 @@ function setWatch(){
 }
 function planApproach(z){
  const d=estates[z.b],nav=paths(d),start=nav.snap(d.exit);
- z.approach=[start,...nav.pathFrom(start,offset(d.hall,0,38))];
+ z.approach=z.kind==='strike'?secretWay(z,d,nav,start):[start,...nav.pathFrom(start,offset(d.hall,0,38))];
+ if(z.entry)z.end=Math.max(z.end,z.arrive+12);
  z.lens=[0];
  for(let j=1;j<z.approach.length;j++)z.lens.push(z.lens[j-1]+dist(z.approach[j-1],z.approach[j]));
+ if(z.entry){
+  const delay=z.entry==='climb'?150:74;
+  for(let j=z.step+1;j<z.lens.length;j++)z.lens[j]+=delay*(z.entry==='climb'&&j===z.step+1?.5:1)
+ }
  if(z.kind==='strike'&&!darkAt(z.end))z.end+=((32-dayTime(z.end))+dayLength)%dayLength
 }
 function nightRand(){
@@ -4158,7 +4302,7 @@ function repairCost(f){
 }
 function constructionNeed(v){
  const cost=[0,0,0];
- for(const f of Object.values(v.damage||{}))if(!f.paid){
+ for(const f of [...Object.values(v.damage||{}),v.gap].filter(Boolean))if(!f.paid){
   const bill=repairCost(f);for(let i=0;i<3;i++)cost[i]+=bill[i]
  }
  return cost
@@ -5226,6 +5370,7 @@ function wireDirector(){
  director.last=performance.now();
  window.addEventListener('pointerdown',e=>{
   director.held.add(e.pointerId);
+  if(!e.target.closest("#speed,#pause"))covertWatch=null;
   director.intercept=director.origin&&e.target===canvas?e.pointerId:null;
   if(!e.target.closest('#directorOff'))stopDirector();
  },true);
@@ -5254,7 +5399,12 @@ function updateCaption(){
  if(!panelName&&!bare&&!view&&(zoom>=1.6||director.origin)){
   const part=currentScene(),pt=part&&(part.pt||scenePlaces(estate())[part.beat.at]);
   const onScreen=pt&&Math.abs(pt[0]-cx)*sc*zoom<w/2&&Math.abs(pt[1]-cy-20)*sc*zoom<h/2;
-  if(part?.action)line='';
+  const z=conflict(chosen)?.war;
+  if(covertWatch){
+   const p=covertPosition(covertWatch,clock()+acc);
+   line=clock()<covertWatch.arrive?'아직 마을에 도착하지 않았어요.':p.cover?'짐꾼으로 변장해 문을 지나가요.':p.climb?'줄을 잡고 담을 넘어요.':p.progress===1?'성 안에 도착했어요.':'들키지 않게 이동해요.'
+  }else if(z?.b===chosen&&z.field&&clock()+acc>=z.field.start&&(director.origin||dist([cx,cy],estate().gate)<420))line=lineOfBattle(z,clock()+acc).line;
+  else if(part?.action)line='';
   else if(performance.now()<director.until)line=director.intro;
   else if(part&&(onScreen||director.origin))line=part.beat.say;
   else if(!part&&director.shot?.spot?.k==='brewing'){
@@ -5301,6 +5451,8 @@ function shotTown(spot){
 }
 function shotPoint(spot,part){
  const d=estate(),places=scenePlaces(d);
+ const z=conflict(chosen)?.war;
+ if(z?.field&&z.b===chosen&&clock()+acc>=z.field.start)return front(d,dist(d.gate,d.exit)*.36);
  if(part)return part.pt||places[part.beat.at]||places.square;
  if(spot.k==='brewing')return places[warningSite(stageHint(d)?.k||spot.what)];
  if(spot.k==='works'&&s.build)return [s.build.x,s.build.y];
@@ -5362,7 +5514,7 @@ function directorUpdate(t){
  }
  const done=shot?.played&&(!part||(!part.action&&(shot.war!=null?part.war!==shot.war:part.event!==shot.event)));
  const waiting=shot?.spot?.k==='war'&&liveWar(shot.spot.war);
- if(!shot||age>=40000||(!waiting&&(done||(!shot.played&&age>=10000&&(!shot.spot||!part))))){
+ if(!shot||age>=40000&&!waiting||(!waiting&&(done||(!shot.played&&age>=10000&&(!shot.spot||!part))))){
   if(shot?.spot)D.recent.set(spotKey(shot.spot),t+55000);
   if(shot?.terms)D.recent.set('peace/'+chosen,t+55000);
   beginShot(t);shot=D.shot;part=currentScene()
@@ -5410,7 +5562,7 @@ function shield(i,x,y,z,dark=false){
 }
 function standard(i,x,y,z,t,battle=false){
  local(x,y,z*1.12,()=>{line([0,0,.7,-43],2.1);dot(0,-44,2.1);
- const motion=clock()+acc,wind=gust(motion);
+ const motion=t??clock()+acc,wind=gust(motion);
  // Luff briefly at a wind reversal, with the device facing the reader.
  const sign=wind<0?-1:1;
  c.scale(sign*(.18+.82*smooth(0,.21,Math.abs(wind))),.97);
@@ -5567,6 +5719,7 @@ function spotTap(x,y){
  return (r.trip||r.war)&&touchesJourney(r,u,v)
  });
  if(hot?.trip?.ambush&&V(hot.trip.b).incident)return followRaid(hot.trip.b);
+ if(hot?.war?.field){setView(false,hot.war.b,false);return openField(hot.war)}
  if(hot)return setView(false,(hot.trip||hot.war).b);
  for(const z of world.politics.agents)if(clock()<z.arrive){
   const [ax,ay]=agentPoint(z);
@@ -5659,8 +5812,8 @@ function travelers(r){
  const dx=ahead[0]-behind[0],dy=ahead[1]-behind[1];
  const dir=Math.abs(dx)>5?Math.sign(dx):Math.sign(towns[(r.war||r.trip).b][0]-towns[(r.war||r.trip).a][0])||1;
  const [x,y]=at(s);
- if(!r.war||(r.war.plan?.a==='ruse'&&clock()<r.war.arrive))return [{x,y,dir,s}];
- if(clock()>=r.war.arrive)return [{x:x-18,y},{x:x+18,y}];
+ if(!r.war||(r.war.plan?.a==='ruse'&&clock()<(r.war.field?.advance??r.war.arrive)))return [{x,y,dir,s}];
+ if(clock()>=(r.war.field?.advance??r.war.arrive))return [{x:x-18,y},{x:x+18,y}];
  // Stagger spearmen sideways on steep legs so the silhouettes remain distinct.
  const spread=dy/56;
  return [0,1,2].map(i=>{
@@ -5696,7 +5849,12 @@ function drawTravelers(){
     const p=units[0];inkAgent({kind:'strike',id:2},p.x-p.dir*31,p.y+8,p.dir,1.08);
    }
   }
-  else if(clock()<r.war.arrive){
+  else if(clock()<(r.war.field?.advance??r.war.arrive)){
+   const f=r.war.field;
+   if(f?.camp&&clock()>f.start+7){
+    const p=units[1];local(p.x,p.y,.9,()=>inkTent(0,0,smooth(f.start+7,f.start+12,clock()+acc)));
+    continue
+   }
    for(const {x,y,dir,s,i} of units)local(x,y,.88,()=>{
     c.scale(dir,1);troop(0,0,false,false,i,s*.27,armsOf(r.war.a));
    });
@@ -5823,14 +5981,19 @@ function localRender(factor){
  if(visible(...d.hall,175,180)&&part?.beat.who!=='lord'&&!darkAt(s.t)&&!keepSchedule(s.t)&&leader(chosen).seat===chosen)layer(d.hall[1]+27,()=>local(...stewardPosition(d),1.05,()=>lordFigure(armsOf(chosen),s.t)));
  visitors(layer,visible);incidentArt(d,layer,visible);
  // One fight per town. Use the original gate duel only when its location matches.
+ const expeditionNow=conflict(chosen)?.war;
+ const last=visualWorld===world?routs.get(chosen)?.z:null;
+ const siegeNow=expeditionNow?.b===chosen&&expeditionNow.field&&s.t+acc>=expeditionNow.field.start?expeditionNow:last?.field&&s.t+acc-last.end<4?last:null;
+ if(siegeNow)frontier(d,siegeNow,layer,visible);
  const gateDuel=part?.beat.k==='melee'&&part.beat.at==='gate'&&part.ph==='fight';
  const retreat=part?.ph==='end'&&part.beat.k==='rout'&&routs.get(chosen)?.plan?.gate==='main'&&routs.get(chosen).plan.walls;
- const battle=(!part||gateDuel||retreat)&&sceneLevel(chosen,d.gate,factor)===2?gateStage(d):null;
+ const battle=!siegeNow&&(!part||gateDuel||retreat)&&sceneLevel(chosen,d.gate,factor)===2?gateStage(d):null;
  const mix=smooth(1.6,1.81,zoom);
- stageActors(d,part,layer,factor,mix,battle);
+ if(!siegeNow)stageActors(d,part,layer,factor,mix,battle);
  for(const p of figures()){
   if(!visible(p.x,p.y-24,72,58))continue;
   if(part?.family&&focus!==p.id&&(part.a?.uid===p.uid||part.b?.uid===p.uid))continue;
+  if(siegeNow&&p.job===8&&dist([p.x,p.y],d.gate)<105&&p.id!==focus)continue;
   const near=battle?.active&&dist([p.x,p.y],d.gate)<102;
   if(near&&mix===1&&p.job===8&&p.id!==focus)continue;
   layer(p.y,()=>{c.save();if(near&&p.id!==focus)c.globalAlpha*=1-(p.job===8?1:.69)*mix;villager(p);c.restore()})
@@ -5957,7 +6120,7 @@ function animateTick(){
  worldTick();
  if(before!==world.fights)for(const [z,def] of battles){
   if(clock()<z.end||V(z.b).raid)continue;
-  routs.set(z.b,{at:clock(),held:V(z.b).def>def,from:z.a,size:z.size,plan:z.plan});
+  routs.set(z.b,{z,at:clock(),held:V(z.b).def>def,from:z.a,size:z.size,plan:z.plan});
  }
 }
 function interpolate(p){
@@ -6236,6 +6399,366 @@ function gateBattle(d,state){
 }
 
 ;
+// Positions are shared with the small map. All distances are measured from
+// the same gate, even during night sorties and the final withdrawal.
+function lineOfBattle(z,t){
+ const f=z.field,age=t-f.start,charge=t-f.advance;
+ const out=f.sortie?t-f.sortie:-1;
+ const sortie=smooth(0,4,out)-smooth(5,9,out);
+ const raise=f.camp?smooth(6,14,age):0;
+ const assault=smooth(0,10,charge),end=t-z.end;
+ const retreat=smooth(0,4,end);
+ const strike=f.strikes.find(q=>q>=t-1.5);
+ const impact=t-(strike??-100);
+ const fallen=f.breach&&t>=f.breach;
+ const melee=charge>=9.7&&end<0;
+ const arch=age>11&&charge<8&&end<0;
+ let line=age<0?'원정대가 들판으로 향해요.':age<7?'들판을 가로질러 다가와요.':
+  f.camp&&age<14?'병사들이 천막을 세워요.':f.short?'군량이 모자라 공격이 약해졌어요.':f.camp?'포위를 풀지 않고 보초를 세워요.':'대열을 가다듬어요.';
+ if(f.engine==='light'&&age>=7)line=z.plan?.a==='ruse'?'수레 뒤에 몸을 숨겨요.':'기회를 기다리는 기습대예요.';
+ if(arch&&f.engine==='stone'&&age>15)line=f.hits===f.strikes.length?'마지막 돌을 쐈어요. 돌격을 준비해요.':'투석기에 돌을 싣고 줄을 당겨요.';
+ if(out>=0&&out<9)line=out<4.5?'수비대가 밤을 틈타 적진으로 달려요.':f.repulsed?'보급품을 부수고 돌아와요.':'보초에게 들켜 성으로 물러나요.';
+ if(charge>=0)line=melee?fallen?'무너진 틈을 놓고 맞붙었어요.':f.wall?'성 입구에서 맞붙었어요.':'들판에서 맞붙었어요.':fallen?'무너진 곳으로 달려요.':'병사들이 일제히 달려요.';
+ if(impact>=-1.65&&impact<=1.4)line=f.engine==='stone'?'투석기가 쏜 돌이 날아가요.':'공성추로 문을 두드려요.';
+ if(impact>=0&&impact<=1.4)line=f.engine==='stone'?'돌이 벽에 부딪혀요.':'성문이 흔들려요.';
+ if(fallen&&t-f.breach<3)line=f.engine==='stone'?'벽이 무너져 길이 열렸어요.':'성문이 부서졌어요.';
+ if(end>=0)line=z.held?'수비대가 막아냈어요. 적이 물러나요.':'공격대가 마을로 들어가요.';
+ return {age,charge,out,sortie,raise,assault,retreat,impact,fallen,melee,arch,line}
+}
+function formation(z,t,b,j){
+ const f=z.field,n=z.n;
+ const row=j%2,lane=Math.floor(j/2),rear=j>=Math.max(2,n-2);
+ const gate=f.wall?f.engine==='ram'?354:274:435;
+ const rally=617+lane*60+row*26;
+ const travel=smooth(j*.44,6.8+j*.46,b.age);
+ const approach=f.start<=z.at?1:smooth(z.at,f.start,t),lead=982-115*approach+j*37;
+ const wait=z.plan?.a==='ruse'?tween(974,509,smooth(0,9,b.age))+j*7:tween(lead,rally,travel);
+ const rush=smooth(j*.35,9.65+j*.35,b.charge);
+ let x=tween(wait,gate+lane*48+row*6,rush);
+ if(z.plan?.a==='feint'&&row)x-=72*Math.sin(Math.PI*rush);
+ const stand=gate-46;
+ const walkOut=smooth(1,7,b.age);
+ let homeX=tween(f.wall?169:105,stand,walkOut)+b.sortie*(603-stand);
+ if(b.retreat){
+  homeX=tween(homeX,z.held?stand+65:24,b.retreat);
+  x=tween(x,z.held?1050+j*26:85+lane*48,b.retreat)
+ }
+ const y=tween(169+approach*44+row*19,268+row*43-lane*2,travel);
+ return {x,y,homeX,scale:.6+.18*approach+.22*travel,travel,rush,rear,going:travel<1||rush>0&&rush<1||b.retreat>0,engaged:lane===0&&(b.melee||b.out>=3.65&&b.out<5)}
+}
+function fieldSoldier(i,dark,t,j,walking,fighting,back=false,ranged=false,ride=false,heavy=false){
+ const coat=dark?ink:paper,trim=dark?paper:ink;
+ const kind=companies[i][3],beat=exchangeBeat(t,j),swing=dark===!!(Math.floor(t*.82+j*.367)%2);
+ const gait=t*(walking?10:3)+j*1.71,step=walking?sin(gait):0;
+ const draw=swing?beat.thrust:beat.recoil;
+ if(ride)inkBeast(0,0,.92,dark!==back?-1:1,t,true,walking,true);
+ local(0,ride?-23:0,1,()=>{
+  if(dark!==back)c.scale(-1,1);
+  if(!ride)for(const d of [-1,1]){
+   const x=d*(4+step*5),y=walking?Math.min(0,cos(gait)*d*4):0;
+   line([d*3,-10,d*4+step*d*3,-5+y,x,y,x+3,y],2.55)
+  }
+  c.translate(fighting?(swing?draw*6-beat.draw*3:-draw*4):0,-Math.abs(step)*(ride?3:2)+.55*sin(t*2+j));
+  c.rotate(fighting?(swing?.2:-.15)*draw:.04*step);
+  if(kind==='bow'||kind==='short')path('M-7 -27L-17 -8L-4 -9Z',1.75,coat);
+  path('M-8 -28L7 -27L10 -8L-9 -7Z',2.35,coat);helm(i,coat,trim);
+  if(heavy||i===6||i===1)path('M-10 -24Q0 -18 9 -24M-8 -16L0 -13L8 -16',1.45,'',trim);
+  else line([-6,-15,7,-15],1.5,trim);
+  if(ranged){
+   const pull=smooth(.05,.54,beat.f)-smooth(.54,.61,beat.f);
+   line([3,-22,16,-24,19,-26],2.4);
+   if(kind==='cross')path('M4 -20L31 -28M21 -33Q31 -26 25 -20',2.3);
+   else{
+    const h=kind==='short'?13:20;
+    path('M13 '+(-26-h)+'Q32 -26 17 '+(-26+h),2.2);
+    line([13,-26-h,13-12*pull,-25,17,-26+h],1.3);
+    line([-4,-21,4,-18,13-12*pull,-25],2.1);
+    if(beat.f<.56)line([13-12*pull,-25,32-12*pull,-30],1.8)
+   }
+   return
+  }
+  line([4,-22,10,-16,14,-20],2.3);
+  local(14,-20,1,()=>{
+   c.rotate(fighting?(swing?-1*beat.draw+1.24*draw:.29*draw):walking?.3+step*.1:.08);
+   if(kind==='hammer'||kind==='axe'){
+    line([-2,6,4,-21],2.65);
+    path(kind==='axe'?'M1 -23L14 -25Q17 -18 12 -13L0 -18Z':'M-4 -24L12 -20L11 -14L-5 -18Z',1.8,ink)
+   }else if(kind==='pike'||kind==='horse'){
+    c.rotate(ride?.73:0);line([-3,14,4,-33],2.3);path('M1 -31L6 -42L7 -30Z',1.3,ink)
+   }else path('M-2 3L4 -19L7 -24L8 -17L2 3ZM-5 -3L7 -1',1.95,paper)
+  });
+  shield(i,-6,-16,i===6?.66:.53,dark)
+ })
+}
+function siegeWheel(x,y,r,angle){
+ local(x,y,r/10,()=>{
+  dot(0,0,11);dot(0,0,8.5,paper);c.rotate(angle);
+  for(let j=0;j<4;j++){c.rotate(Math.PI/4);line([-9,0,9,0],1.45)}
+  dot(0,0,2.4)
+ })
+}
+function throwingArm(t,b){
+ const a=b.impact,release=smooth(-2.02,-1.62,a)-smooth(.08,1.45,a);
+ const angle=.38-release*2.6;
+ path('M-55 -13H52V-22H-55ZM-37 -22L-5 -82H4L35 -22H24L0 -68L-26 -22Z',2.5,paper);
+ line([-32,-26,18,-43,29,-24,-15,-44,-29,-23],1.75);
+ local(0,-78,1,()=>{
+  c.rotate(angle);
+  path('M-26 -3H70L72 2L-25 4Z',2.2,paper);
+  local(-21,0,1,()=>{c.rotate(-angle);path('M0 0L-10 15H10ZM-12 15H12L9 33H-10Z',2,paper);line([-9,21,10,21],1.6)});
+  if(a< -1.62||a>1.05)dot(68,0,7);
+  dot(0,0,5);dot(0,0,2,paper)
+ });
+ for(const x of [-37,34])siegeWheel(x,-12,11,b.age<9?b.age*3:27)
+}
+function batteringRam(b){
+ const angle=b.charge<5?0:(b.charge-6)*Math.PI*2/1.65;
+ const x=-13*cos(angle);
+ path('M-40 -12H42L35 -54H-29ZM-49 -53L-36 -72H39L50 -53Z',2.25,paper);
+ for(let i=-34;i<40;i+=12)line([i,-55,i+7,-69],1.3);
+ for(const d of [-1,1]){
+  line([d*21,-53,d*21+x,-33],2);siegeWheel(d*30,-10,10,(1-smooth(-1,6,b.charge))*15)
+ }
+ local(x,-30,1,()=>path('M-61 -6H46V6H-61ZM-62 -8H-51V8H-62Z',2.5,paper))
+}
+function fieldGate(z,t,b){
+ const f=z.field;
+ if(!f.wall){
+  house(61,268,1.5);house(144,248,1.18,'barn');standard(z.b,183,240,1.32,t);return
+ }
+ if(f.wall===2){
+  keep(83,259,1.37);
+  standard(z.b,80,76,1.24,t);
+  path('M119 269L119 149H133V161H147V149H163V160H181V149H201L211 269Z',2.5,paper);
+  for(const x of [137,164,188])line([x,177,x,188],4);
+  line([121,168,201,169],1.7);line([122,247,203,244],1.85)
+ }else{
+  house(60,251,1.62,'book');
+  for(let x=14;x<197;x+=12)local(x,270,1,()=>path('M-6 0V-74L-1 -84L5 -75L6 0Z',2,paper));
+  for(let y of [207,251])line([8,y,191,y+1],4);
+  standard(z.b,111,189,1.45,t)
+ }
+ if(b.fallen){
+  path('M150 270V236L158 230L165 243L179 239L188 254L202 248L212 269Z',2,paper);
+  for(let j=0;j<8;j++)local(162+j*8,267-4*(j%3),1,()=>{c.rotate(sin(j)*.5);path('M-7 0V-8H6L8 1Z',1.8,paper)})
+ }else{
+  const shake=b.impact>=0?4*sin(b.impact*28)*Math.exp(-4*b.impact):0;
+  local(178+shake,270,1,()=>{
+   path('M-26 0V-48Q-5 -86 18 -48L21 0Z',2.6,ink);
+   for(let i=-17;i<20;i+=9)line([i,-45,i+1,-4],1.6,paper);
+   line([-22,-14,17,-14],2,paper);line([-22,-38,16,-38],2,paper)
+  });
+  if(f.hits)line([202,180,189,190,196,194,181,203,187,210],2.6)
+ }
+}
+function fieldSky(z,t){
+ const old=seed;seed=143+z.b;
+ c.save();c.globalAlpha=.4;
+ for(const [x,y,r] of [[314,174,.59],[405,167,.85],[507,177,.55],[818,149,.61],[915,155,.91]])hill(x,y,r);
+ for(const a of [248,300,490,564,743,860,960])for(let j=0;j<3;j++)pine(a+fr()*52,180+fr()*20,.43+fr()*.5);
+ c.restore();seed=old;
+ path('M-30 214Q128 177 283 199T644 195Q790 169 1040 193',1.6,'','#93816a');
+ for(let i=0;i<13;i++){
+  const x=252+(i*193)%715,y=203+(i*51)%117;
+  tuft(x,y,.56+i%3*.17)
+ }
+ line([-22,276,69,271,192,272,290,265,397,266,492,260,653,266,807,257,1030,263],1.9);
+ line([186,309,378,308,581,301,782,304,1035,297],1.32,'#897963');
+ for(const x of [45,93,760,922,979])tuft(x,319+7*sin(x),1.05)
+}
+function missile(x,y,u,v,k,h,r){
+ const px=tween(x,u,k),py=tween(y,v,k)-4*h*k*(1-k);
+ if(r){dot(px,py,r);return}
+ local(px,py,1,()=>{
+  c.rotate(Math.atan2(v-y-4*h*(1-2*k),u-x));
+  line([-17,0,6,0],1.95);path('M9 0L3 -3V3Z',1,ink)
+ })
+}
+function siegePanorama(z,t){
+ const f=z.field,b=lineOfBattle(z,t);
+ fieldSky(z,t);fieldGate(z,t,b);
+ if(b.raise){
+  for(const [j,x] of [925,842,751].entries())if(b.age>6+j*1.7)local(x,208+j*14,1.27-j*.08,()=>inkTent(0,0,limit((b.age-6-j*1.7)/6,0,1)));
+  local(893,175,b.raise,()=>standard(z.a,0,0,1.49,t,true));
+  if(b.age<15){
+   const k=smooth(7,14,b.age);
+   local(882-96*k,240,.85,()=>{
+    c.rotate(-.34+.3*sin(t*5));fieldSoldier(z.a,true,t,2,true,false);
+    line([-12,-21,-29,-14+7*sin(t*5)],2.8)
+   })
+  }
+  if(b.raise>.8){
+   const fire=832;
+   line([fire-12,251,fire+10,245],4);line([fire+11,250,fire-10,245],3);
+   smallFlame(fire,244,.66,t);
+   local(892+sin(t*.69)*36,258,.94,()=>fieldSoldier(z.a,true,t,1,true,false,cos(t*.69)>0))
+  }
+ }
+ if(f.engine==='stone'){
+  const x=tween(1108,534,smooth(.5,9,b.age));
+  local(x,253,1,()=>throwingArm(t,b));
+  if(b.impact>=-1.62&&b.impact<0)missile(x-41,121,195,194,1+b.impact/1.62,99,7);
+  if(b.age>6)local(x-73,254,.91,()=>{
+   const pull=smooth(-3.1,-2,b.impact)-smooth(-2,-1.4,b.impact);
+   c.globalAlpha=smooth(6,8,b.age);c.rotate(.18-.47*pull);fieldSoldier(z.a,true,t,1,false,false,true);
+   line([6,-22,18,-16,29,-24],2.3);
+   line([29,-24,49,-32+pull*8],1.65)
+  })
+ }
+ if(f.engine==='ram')local(tween(1080,660,smooth(1,9,b.age))-387*smooth(-1,6,b.charge),271,1,()=>batteringRam(b));
+ if(b.impact>=0&&b.impact<.99)for(let j=0;j<10;j++){
+  const k=b.impact;
+  local(198+sin(j*7)*65*k,Math.min(271,(f.engine==='stone'?189:241)+146*k*k-75*k*Math.abs(cos(j))),1,()=>{
+   c.rotate(j+k*7);path('M-4 -3L2 -6L5 1L-1 4Z',1.8,paper)
+  })
+ }
+ const archer=f.wall&&!b.fallen;
+ const ax=archer?154:83,ay=archer?f.wall===2?151:188:282;
+ const descend=b.fallen?smooth(0,2,t-f.breach):0;
+ local(ax-48*descend,tween(ay,279,descend),.98,()=>fieldSoldier(z.b,false,t,0,descend>0&&descend<1,false,false,true));
+ if(b.arch){
+  const k=((t*.82)%1-.56+1)%1;
+  missile(ax+23-48*descend,tween(ay,279,descend)-26,649,257,k,58,0);
+  if([3,4,5].includes(z.a))missile(615,235,ax,ay-12,k,73,0)
+ }
+ if(z.plan?.a==='ruse'&&b.retreat===0)local(tween(974,509,smooth(0,9,b.age)),275,1,()=>hayWagon(-1,t*22));
+ for(const row of [0,1]){
+  for(let j=z.n-1;j>=0;j--){
+   if(j%2!==row)continue;
+   const p=formation(z,t,b,j);
+   const armed=[3,4,5].includes(z.a)&&b.arch&&!p.going&&!p.engaged;
+   if(j<2){
+    local(p.homeX,268+row*43,1.07,()=>fieldSoldier(z.b,false,t,j,b.age<7||b.sortie>0||!!b.retreat,p.engaged,b.out>4.9&&b.out<9||b.retreat&&!z.held));
+    if(p.engaged)sparks((p.x+p.homeX)/2,p.y-32,t,j)
+   }
+   if(z.plan?.a==='ruse'&&b.charge<j*.35)continue;
+   local(p.x,p.y,1.08*p.scale,()=>fieldSoldier(z.a,true,t,j,p.going,p.engaged,b.retreat&&z.held,armed,f.warhorse&&j===0,f.heavy))
+  }
+ }
+ return b
+}
+// At estate scale, compress the field along the outward normal. The open
+// ground in the full view always has defenders on the left.
+function frontier(d,z,layer,visible){
+ const t=clock()+acc,b=lineOfBattle(z,t),f=z.field;
+ const L=dist(d.gate,d.exit),orient=d.out[0]||d.out[1];
+ const point=(x,y)=>{
+  const u=x<200?(x-200)*.42:(x-200)*(L-12)/800;
+  let side=(y-282)*(d.out[0]?.91:1.37);
+  if(d.i===0)side*=.25+.75*smooth(0,70,Math.abs(u-125));
+  if(d.i===5)side*=.46;
+  return front(d,u,side)
+ };
+ function addUnit(x,y,scale,draw){
+  const [u,v]=point(x,y);
+  if(!visible(u,v,96,116))return;
+  layer(v+1,()=>local(u,v,scale,()=>{if(orient<0)c.scale(-1,1);draw()}))
+ }
+ if(b.raise){
+  for(const [i,x] of [876,704].entries())addUnit(x,198,.98,()=>inkTent(0,0,b.raise));
+  addUnit(803,216,.63,()=>smallFlame(0,0,1,t))
+ }
+ if(f.engine==='stone'){
+  const x=tween(1108,534,smooth(.5,9,b.age));
+  addUnit(x,227,.69,()=>throwingArm(t,b));
+  if(b.impact>=-1.62&&b.impact<0)layer(1200,()=>{
+   const A=point(x,227),B=point(195,264);
+   missile(A[0]-27*orient,A[1]-75,B[0],B[1]-26,1+b.impact/1.62,85,5)
+  })
+ }
+ if(f.engine==='ram')addUnit(tween(1080,660,smooth(1,9,b.age))-387*smooth(-1,6,b.charge),281,.61,()=>batteringRam(b));
+ if(b.arch){
+  const A=point(175,241),B=point(651,265);
+  layer(1200,()=>missile(A[0],A[1]-38,B[0],B[1]-6,(t*.82+.44)%1,58,0))
+ }
+ const ruse=z.plan?.a==='ruse';
+ if(ruse&&b.retreat===0)addUnit(tween(974,509,smooth(0,9,b.age)),276,.81,()=>hayWagon(-1,t*22));
+ for(let j=0;j<Math.min(z.n,d.out[0]?6:4);j++){
+  const p=formation(z,t,b,j),k=Math.floor(j/2),y=p.y+((j%2)*2-1)*k*10;
+  if(j<2)addUnit(p.homeX,268+43*(j%2),.96,()=>fieldSoldier(z.b,false,t,j,b.age<7||b.sortie>0||!!b.retreat,p.engaged,b.out>4.9&&b.out<9||b.retreat&&!z.held));
+  if(ruse&&b.charge<j*.35)continue;
+  addUnit(p.x+k*29,y,.95,()=>fieldSoldier(z.a,true,t,j,p.going,p.engaged,b.retreat&&z.held,[3,4,5].includes(z.a)&&b.arch&&!p.going,f.warhorse&&j===0,f.heavy))
+ }
+}
+let fieldWatch=null;
+function openField(z){
+ if(!z?.field)return;
+ covertWatch=null;focus=-1;
+ stopDirector();panelName='';$('pane').hidden=true;main.classList.remove('reading');trans=null;
+ const demo=!!z.demo;
+ fieldWatch={z,demo,t:0,paused:false,speed:1};
+ $('fieldView').hidden=false;$('hud').hidden=true;
+ $('fieldL').textContent=villages[z.b]+'  ·  수비';
+ $('fieldR').textContent=villages[z.a]+'  ·  공격';
+ $('fieldStep').hidden=!demo;
+ drawField()
+}
+function sampleSiege(){
+ const z={a:1,b:6,n:6,at:0,reach:6,arrive:12,demo:true,held:false,plan:{a:'storm'}};
+ z.field=expedition(z,{wall:2,engine:'stone',heavy:true},96);
+ z.end=z.field.end;openField(z)
+}
+function leaveField(){
+ fieldWatch=null;$('fieldView').hidden=true;$('hud').hidden=bare;director.last=performance.now();hud();render()
+}
+function fieldCommand(k){
+ const a=fieldWatch;
+ if(k==='fieldExit')return leaveField();
+ if(k==='fieldStep'&&a.demo)a.t=[8,20,28,40,55,63,73,80,0].find(q=>q>a.t+.04)||0;
+ if(k==='fieldRate'){if(a.demo)a.speed=a.speed===1?3:1;else speed=speed===1?3:speed===3?8:1}
+ if(k==='fieldPause'){if(a.demo)a.paused=!a.paused;else{paused=!paused;save()}}
+ drawField()
+}
+function drawField(dt=0){
+ const a=fieldWatch,z=a.z,f=z.field;
+ if(a.demo&&!a.paused&&!document.hidden)a.t=(a.t+dt*a.speed)%(z.end+5);
+ const t=a.demo?a.t:clock()+acc;
+ if(a.demo){
+  f.hits=f.strikes.filter(x=>t>=x).length;f.breach=f.hits>=4?f.strikes[3]:0;
+  f.repulsed=true
+ }else if(!world.roads.some(r=>r.war===z)){
+  if(!z.resolved||t>=z.end+4.5)return leaveField()
+ }
+ const cv=$('fieldCanvas'),W=cv.clientWidth,H=cv.clientHeight;
+ if(!W||!H)return;
+ if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)
+ }
+ const old=c;c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);
+ c.lineCap=c.lineJoin='round';c.fillStyle=paper;c.fillRect(0,0,W,H);
+ const scale=Math.min(W/1000,H/351);
+ c.save();c.translate((W-1000*scale)/2,(H-351*scale)/2);c.scale(scale,scale);
+ const state=siegePanorama(z,t);c.restore();
+ // Invert the ink on the same moving twilight edge as the estate.
+ const shade=darkness(t);
+ if(shade>.01){
+  c.save();
+  const x=(1.32*shade-.16)*W;
+  for(const [op,rgb] of [['difference','255,255,255'],['screen','33,54,81']]){
+   const g=c.createLinearGradient(x-.16*W,0,x+.16*W,0);
+   g.addColorStop(0,'rgba('+rgb+',1)');g.addColorStop(1,'rgba('+rgb+',0)');
+   c.globalCompositeOperation=op;c.fillStyle=g;c.fillRect(0,0,W,H)
+  }
+  c.restore();
+  if(state.raise>.8){
+   c.save();c.translate(W/2,H/2);c.scale(scale,scale);
+   c.globalAlpha=shade;smallFlame(332,68,.66,t);candle(332,61,41+sin(t*4)*4);c.restore()
+  }
+ }
+ c=old;main.classList.toggle('moonlit',shade>.58);
+ roomText($('fieldDay'),(a.demo?'미리 보기　':'')+hourName(t)+' · '+(t<f.start?'진군':t>=z.end?'결말':f.camp?'포위 '+(1+Math.floor((t-f.start)/dayLength))+'일째':'전투'));
+ roomText($('fieldText'),state.line);
+ roomText($('fieldRate'),(a.demo?a.speed:speed)+'×');
+ const pause=a.demo?a.paused:paused;
+ if($('fieldPause').dataset.on!==String(pause)){
+  $('fieldPause').dataset.on=String(pause);$('fieldPause').innerHTML=ic(pause?'play':'pause')
+ }
+}
+function wireField(){
+ main.insertAdjacentHTML('beforeend','<section id="fieldView" hidden><header><b id="fieldL"></b><span id="fieldDay"></span><b id="fieldR"></b><button id="fieldExit" aria-label="전장 닫기">'+ic('close')+'</button></header><canvas id="fieldCanvas"></canvas><footer><span id="fieldText"></span><button id="fieldStep">다음 장면</button><button id="fieldRate"></button><button id="fieldPause" aria-label="전투 재생 또는 정지"></button></footer></section>')
+}
+
+;
 // Map lettering is measured in CSS pixels so that a phone and a tablet keep a similar hierarchy.
 function mapLabel(i){
  const [,,x,y]=towns[i],a=V(i),hot=conflict(i),night=darkness(clock()+acc)>.78;
@@ -6369,7 +6892,7 @@ function queueWalls(d,layer,visible){
  if(stone)for(const [j,run] of d.walls.entries()){
   const A=run.at(-1),B=d.walls[(j+1)%d.walls.length][0];
   const mainGate=dist(A,d.gate)<57;
-  if(Math.abs(A[0]-B[0])<38||d.i===5)continue;
+  if(mainGate&&s.gap||Math.abs(A[0]-B[0])<38||d.i===5)continue;
   const [[x,y],[u,v]]=A[0]<B[0]?[A,B]:[B,A],m=(x+u)/2,h=(y+v)/2;
   if(!visible(m,h,Math.abs(x-u)/2+66,Math.abs(y-v)/2+120))continue;
   const lift=mainGate?12:0;
@@ -6380,13 +6903,24 @@ function queueWalls(d,layer,visible){
    if(mainGate)standard(armsOf(chosen),m,crest,.75,s.t)
   })
  }
+ if(s.gap&&visible(...d.gate,95,92)){
+  const pt=front(d,0,40);
+  layer(d.gate[1]+87,()=>{
+   for(let j=0;j<9;j++){
+    const [x,y]=front(d,11*sin(j*4),j*8-30);
+    local(x,y,1,()=>{c.rotate(j*.52);path('M-7 -4L2 -7L8 -2L6 4L-6 4Z',1.7,paper)})
+   }
+   if(s.gap.work>0)local(...pt,1,()=>path('M-18 0V-36H17V0M-18 -4L17 -35M-18 -25H17',2))
+  })
+ }
  const closest=watchPost(d);
  for(const run of d.walls)for(const [idx,pt] of run.entries()){
   const end=idx===0||idx===run.length-1,gate=dist(pt,d.gate)<57,watch=pt===closest&&s.b.tower;
   if((end||stone)&&visible(...pt,66,136)){
    const depth=Math.max(pt[1],...run.filter((_,i)=>Math.abs(idx-i)===1).map(a=>(a[1]+pt[1])/2));
    layer(depth+1,()=>{
-    if(end||chosen===6)wallPost(...pt,gate,stone,watch);
+    if(gate&&s.gap&&dist(pt,front(d,0,40))<25)local(...pt,.64,fallenFrame);
+    else if(end||chosen===6)wallPost(...pt,gate,stone,watch);
     else if(stone)local(...pt,1,()=>path('M-6 2L-6 -30L5 -30L6 2ZM-6 -26H6',1.5,paper));
     if(watch)flag(...offset(pt,0,-76),s.t,.78)
    },true)
@@ -6641,7 +7175,7 @@ function legislature(k){
   return [agentTitles[z.kind]+' '+esc(z.name),'<small>밀명 · '+villages[z.a]+' → '+villages[z.b]+' · 파견 당시 '+z.relation+'</small>'+
     '<p>'+z.cause+' · '+agentTypes[z.kind]+(z.kind==='scout'?'':' · '+who(z.b)[z.party])+'</p>'+
     row('활동비','금화 '+agentFees[z.kind])+row(clock()<z.arrive?'이동 중':'영지 잠입 중','결과까지 약 '+Math.ceil((z.end-clock())/8)+'개월')+
-    wide('enter'+z.b,'목적지에서 관찰하기','dark')+wide('spies'+z.a,'보낸 영지의 밀서')+wide('affairs','변경 정무')];
+    wide('tail'+z.id,'잠입 따라가기','dark')+wide('spies'+z.a,'보낸 영지의 밀서')+wide('affairs','변경 정무')];
  }
  const i=Number(k.slice(-1)),v=V(i),q=v.council,l=leader(i),d=who(i),vote=q.ballot;
  let html='<div class="benchTabs">'+[['rule','평의회'],['forces','경비·법정'],['spies','첩보']].map(([cmd,t])=>'<button data-do="'+cmd+i+'" class="'+(k===cmd+i?'selected':'')+'">'+t+'</button>').join('')+'</div>';
@@ -6665,6 +7199,7 @@ function legislature(k){
   html+='<h3>의사록과 계승</h3>'+journalRows(q.minutes.filter(e=>['평의회','권력 이양','내분'].includes(e.kind)).slice(0,6))
  }else if(k.startsWith('forces')){
   html+='<small>'+d[2]+' · '+(q.alarm>st.t?'비상 경계 '+remain(q.alarm):'평시 경계')+'</small>';
+  html+=row(companies[i][0],companies[i][1])+'<small>'+companies[i][2]+'</small>';
   html+=row('초소 근무',watchmen(v)+'명 · 배정 '+q.guards+'명')+row('훈련도 '+q.drill+' / 9','공격·수비 +'+drillBonus(v))+row('경계 수준 '+watchStrength(v)+' / 8','이번 분기 군비 '+(q.pay||0)+' 금화');
   html+='<p>경비병은 주민 중에서 차출합니다. 식량이 모자라면 일터를 먼저 채웁니다. 훈련 한 번에 금화 2와 식량 2가 듭니다.</p>';
   html+='<h3>영지 법정</h3>';
@@ -6724,12 +7259,62 @@ function visitors(layer,visible){
  for(const z of world.politics.agents){
   if(z.b!==chosen||clock()<z.arrive)continue;
   if(!z.approach)continue;
-  const f=limit((clock()+acc-z.arrive)/Math.max(1,z.end-z.arrive-2.7),0,1);
-  const p=z.approach,lens=z.lens,at=lens.at(-1)*f;
-  let idx=0;while(idx<p.length-2&&lens[idx+1]<at)idx++;
-  const t=(at-lens[idx])/(lens[idx+1]-lens[idx]||1);
-  const [x,y]=p[idx],[u,v]=p[idx+1];if(visible(x+(u-x)*t,y+(v-y)*t,54,72))layer(y+(v-y)*t,()=>{inkAgent(z,x+(u-x)*t,y+(v-y)*t,f===1?1:u<x?-1:1,1.02,f<1);if(f===1)spyGesture(z,u,v,clock()+acc)})
+  const t=clock()+acc,pt=covertPosition(z,t);
+  if(visible(pt.x,pt.y,70,95))layer(pt.climb?1200:pt.y,()=>paintVisitor(z,pt,t))
+
  }
+}
+function covertPosition(z,time){
+ const points=z.approach,l=z.lens;
+ const progress=limit((time-z.arrive)/Math.max(1,z.end-z.arrive-2.7),0,1);
+ const at=l.at(-1)*progress;
+ let j=0;while(j<points.length-2&&l[j+1]<at)j++;
+ const a=points[j],b=points[j+1],k=(at-l[j])/(l[j+1]-l[j]||1);
+ const scale=z.entry==='climb'&&(j===z.step||j===z.step+1);
+ const climb=scale?smooth(0,1,j===z.step?k:1-k):0;
+ const x=tween(a[0],b[0],k),y=tween(a[1],b[1],k)-climb*(z.height||0);
+ const cover=z.entry==='cloak'&&at<l[z.step]+44;
+ return {x,y,climb,cover,progress,dir:progress===1?1:b[0]<a[0]?-1:1}
+}
+function travelerInCloak(z,p,t){
+ local(p.x,p.y,1.1,()=>{
+  c.scale(p.dir,1);
+  const a=sin(t*10+z.id);
+  line([-4,-10,-4+5*a,0],2.5);line([4,-10,4-5*a,0],2.5);
+  c.translate(0,-1.6*Math.abs(a));
+  path('M-8 -27L-12 -8L11 -7L6 -27ZM-7 -25V-36H7V-25Z',2,paper);
+  path('M-15 -32L-7 -40L2 -45L7 -39L15 -33Z',2,paper);
+  dot(5,-30,1.5);path('M-10 -27Q-22 -30 -20 -12L-8 -10ZM-19 -23L-10 -20',1.8,paper);
+  line([15,-30,16+a*4,0],2);line([3,-21,9,-17,15,-22],2.2)
+ })
+}
+function paintVisitor(z,p,t){
+ const {x,y,dir,climb,cover,progress}=p;
+ if(cover)return travelerInCloak(z,p,t);
+ if(climb>0){
+  const [u,v]=z.crest,h=z.height,step=sin(t*8);
+  line([u,v-h,u+6,v-h-5,u+10,v-h+1],2.2);
+  line([u+6,v-h-4,x+dir*7,y-19,x-dir*3,y+11],1.55);
+  local(x,y,1,()=>{
+   c.scale(dir,1);
+   path('M-6 -24L-12 -9L6 -6L7 -22ZM-10 -22Q-17 -39 3 -39L10 -26L3 -21Z',2,ink);
+   line([1,-30,7,-29],2,paper);
+   for(let j of [-1,1]){
+    line([-3,-18,5+j*5,-24,8,-31+j*5*step],2.7);
+    line([j*3,-9,6,-5+j*4*step,3,j*4*step],2.8)
+   }
+  });return
+ }
+ inkAgent(z,x,y,dir,1.02,progress<1);
+ if(progress===1)spyGesture(z,x,y,t)
+}
+let covertWatch=null;
+function trackVisitor(){
+ const z=covertWatch;
+ if(!z)return;
+ if(view||chosen!==z.b||!world.politics.agents.includes(z)){covertWatch=null;return}
+ director.last=performance.now();
+ const p=covertPosition(z,clock()+acc);zoom=2.8;cx=p.x;cy=p.y-28;bound()
 }
 
 ;
@@ -7931,6 +8516,10 @@ function shelterRows(){
 }
 function buildingRows(){
  let html='';
+ if(s.gap){
+  const f=s.gap;
+  html+=row(projectName(f.key),conflict(s.i)?'무너짐':f.paid?'수리 '+Math.floor(f.work*100)+'%':'수리 대기')+'<small>'+(f.paid?'쓴 비용　':'필요한 비용　')+costLine(repairCost(f))+'</small>'
+ }
  for(const f of Object.values(s.damage||{})){
   const amount=f.bill||(f.paid?[2,0,0]:repairCost(f));
   html+=row(projectName(f.key),!f.out?'화재　›':f.paid?'수리 '+Math.floor(f.work*100)+'%　›':'수리 대기　›','room'+f.key);
@@ -8156,6 +8745,7 @@ function duty(p){if(p.rescue)return p.rescue;if(postOf(p))return atPost(p)?jobs[
 function hud(){
  lightHUD();
  $('doors').hidden=!!view;
+ $('battleView').hidden=view||!conflict(chosen)?.war?.field;
  $('event').classList.toggle('quietTown',!view);
  $('watchRaid').hidden=view||!publicScene(s,clock()+acc);
  
@@ -8231,11 +8821,13 @@ function openPane(k,extra=''){
  name='일곱 마을 소식';
  t='<small>교역 '+world.trades+'회 · 동맹 '+world.pacts+'회 · 끝난 싸움 '+world.fights+'회 · 싸우지 않고 돌아온 횟수 '+(world.standoffs||0)+'회</small>';
  t+='<p>'+esc(SIM.WX[st.wx.type].n)+' · 수레나 군대를 누르면 목적지로 이동합니다.</p>';
+ t+=wide('fieldSample','공성전 미리 보기');
  for(const e of world.pending)t+=row(e.route.map(i=>villages[i]).join(' → '),(e.plan?.battle===false?'들판 습격':'출정 준비')+'　›','enter'+e.target);
  for(const r of world.roads.filter(r=>r.war||r.trip)){
   const z=r.war||r.trip,heading=(z.route||[z.a,z.b]).map(i=>villages[i]).join(' → ');
   const desc=r.war?campaignLabel(z):items[z.g]+' '+z.n+' · '+Math.ceil(z.end-s.t)+'초';
-  t+=row(heading,desc+'　›','enter'+z.b);
+  t+=row(heading,desc+'　›',(z.field?'battle':'enter')+z.b);
+  if(z.field)t+='<small>'+companies[z.a][0]+' · '+engines[z.field.engine]+(z.field.price.some(Boolean)?'　'+costLine(z.field.price):'')+'</small>';
   if(z.plan)t+=planDetails(z)
  }
  t+=wide('sundial','야간 기록')+wide('affairs','영지 정무 · 밀서와 판결')+'<h3>동맹과 통치</h3>';
@@ -8303,12 +8895,14 @@ function tap(x,y){
  let pt=[cx+(x-w/2)/sc/zoom,cy+(y-h/2)/sc/zoom],near=s.people.filter(p=>!p.station&&!atPost(p)&&!inChapel(p)&&!indoors(s,p)).map(p=>[p.id,dist(pt,[p.x,p.y-16])]).sort((a,b)=>a[1]-b[1])[0];
  const d=estate();
  for(const k of camps(s))if(dist(pt,offset(tentSite(s,k),0,-16))<32)return openPane('room',k);
+ if(conflict(chosen)?.war?.b===chosen&&conflict(chosen).war.field&&dist(pt,d.gate)<72)return command('battleView');
  if(dist(pt,offset(d.hall,0,-54))<70)return openPane('home','hall');
  for(const k of homeKeys(s))if(dist(pt,offset(site(k),0,-29))<36)return openPane('room',k);
  if(!darkAt(clock())&&leader(chosen).seat===chosen&&dist(pt,offset(stewardPosition(d),0,-25))<25)return openPane('home');
  if(dist(pt,offset(d.shrine,0,-30))<48)return openPane('room','chapel');
  const shop=shopHit(pt);if(shop)return openPane('room',shop);
  if(near&&near[1]<31)return openPane('bio',s.people.find(p=>p.id===near[0]))
+ if(conflict(chosen)?.war?.b===chosen&&conflict(chosen).war.field&&dist(pt,d.gate)<72)return command('battleView');
  if(dist(pt,offset(d.hall,0,-54))<74)return openPane('home','hall');
  if(dist(pt,d.touch)<48||dist(pt,d.gate)<34)return openPane('place','bridge');
  if(d.fields.some(f=>dist(pt,f)<63))return openPane('place','farm')
@@ -8316,6 +8910,18 @@ function tap(x,y){
  focus=-1;zoom=1;bound();hud()
 }
 function command(k){
+ if(fieldWatch)return fieldCommand(k);
+ if(k.startsWith('tail')){
+  const z=world.politics.agents.find(q=>q.id===+k.slice(4));
+  if(z){setView(false,z.b,false);covertWatch=z;trackVisitor();render()}
+  return
+ }
+ if(k==='fieldSample')return sampleSiege();
+ if(k.startsWith('battle')){
+  const i=k==='battleView'?chosen:Number(k.slice(6)),z=conflict(i)?.war;
+  if(z?.field){setView(false,z.b,false);return openField(z)}
+  return
+ }
  if(k==='insideHouse'){
   const weight=k=>s.damage?.[k]?-1:sleepersAt(s,k).reduce((n,p)=>n+(indoors(s,p)?20:1),0);
   return openPane('room',homeKeys(s).sort((a,b)=>weight(b)-weight(a))[0]||'hall')
@@ -8379,25 +8985,27 @@ function wire(){
   if(e.detail&&pressed!==b)return;
   if(b&&b.id!=='return')command(b.dataset.do||b.id)
  }
- $('hud').insertAdjacentHTML('beforeend','<nav id="doors" hidden>'+button('insideHouse',ic('home')+'집 안')+button('roomhall',ic('crown')+'성 안')+button('roomchapel','예배당')+button('workplaces','일터')+button('watchRaid','현장')+'</nav>');
- wireDirector();gestures();
- window.onresize=resize;window.onpagehide=save;document.onvisibilitychange=()=>{save();now=performance.now()};window.onkeydown=e=>{if(e.key==='Escape'){if(panelName)hide();else if(!view)setView(true)}}
+ $('hud').insertAdjacentHTML('beforeend','<nav id="doors" hidden>'+button('insideHouse',ic('home')+'집 안')+button('roomhall',ic('crown')+'성 안')+button('roomchapel','예배당')+button('workplaces','일터')+button('battleView','전장')+button('watchRaid','현장')+'</nav>');
+ wireField();wireDirector();gestures();
+ window.onresize=resize;window.onpagehide=save;document.onvisibilitychange=()=>{save();now=performance.now()};window.onkeydown=e=>{if(e.key==='Escape'){if(fieldWatch)return leaveField();if(panelName)hide();else if(!view)setView(true)}}
 }
 function loop(t){
  let elapsed=Math.min(.25,(t-now)/1000);if(elapsed<(view?.029:.039)){requestAnimationFrame(loop);return}
  now=t;let prev=s.t;
+ if(fieldWatch?.demo){drawField(elapsed);requestAnimationFrame(loop);return}
  const room=activeRoom();
  if(!paused&&(!panelName||room)&&!document.hidden){
  acc+=elapsed*speed;while(acc>=.1){animateTick();acc-=.1}
- if(t-lastSave>4200)save();
+ if(t-lastSave>4200&&prev!==s.t)save();
  }
+ if(fieldWatch){drawField();requestAnimationFrame(loop);return}
  if(room){
   director.last=t;
   if(!document.hidden)refreshRoom(room);
   requestAnimationFrame(loop);return
  }
  if(!panelName&&focus>=0)follow();
- directorUpdate(t);
+ if(covertWatch)trackVisitor();else directorUpdate(t);
  if(Math.floor(prev*2)!==Math.floor(s.t*2)||main.classList.contains('moonlit')!==(darkness(clock()+acc)>.78))hud()
  if(!panelName||trans||t<500)render();
  requestAnimationFrame(loop)

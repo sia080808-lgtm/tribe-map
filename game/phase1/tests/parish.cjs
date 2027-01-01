@@ -67,9 +67,14 @@ const {pathToFileURL}=require('node:url');
    await p.setViewportSize({width,height:width===568?320:390});
    await p.evaluate(()=>{
     hide();resize();hud();$('watchRaid').hidden=false;
-    for(const control of $('doors').children){
-     const rect=control.getBoundingClientRect();
-     if(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2)?.closest('button')!==control)throw Error(control.id);
+    for(const battle of [false,true]){
+     $('battleView').hidden=!battle;
+     for(const control of $('doors').children){
+      if(control.id==='battleView'&&!battle)continue;
+      const rect=control.getBoundingClientRect();
+      if(!rect.width&&battle&&['roomchapel','insideHouse'].includes(control.id))continue;
+      if(!rect.width||document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2)?.closest('button')!==control)throw Error(control.id);
+     }
     }
    })
   }

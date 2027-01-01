@@ -33,6 +33,7 @@ function battlePlace(z){
  return p?.walls===0?'성 밖에서 두 군대가 맞붙었다.':estates[z.b].entrance+'에서 싸움이 시작됐다.';
 }
 function campaignLabel(z){
+ if(z.field?.camp&&clock()>=z.field.start&&clock()<z.field.advance)return '포위 중';
  if(clock()>=z.arrive)return '싸우는 중';
  if(clock()>=z.reach)return z.plan?.a==='starve'?'포위 중':z.plan?.when==='night'?'밤을 기다리는 중':z.plan?.when==='dawn'?'새벽을 기다리는 중':'성 앞에서 대기 중';
  return '행군 중';

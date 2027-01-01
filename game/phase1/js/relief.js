@@ -87,7 +87,7 @@ function repairCost(f){
 }
 function constructionNeed(v){
  const cost=[0,0,0];
- for(const f of Object.values(v.damage||{}))if(!f.paid){
+ for(const f of [...Object.values(v.damage||{}),v.gap].filter(Boolean))if(!f.paid){
   const bill=repairCost(f);for(let i=0;i<3;i++)cost[i]+=bill[i]
  }
  return cost

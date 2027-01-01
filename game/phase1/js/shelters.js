@@ -36,6 +36,10 @@ function shelterRows(){
 }
 function buildingRows(){
  let html='';
+ if(s.gap){
+  const f=s.gap;
+  html+=row(projectName(f.key),conflict(s.i)?'무너짐':f.paid?'수리 '+Math.floor(f.work*100)+'%':'수리 대기')+'<small>'+(f.paid?'쓴 비용　':'필요한 비용　')+costLine(repairCost(f))+'</small>'
+ }
  for(const f of Object.values(s.damage||{})){
   const amount=f.bill||(f.paid?[2,0,0]:repairCost(f));
   html+=row(projectName(f.key),!f.out?'화재　›':f.paid?'수리 '+Math.floor(f.work*100)+'%　›':'수리 대기　›','room'+f.key);

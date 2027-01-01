@@ -36,7 +36,7 @@ function legislature(k){
   return [agentTitles[z.kind]+' '+esc(z.name),'<small>밀명 · '+villages[z.a]+' → '+villages[z.b]+' · 파견 당시 '+z.relation+'</small>'+
     '<p>'+z.cause+' · '+agentTypes[z.kind]+(z.kind==='scout'?'':' · '+who(z.b)[z.party])+'</p>'+
     row('활동비','금화 '+agentFees[z.kind])+row(clock()<z.arrive?'이동 중':'영지 잠입 중','결과까지 약 '+Math.ceil((z.end-clock())/8)+'개월')+
-    wide('enter'+z.b,'목적지에서 관찰하기','dark')+wide('spies'+z.a,'보낸 영지의 밀서')+wide('affairs','변경 정무')];
+    wide('tail'+z.id,'잠입 따라가기','dark')+wide('spies'+z.a,'보낸 영지의 밀서')+wide('affairs','변경 정무')];
  }
  const i=Number(k.slice(-1)),v=V(i),q=v.council,l=leader(i),d=who(i),vote=q.ballot;
  let html='<div class="benchTabs">'+[['rule','평의회'],['forces','경비·법정'],['spies','첩보']].map(([cmd,t])=>'<button data-do="'+cmd+i+'" class="'+(k===cmd+i?'selected':'')+'">'+t+'</button>').join('')+'</div>';
@@ -60,6 +60,7 @@ function legislature(k){
   html+='<h3>의사록과 계승</h3>'+journalRows(q.minutes.filter(e=>['평의회','권력 이양','내분'].includes(e.kind)).slice(0,6))
  }else if(k.startsWith('forces')){
   html+='<small>'+d[2]+' · '+(q.alarm>st.t?'비상 경계 '+remain(q.alarm):'평시 경계')+'</small>';
+  html+=row(companies[i][0],companies[i][1])+'<small>'+companies[i][2]+'</small>';
   html+=row('초소 근무',watchmen(v)+'명 · 배정 '+q.guards+'명')+row('훈련도 '+q.drill+' / 9','공격·수비 +'+drillBonus(v))+row('경계 수준 '+watchStrength(v)+' / 8','이번 분기 군비 '+(q.pay||0)+' 금화');
   html+='<p>경비병은 주민 중에서 차출합니다. 식량이 모자라면 일터를 먼저 채웁니다. 훈련 한 번에 금화 2와 식량 2가 듭니다.</p>';
   html+='<h3>영지 법정</h3>';
@@ -119,10 +120,60 @@ function visitors(layer,visible){
  for(const z of world.politics.agents){
   if(z.b!==chosen||clock()<z.arrive)continue;
   if(!z.approach)continue;
-  const f=limit((clock()+acc-z.arrive)/Math.max(1,z.end-z.arrive-2.7),0,1);
-  const p=z.approach,lens=z.lens,at=lens.at(-1)*f;
-  let idx=0;while(idx<p.length-2&&lens[idx+1]<at)idx++;
-  const t=(at-lens[idx])/(lens[idx+1]-lens[idx]||1);
-  const [x,y]=p[idx],[u,v]=p[idx+1];if(visible(x+(u-x)*t,y+(v-y)*t,54,72))layer(y+(v-y)*t,()=>{inkAgent(z,x+(u-x)*t,y+(v-y)*t,f===1?1:u<x?-1:1,1.02,f<1);if(f===1)spyGesture(z,u,v,clock()+acc)})
+  const t=clock()+acc,pt=covertPosition(z,t);
+  if(visible(pt.x,pt.y,70,95))layer(pt.climb?1200:pt.y,()=>paintVisitor(z,pt,t))
+
  }
+}
+function covertPosition(z,time){
+ const points=z.approach,l=z.lens;
+ const progress=limit((time-z.arrive)/Math.max(1,z.end-z.arrive-2.7),0,1);
+ const at=l.at(-1)*progress;
+ let j=0;while(j<points.length-2&&l[j+1]<at)j++;
+ const a=points[j],b=points[j+1],k=(at-l[j])/(l[j+1]-l[j]||1);
+ const scale=z.entry==='climb'&&(j===z.step||j===z.step+1);
+ const climb=scale?smooth(0,1,j===z.step?k:1-k):0;
+ const x=tween(a[0],b[0],k),y=tween(a[1],b[1],k)-climb*(z.height||0);
+ const cover=z.entry==='cloak'&&at<l[z.step]+44;
+ return {x,y,climb,cover,progress,dir:progress===1?1:b[0]<a[0]?-1:1}
+}
+function travelerInCloak(z,p,t){
+ local(p.x,p.y,1.1,()=>{
+  c.scale(p.dir,1);
+  const a=sin(t*10+z.id);
+  line([-4,-10,-4+5*a,0],2.5);line([4,-10,4-5*a,0],2.5);
+  c.translate(0,-1.6*Math.abs(a));
+  path('M-8 -27L-12 -8L11 -7L6 -27ZM-7 -25V-36H7V-25Z',2,paper);
+  path('M-15 -32L-7 -40L2 -45L7 -39L15 -33Z',2,paper);
+  dot(5,-30,1.5);path('M-10 -27Q-22 -30 -20 -12L-8 -10ZM-19 -23L-10 -20',1.8,paper);
+  line([15,-30,16+a*4,0],2);line([3,-21,9,-17,15,-22],2.2)
+ })
+}
+function paintVisitor(z,p,t){
+ const {x,y,dir,climb,cover,progress}=p;
+ if(cover)return travelerInCloak(z,p,t);
+ if(climb>0){
+  const [u,v]=z.crest,h=z.height,step=sin(t*8);
+  line([u,v-h,u+6,v-h-5,u+10,v-h+1],2.2);
+  line([u+6,v-h-4,x+dir*7,y-19,x-dir*3,y+11],1.55);
+  local(x,y,1,()=>{
+   c.scale(dir,1);
+   path('M-6 -24L-12 -9L6 -6L7 -22ZM-10 -22Q-17 -39 3 -39L10 -26L3 -21Z',2,ink);
+   line([1,-30,7,-29],2,paper);
+   for(let j of [-1,1]){
+    line([-3,-18,5+j*5,-24,8,-31+j*5*step],2.7);
+    line([j*3,-9,6,-5+j*4*step,3,j*4*step],2.8)
+   }
+  });return
+ }
+ inkAgent(z,x,y,dir,1.02,progress<1);
+ if(progress===1)spyGesture(z,x,y,t)
+}
+let covertWatch=null;
+function trackVisitor(){
+ const z=covertWatch;
+ if(!z)return;
+ if(view||chosen!==z.b||!world.politics.agents.includes(z)){covertWatch=null;return}
+ director.last=performance.now();
+ const p=covertPosition(z,clock()+acc);zoom=2.8;cx=p.x;cy=p.y-28;bound()
 }

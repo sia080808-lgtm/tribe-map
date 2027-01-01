@@ -113,14 +113,19 @@ function localRender(factor){
  if(visible(...d.hall,175,180)&&part?.beat.who!=='lord'&&!darkAt(s.t)&&!keepSchedule(s.t)&&leader(chosen).seat===chosen)layer(d.hall[1]+27,()=>local(...stewardPosition(d),1.05,()=>lordFigure(armsOf(chosen),s.t)));
  visitors(layer,visible);incidentArt(d,layer,visible);
  // One fight per town. Use the original gate duel only when its location matches.
+ const expeditionNow=conflict(chosen)?.war;
+ const last=visualWorld===world?routs.get(chosen)?.z:null;
+ const siegeNow=expeditionNow?.b===chosen&&expeditionNow.field&&s.t+acc>=expeditionNow.field.start?expeditionNow:last?.field&&s.t+acc-last.end<4?last:null;
+ if(siegeNow)frontier(d,siegeNow,layer,visible);
  const gateDuel=part?.beat.k==='melee'&&part.beat.at==='gate'&&part.ph==='fight';
  const retreat=part?.ph==='end'&&part.beat.k==='rout'&&routs.get(chosen)?.plan?.gate==='main'&&routs.get(chosen).plan.walls;
- const battle=(!part||gateDuel||retreat)&&sceneLevel(chosen,d.gate,factor)===2?gateStage(d):null;
+ const battle=!siegeNow&&(!part||gateDuel||retreat)&&sceneLevel(chosen,d.gate,factor)===2?gateStage(d):null;
  const mix=smooth(1.6,1.81,zoom);
- stageActors(d,part,layer,factor,mix,battle);
+ if(!siegeNow)stageActors(d,part,layer,factor,mix,battle);
  for(const p of figures()){
   if(!visible(p.x,p.y-24,72,58))continue;
   if(part?.family&&focus!==p.id&&(part.a?.uid===p.uid||part.b?.uid===p.uid))continue;
+  if(siegeNow&&p.job===8&&dist([p.x,p.y],d.gate)<105&&p.id!==focus)continue;
   const near=battle?.active&&dist([p.x,p.y],d.gate)<102;
   if(near&&mix===1&&p.job===8&&p.id!==focus)continue;
   layer(p.y,()=>{c.save();if(near&&p.id!==focus)c.globalAlpha*=1-(p.job===8?1:.69)*mix;villager(p);c.restore()})

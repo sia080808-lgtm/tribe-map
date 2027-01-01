@@ -74,7 +74,7 @@ function queueWalls(d,layer,visible){
  if(stone)for(const [j,run] of d.walls.entries()){
   const A=run.at(-1),B=d.walls[(j+1)%d.walls.length][0];
   const mainGate=dist(A,d.gate)<57;
-  if(Math.abs(A[0]-B[0])<38||d.i===5)continue;
+  if(mainGate&&s.gap||Math.abs(A[0]-B[0])<38||d.i===5)continue;
   const [[x,y],[u,v]]=A[0]<B[0]?[A,B]:[B,A],m=(x+u)/2,h=(y+v)/2;
   if(!visible(m,h,Math.abs(x-u)/2+66,Math.abs(y-v)/2+120))continue;
   const lift=mainGate?12:0;
@@ -85,13 +85,24 @@ function queueWalls(d,layer,visible){
    if(mainGate)standard(armsOf(chosen),m,crest,.75,s.t)
   })
  }
+ if(s.gap&&visible(...d.gate,95,92)){
+  const pt=front(d,0,40);
+  layer(d.gate[1]+87,()=>{
+   for(let j=0;j<9;j++){
+    const [x,y]=front(d,11*sin(j*4),j*8-30);
+    local(x,y,1,()=>{c.rotate(j*.52);path('M-7 -4L2 -7L8 -2L6 4L-6 4Z',1.7,paper)})
+   }
+   if(s.gap.work>0)local(...pt,1,()=>path('M-18 0V-36H17V0M-18 -4L17 -35M-18 -25H17',2))
+  })
+ }
  const closest=watchPost(d);
  for(const run of d.walls)for(const [idx,pt] of run.entries()){
   const end=idx===0||idx===run.length-1,gate=dist(pt,d.gate)<57,watch=pt===closest&&s.b.tower;
   if((end||stone)&&visible(...pt,66,136)){
    const depth=Math.max(pt[1],...run.filter((_,i)=>Math.abs(idx-i)===1).map(a=>(a[1]+pt[1])/2));
    layer(depth+1,()=>{
-    if(end||chosen===6)wallPost(...pt,gate,stone,watch);
+    if(gate&&s.gap&&dist(pt,front(d,0,40))<25)local(...pt,.64,fallenFrame);
+    else if(end||chosen===6)wallPost(...pt,gate,stone,watch);
     else if(stone)local(...pt,1,()=>path('M-6 2L-6 -30L5 -30L6 2ZM-6 -26H6',1.5,paper));
     if(watch)flag(...offset(pt,0,-76),s.t,.78)
    },true)

@@ -38,6 +38,10 @@ function planMission(v){
     kind='fund';score+=4+(friendly&&dispute?3:0);cause=risk||(u.feud>clock()?'마을 분쟁':rivalry?'정적 견제':'상권 확보');
    }else continue;
   }
+  // When the target has walls but a siege train is out of reach, prefer
+  // an existing covert opportunity. Never bypass the intelligence or truce checks.
+  const outmatched=(u.b.wall||u.b.fence)&&!u.gap&&(v.wood<8||v.stone<4||v.gold<11);
+  if(outmatched&&rivalry)score+=kind==='strike'?5:kind==='fund'?3:1;
   if(v.gold<agentFees[kind]+5)continue;
   const power=t.anger.map((n,k)=>n/10+(k===1&&friendly?4:0)+(k===2&&rivalry?4:0)+rollCourt()*3);
   options.push({a,b,road:road.id,kind,cause,relation,score,party:link?.party??power.indexOf(Math.max(...power))})
@@ -97,7 +101,7 @@ function resolveAgent(z){
  }
  const linked=sourceLink(a,b);
  const night=darkAt(clock())?(watchStrength(u)<2?-.09:.07):0;
- const risk=limit(night+({scout:.09,fund:.19,strike:.34})[kind]+watchStrength(u)*.066-(linked?.09:0)-(a===3&&v.wood>=8?.10:0)-(l.v.ji-5)*.015,.04,.88);
+ const risk=limit((z.entry==='climb'?(u.b.tower?.08:-.06):z.entry==='cloak'?(linked?-.06:.03):0)+night+({scout:.09,fund:.19,strike:.34})[kind]+watchStrength(u)*.066-(linked?.09:0)-(a===3&&v.wood>=8?.10:0)-(l.v.ji-5)*.015,.04,.88);
  if(rollCourt()<risk){detain(z,agentTypes[kind]);return}
  if(kind==='scout'){
   const text='금화 '+u.gold+' · 경비 '+watchmen(u)+'명 · '+successionLabel(m);

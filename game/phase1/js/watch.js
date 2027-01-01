@@ -25,9 +25,14 @@ function setWatch(){
 }
 function planApproach(z){
  const d=estates[z.b],nav=paths(d),start=nav.snap(d.exit);
- z.approach=[start,...nav.pathFrom(start,offset(d.hall,0,38))];
+ z.approach=z.kind==='strike'?secretWay(z,d,nav,start):[start,...nav.pathFrom(start,offset(d.hall,0,38))];
+ if(z.entry)z.end=Math.max(z.end,z.arrive+12);
  z.lens=[0];
  for(let j=1;j<z.approach.length;j++)z.lens.push(z.lens[j-1]+dist(z.approach[j-1],z.approach[j]));
+ if(z.entry){
+  const delay=z.entry==='climb'?150:74;
+  for(let j=z.step+1;j<z.lens.length;j++)z.lens[j]+=delay*(z.entry==='climb'&&j===z.step+1?.5:1)
+ }
  if(z.kind==='strike'&&!darkAt(z.end))z.end+=((32-dayTime(z.end))+dayLength)%dayLength
 }
 function nightRand(){

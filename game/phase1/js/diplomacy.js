@@ -18,7 +18,7 @@ function villageInput(v){
   return {people:n,foodMonths:v.food*3/n,order:v.order,silver:v.gold*10,
     attack:nArmy(v)+drillBonus(v)+3.5+(working(v,'forge')?2:0)+(stock(v,1)>0?2:0)+(stock(v,2)>0?2:0),
     defense:atVillage(v.i,()=>defense(null)),
-    fort:(b.fence?1:0)+(b.wall?2:0)+(b.tower?1:0),
+    fort:v.gap?0:(b.fence?1:0)+(b.wall?2:0)+(b.tower?1:0),
     market:working(v,'market'),shrine:1,granary:working(v,'barn'),mill:working(v,'mill'),hungry:v.hunger>0};
 }
 function advanceMonth(){
@@ -128,5 +128,11 @@ function decodeGame(raw){
   if(!engine.ext||engine.world!=='seven'||engine.t!==Math.floor(data.world.v[0].t/8)||
      data.world.lastId>=engine.nextEv)return null;
   world=data.world;st=engine;st.plans=true;chosen=data.chosen;s=V(chosen);restoreEstates();adaptNames();refreshLimits();polityInit();setWatch();for(const v of world.v){initFamilies(v);if(v.damage&&!v.relief)reliefPlan(v,true)}
+  // Existing expeditions keep their price, strength and settlement date.
+  for(const r of world.roads)if(r.war&&!r.war.field){
+   const z=r.war,b=V(z.b).b,wall=z.plan?.walls===0?0:b.wall?2:b.fence?1:0;
+   z.field={wall,engine:'foot',price:[0,0,0],start:z.reach-6,end:z.end,
+    advance:z.end-15,camp:false,sortie:0,strikes:[],hits:0,breach:0,supplied:true}
+  }
   return data;
 }

@@ -21,7 +21,7 @@ function shield(i,x,y,z,dark=false){
 }
 function standard(i,x,y,z,t,battle=false){
  local(x,y,z*1.12,()=>{line([0,0,.7,-43],2.1);dot(0,-44,2.1);
- const motion=clock()+acc,wind=gust(motion);
+ const motion=t??clock()+acc,wind=gust(motion);
  // Luff briefly at a wind reversal, with the device facing the reader.
  const sign=wind<0?-1:1;
  c.scale(sign*(.18+.82*smooth(0,.21,Math.abs(wind))),.97);

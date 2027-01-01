@@ -7,6 +7,7 @@ function wireDirector(){
  director.last=performance.now();
  window.addEventListener('pointerdown',e=>{
   director.held.add(e.pointerId);
+  if(!e.target.closest("#speed,#pause"))covertWatch=null;
   director.intercept=director.origin&&e.target===canvas?e.pointerId:null;
   if(!e.target.closest('#directorOff'))stopDirector();
  },true);
@@ -35,7 +36,12 @@ function updateCaption(){
  if(!panelName&&!bare&&!view&&(zoom>=1.6||director.origin)){
   const part=currentScene(),pt=part&&(part.pt||scenePlaces(estate())[part.beat.at]);
   const onScreen=pt&&Math.abs(pt[0]-cx)*sc*zoom<w/2&&Math.abs(pt[1]-cy-20)*sc*zoom<h/2;
-  if(part?.action)line='';
+  const z=conflict(chosen)?.war;
+  if(covertWatch){
+   const p=covertPosition(covertWatch,clock()+acc);
+   line=clock()<covertWatch.arrive?'아직 마을에 도착하지 않았어요.':p.cover?'짐꾼으로 변장해 문을 지나가요.':p.climb?'줄을 잡고 담을 넘어요.':p.progress===1?'성 안에 도착했어요.':'들키지 않게 이동해요.'
+  }else if(z?.b===chosen&&z.field&&clock()+acc>=z.field.start&&(director.origin||dist([cx,cy],estate().gate)<420))line=lineOfBattle(z,clock()+acc).line;
+  else if(part?.action)line='';
   else if(performance.now()<director.until)line=director.intro;
   else if(part&&(onScreen||director.origin))line=part.beat.say;
   else if(!part&&director.shot?.spot?.k==='brewing'){
@@ -82,6 +88,8 @@ function shotTown(spot){
 }
 function shotPoint(spot,part){
  const d=estate(),places=scenePlaces(d);
+ const z=conflict(chosen)?.war;
+ if(z?.field&&z.b===chosen&&clock()+acc>=z.field.start)return front(d,dist(d.gate,d.exit)*.36);
  if(part)return part.pt||places[part.beat.at]||places.square;
  if(spot.k==='brewing')return places[warningSite(stageHint(d)?.k||spot.what)];
  if(spot.k==='works'&&s.build)return [s.build.x,s.build.y];
@@ -143,7 +151,7 @@ function directorUpdate(t){
  }
  const done=shot?.played&&(!part||(!part.action&&(shot.war!=null?part.war!==shot.war:part.event!==shot.event)));
  const waiting=shot?.spot?.k==='war'&&liveWar(shot.spot.war);
- if(!shot||age>=40000||(!waiting&&(done||(!shot.played&&age>=10000&&(!shot.spot||!part))))){
+ if(!shot||age>=40000&&!waiting||(!waiting&&(done||(!shot.played&&age>=10000&&(!shot.spot||!part))))){
   if(shot?.spot)D.recent.set(spotKey(shot.spot),t+55000);
   if(shot?.terms)D.recent.set('peace/'+chosen,t+55000);
   beginShot(t);shot=D.shot;part=currentScene()

@@ -177,3 +177,18 @@
 #main.narrow #doors button{padding:0 .5em}
 #main.tiny #doors button{min-width:3em;padding:0 .15em}
 #main #doors:has(#watchRaid:not([hidden])) svg,#main.narrow #doors svg,#main.tiny #doors svg{display:none}
+#fieldView{position:absolute;inset:0;z-index:40;display:grid;grid-template-rows:var(--bar) minmax(0,1fr) var(--bar);background:var(--sheet);color:var(--stroke);font-size:var(--fs);pointer-events:auto}
+#fieldView[hidden],#fieldView button[hidden]{display:none}
+#fieldView header,#fieldView footer{margin:0 3%;display:flex;align-items:center;gap:1em}
+#fieldView header{border-bottom:1px solid var(--rule)}
+#fieldView footer{border-top:1px solid var(--rule)}
+#fieldView #fieldCanvas{position:static;display:block;width:100%;height:100%}
+#fieldView button{font-size:inherit;height:100%;padding:0 .45em;color:inherit}
+#fieldView #fieldDay{position:absolute;left:50%;transform:translateX(-50%);color:var(--muted)}
+#fieldR{margin-left:auto;color:var(--red)}
+#fieldText{flex:1}
+#fieldView svg{width:1.35em;height:1.35em}
+#main #doors #battleView{color:var(--red)}
+#main #doors:has(#battleView:not([hidden])) svg{display:none}
+#main.narrow #doors:has(#battleView:not([hidden])) #roomchapel{display:none}
+#main.tiny #doors:has(#battleView:not([hidden])) #insideHouse{display:none}
