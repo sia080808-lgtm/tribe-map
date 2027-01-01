@@ -12,9 +12,10 @@ function kinRow(label,id){
 function roomShelf(key){
  const left='<canvas id="roomPlate" width="880" height="448" data-key="'+key+'"></canvas>'+
   '<nav><button data-do="previousRoom" aria-label="이전 집">‹</button><span id="roomLine"></span><button data-do="nextRoom" aria-label="다음 집">›</button></nav>';
- return [key==='hall'?villages[chosen]+' · '+estate().name:key==='chapel'?villages[chosen]+' · 예배당':homeName(key),bookSpread(left,'<div id="roomList"></div>')]
+ return [roomNames[key]?villages[chosen]+' · '+roomNames[key]:key==='hall'?villages[chosen]+' · '+estate().name:key==='chapel'?villages[chosen]+' · 예배당':homeName(key),bookSpread(left,'<div id="roomList"></div>')]
 }
 function roomRoster(key,life){
+ if(life.shop)return workshopList(life);
  if(key==='chapel')return chapelRoster(life);
  const hall=key==='hall',family=life.group;
  const chief=leader(chosen),present=chief.seat===chosen;
@@ -61,7 +62,7 @@ function personalPage(p){
   '<div class="triptych"><span>'+(age<12?'아이 옷':p.sex==='여'?veils[z.women]:doublets[z.men])+'</span><span>'+bladeNames[z.blade]+'</span><span>'+jewelNames[z.jewel]+'</span></div>'+
   '<p>'+p.sex+' · '+age+'세　'+traits[p.trait]+' · '+duty(p)+'</p>'+
   '<small>가문 '+p.generation+'대　금화 '+p.coins+'닢　'+(standing(p)>=53?'이웃의 신뢰가 두터워요.':standing(p)>=34?'이웃에 잘 알려져 있어요.':'아직 친한 이웃이 적어요.')+'</small>'+
-  '<div class="bookNav">'+wide('room'+p.house,'사는 집')+wide('watch'+p.id,'따라가기')+'</div>';
+  '<div class="bookNav">'+wide('room'+p.house,'사는 집')+(postOf(p)?wide('room'+postOf(p),'일터'):wide('watch'+p.id,'따라가기'))+'</div>';
  const children=world.v.flatMap(v=>v.people).filter(q=>q.parents.includes(p.uid));
  const siblings=s.people.filter(q=>q!==p&&q.parents.some(id=>p.parents.includes(id)));
  let family=p.parents.map(id=>kinRow('부모',id)).join('')+kinRow('배우자',p.spouse)+

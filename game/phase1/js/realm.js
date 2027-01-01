@@ -33,7 +33,7 @@ const involved=(r,i)=>r.a===i||r.b===i,partner=(r,i)=>r.a===i?r.b:r.a;
 const conflict=i=>world.roads.find(r=>r.war&&involved(r.war,i));
 const allies=i=>world.bonds.filter(r=>involved(r,i)).map(r=>partner(r,i));
 const price=[3,4,4,3,3,3,3,2],bundle=[7,2,2,6,3,3,6,3];
-const freePeople=v=>v.people.filter(p=>p.child<=v.t&&!p.mission&&!p.rescue&&![7,10].includes(p.job));
+const freePeople=v=>v.people.filter(p=>p.child<=v.t&&!p.mission&&!p.rescue&&![7,10].includes(p.job)).sort((a,b)=>Number(!!postOf(a))-Number(!!postOf(b)));
 function surplus(v,g){
  let keep=g===0?Math.ceil(count(v)*(activeLaw(v,"bread")?2.4:1.85)):g===3||g===6?4:g===7?1:0;
  return stock(v,g)-keep>=bundle[g]

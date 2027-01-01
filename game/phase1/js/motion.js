@@ -20,7 +20,7 @@ function interpolate(p){
 function figures(){
  const list=[];
  for(const person of s.people){
-  if(person.rescue||person.station||inChapel(person)||indoors(s,person))continue;
+  if(person.rescue||person.station||atPost(person)||inChapel(person)||indoors(s,person))continue;
   const p=interpolate(person);
   // At map scale a party on one spot shares an outline. Keep the followed actor visible.
   if(zoom<1.4&&p.id!==focus&&p.job!==8&&list.some(a=>Math.abs(a.x-p.x)<10&&Math.abs(a.y-p.y)<11))continue;

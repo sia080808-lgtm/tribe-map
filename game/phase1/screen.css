@@ -175,5 +175,5 @@
 #main #doors button{font-size:1.03em;font-weight:600;padding:0 .5em}
 #main #doors #watchRaid{color:var(--red)}
 #main.narrow #doors button{padding:0 .5em}
-#main.tiny #doors button{min-width:3.4em;padding:0 .24em}
-#main #doors:has(#watchRaid:not([hidden])) svg,#main.tiny #doors svg{display:none}
+#main.tiny #doors button{min-width:3em;padding:0 .15em}
+#main #doors:has(#watchRaid:not([hidden])) svg,#main.narrow #doors svg,#main.tiny #doors svg{display:none}

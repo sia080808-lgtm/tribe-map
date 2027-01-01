@@ -89,6 +89,7 @@ function councilScene(t){
  return result('write','서기가 오늘의 일을 장부에 적어요.')
 }
 function roomLife(key,t){
+ if(trades[key])return workshopLife(key,t);
  if(key==='chapel')return chapelLife(t);
  const group=occupants(s,key);
  if(key==='hall')group.push(...s.people.filter(p=>s.damage?.[p.house]&&returned(p)));
@@ -303,7 +304,7 @@ function roomText(el,value){if(el.textContent!==value)el.textContent=value}
 function flipRoom(dir){
  const key=activeRoom()?.dataset.key;
  if(!key)return;
- const keys=['hall',...homeKeys(s),'chapel'];
+ const keys=trades[key]&&!s.b[key]?shops:['hall',...homeKeys(s),'chapel',...shops.filter(k=>s.b[k])];
  openPane('room',keys[(keys.indexOf(key)+dir+keys.length)%keys.length])
 }
 function roomMemberArt(){
@@ -314,7 +315,7 @@ function roomMemberArt(){
 }
 function updateRoomList(el,life,t){
  const l=leader(chosen);
- const signature=[s.styles.wave,s.lodging,s.abandoned[life.key],!!s.damage?.[life.key],...life.group.map(p=>p.uid+'/'+p.id+'/'+ageOf(p)),holder(chosen),l.gen,l.seat,Math.floor(l.age),Math.floor(l.heir?.age)].join('|');
+ const signature=[life.demo,life.worker?.house,s.styles.wave,s.lodging,s.abandoned[life.key],!!s.damage?.[life.key],...life.group.map(p=>p.uid+'/'+p.id+'/'+ageOf(p)),holder(chosen),l.gen,l.seat,Math.floor(l.age),Math.floor(l.heir?.age)].join('|');
  if(el.members!==signature){
   // Do not replace an active touch target just as a birth or departure occurs.
   if(director.held.size&&el.members)return;
@@ -326,6 +327,7 @@ function updateRoomList(el,life,t){
   const label=$('duty'+p.id);
   if(label)roomText(label,indoors(s,p)?roomDuty(s,p,t):duty(p))
  }
+ if(life.shop)updateWorkshop(life);
  if(life.key==='chapel'){
   roomText($('priestState'),life.priest);
   roomText($('wardenState'),life.warden);
@@ -355,5 +357,5 @@ function refreshRoom(el,force=false){
  }
  roomText($('roomLine'),life.line);
  updateRoomList(el,life,t);
- sketch(el,()=>key==='hall'?keepInterior(t,life):key==='chapel'?chapelPlate(t,life):housePlate(key,t,life))
+ sketch(el,()=>life.shop?workshopPlate(t,life):key==='hall'?keepInterior(t,life):key==='chapel'?chapelPlate(t,life):housePlate(key,t,life))
 }

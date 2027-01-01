@@ -130,7 +130,7 @@ function localRender(factor){
  for(let i=0;i<190;i++){let x=(i*71.42+sin(i*31)*7+sin(s.t+i)*15)%W,y=(i*i*71.37+s.t*29)%H;if(visible(x,y,3,3)){c.globalAlpha=.3;dot(x,y,1.9,'#797e82')}}
  c.globalAlpha=1}
  twilight(false,visible);
- if(focus>=0){let p=s.people.find(p=>p.id===focus);if(p&&!p.station){p=inChapel(p)?{...p,x:d.shrine[0],y:d.shrine[1]-25}:indoors(s,p)?{...p,x:doorOf(s,p)[0],y:doorOf(s,p)[1]-25}:interpolate(p);c.textAlign='center';c.font='21px Book';c.fillStyle=paper;c.fillRect(p.x-101,p.y-85,202,32);c.fillStyle=ink;c.fillText(p.name+' · '+duty(p),p.x,p.y-62,196)}}
+ if(focus>=0){let p=s.people.find(p=>p.id===focus);if(p&&!p.station){p=atPost(p)?{...p,x:shopSite(s,postOf(p))[0],y:shopSite(s,postOf(p))[1]-25}:inChapel(p)?{...p,x:d.shrine[0],y:d.shrine[1]-25}:indoors(s,p)?{...p,x:doorOf(s,p)[0],y:doorOf(s,p)[1]-25}:interpolate(p);c.textAlign='center';c.font='21px Book';c.fillStyle=paper;c.fillRect(p.x-101,p.y-85,202,32);c.fillStyle=ink;c.fillText(p.name+' · '+duty(p),p.x,p.y-62,196)}}
 }
 function bound(){cx=limit(cx,W/(2*zoom),W-W/(2*zoom));cy=limit(cy,H/(2*zoom),H-H/(2*zoom))}
 function resize(){

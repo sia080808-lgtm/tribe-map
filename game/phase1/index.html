@@ -221,8 +221,8 @@ small{font-size:.82em;color:#695e51;line-height:1.65}
 #main #doors button{font-size:1.03em;font-weight:600;padding:0 .5em}
 #main #doors #watchRaid{color:var(--red)}
 #main.narrow #doors button{padding:0 .5em}
-#main.tiny #doors button{min-width:3.4em;padding:0 .24em}
-#main #doors:has(#watchRaid:not([hidden])) svg,#main.tiny #doors svg{display:none}
+#main.tiny #doors button{min-width:3em;padding:0 .15em}
+#main #doors:has(#watchRaid:not([hidden])) svg,#main.narrow #doors svg,#main.tiny #doors svg{display:none}
 </style><main id=main><canvas id=land></canvas><div id=hud><button id=crest title="게임 방법"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="20"/><path d="M16 16l32 32M48 16L16 48M32 1L37 27L60 32L37 37L32 63L27 37L4 32L27 27Z" fill="#fcf7ef"/><path d="M32 1L32 32L27 27Z M60 32L32 32L37 27Z M32 63V32L37 37Z M4 32H32L27 37Z" fill="currentColor"/><circle cx="32" cy="32" r="2.6" fill="#fcf7ef"/></svg><div><span class="regionName"></span><strong>웨일스 변경</strong></div></button>
 
 <div id=date></div><div id=stats></div><div id=tools></div><div id=event></div><div id=tempo></div>
@@ -2278,7 +2278,7 @@ function campaignLabel(z){
 }
 
 ;
-const seasons=['봄','여름','가을','겨울'], jobs=['농사','벌목','채석','사냥','건축','장사','기록','예배','경비','휴식','다툼','놀이','장작 패기','원정','특산물 생산','귀가'];
+const seasons=['봄','여름','가을','겨울'], jobs=['농사','벌목','채석','사냥','건축','장사','기록','예배','경비','휴식','다툼','놀이','장작 패기','원정','특산물 생산','귀가','칼 만들기','밀 빻기','곡식 정리','장사','망루 경비'];
 const techs=[[5,'강철 끌','사냥과 채석 수확이 1 늘어난다.'],[12,'물길 내기','농사 한 번당 씨앗을 1 더 심는다.'],[23,'수차','방앗간을 지을 수 있다.'],[36,'석공술','돌 성벽을 쌓을 수 있다.'],[56,'숯가마','벌목과 경비대의 힘이 늘어난다.'],[88,'양피지 필사','서기가 더 빨리 기록한다.']];
 const buildings={
  h1:['민가',605,427,0,0,0],h2:['민가',698,546,0,0,0],h3:['민가',871,572,0,0,0],
@@ -2337,7 +2337,6 @@ function assign(p){
  else if(f===2&&s.crops>0&&num(0)<Math.ceil(n*.38)){j=0}
  else if(num(3)<(risk||f===3?Math.ceil(n*.28):Math.max(1,Math.floor(n*.12)))){j=3;pt=around(d.hunt,117,48)}
  else if(s.build&&num(4)<Math.min(3,Math.ceil(n/6))){j=4;p.task=s.build.key;pt=[s.build.x+random()*60-30,s.build.y+15]}
- else if(working(s,'book')&&num(6)<1){j=6;pt=offset(d.book,9,22)}
  else if([1,2,4,5].includes(s.i)&&num(14)<1&&stock(s,s.i)<18){j=14;pt=d.work.slice()}
  else if(num(1)<Math.ceil(n*.13)&&(s.wood<35||s.wood<s.stone)){j=1;pt=around(d.wood,93,49)}
  else if(num(2)<Math.ceil(n*.11)&&s.stone<40){j=2;pt=around(d.ore,88,43)}
@@ -2365,7 +2364,6 @@ function complete(p){
  if(z.done>=z.need){b[z.key]=1;delete s.abandoned[z.key];delete s.emptySince[z.key];s.build=null;s.order+=4;let title=buildings[z.key][0];add(title+' 완공'+(z.key[0]==='h'?' · 이제 '+cap()+'명까지 살 수 있다.':' · '+effects[z.key]),'건축')}
  }
  if(j===14)change(s,s.i,2);
- if(j===6&&working(s,"book")){learn(know(5)?2:1);p.notes=(p.notes||0)+1}
  if(j===12)s.wood++;
  s.food=Math.min(s.food,Math.max(pop()*3,working(s,'barn')?155:62));s.wood=Math.min(s.wood,70);s.stone=Math.min(s.stone,65);s.order=limit(s.order,0,100);
  assign(p)
@@ -2449,9 +2447,10 @@ function tick(){
  if(s.pray&&(s.t-s.pray.at>38||s.pray.ask==='rain'&&season()!==1||s.pray.ask==='peace'&&!s.feud&&s.order>57))s.pray=null;
  if(s.serviceAt&&s.serviceAt<=s.t)gatherForService();
  const daytime=dayTime(s.t);
+ if(Number.isInteger(s.t))assignShifts(daytime);
  if(!curfew(s.t)&&Math.floor(s.t*10)%10===0)plan();
  for(let p of s.people){
- if(p.rescue||p.station||watchTick(p,daytime))continue;
+ if(p.rescue||p.station||shiftTick(p,daytime)||watchTick(p,daytime))continue;
  if(p.phase===1){
  if(s.t<p.until&&!(p.job===10&&!s.feud)&&!(p.job===8&&!s.raid&&p.until>s.t+7))continue;
  if([0,1,2,3,5].includes(p.job)){p.phase=2;walkTo(p,p.job===5?offset(estate().market,0,20):offset(s.b.barn?estate().barn:estate().square,random()*46-23,s.b.barn?20:0))}
@@ -2461,7 +2460,7 @@ function tick(){
  let d=Math.hypot(x-p.x,y-p.y),v=(p.job===15?10.4:p.job===8||p.job===7?9.4:p.job===5?7:8.1)+(p.id%5)*.4;
  if(d<=v){p.x=x;p.y=y;p.path.shift();if(p.path.length)continue;if(p.mission){p.station=true;continue}
  if(p.phase===2)complete(p);
- else{p.phase=1;if(p.job===15)p.homeSince=s.t;if(p.job===7)p.pewSince=s.t;p.until=p.job===7?s.ritual:p.job===10?s.feud:p.job===8&&s.raid?s.raid.at+21:s.t+(p.job===6?6:p.job===8?2.4:1.85)+random()*1.25}}
+ else{p.phase=1;if(postOf(p)){clockIn(p);continue}if(p.job===15)p.homeSince=s.t;if(p.job===7)p.pewSince=s.t;p.until=p.job===7?s.ritual:p.job===10?s.feud:p.job===8&&s.raid?s.raid.at+21:s.t+(p.job===6?6:p.job===8?2.4:1.85)+random()*1.25}}
  else{p.dir=x<p.x?-1:1;p.x+=(x-p.x)*v/d;p.y+=(y-p.y)*v/d}
  }
 }
@@ -2502,7 +2501,7 @@ const involved=(r,i)=>r.a===i||r.b===i,partner=(r,i)=>r.a===i?r.b:r.a;
 const conflict=i=>world.roads.find(r=>r.war&&involved(r.war,i));
 const allies=i=>world.bonds.filter(r=>involved(r,i)).map(r=>partner(r,i));
 const price=[3,4,4,3,3,3,3,2],bundle=[7,2,2,6,3,3,6,3];
-const freePeople=v=>v.people.filter(p=>p.child<=v.t&&!p.mission&&!p.rescue&&![7,10].includes(p.job));
+const freePeople=v=>v.people.filter(p=>p.child<=v.t&&!p.mission&&!p.rescue&&![7,10].includes(p.job)).sort((a,b)=>Number(!!postOf(a))-Number(!!postOf(b)));
 function surplus(v,g){
  let keep=g===0?Math.ceil(count(v)*(activeLaw(v,"bread")?2.4:1.85)):g===3||g===6?4:g===7?1:0;
  return stock(v,g)-keep>=bundle[g]
@@ -3968,6 +3967,93 @@ function incidentTick(){
   if(v.incident)raidTick(v,v.incident);
   if(v.damage)for(const f of Object.values(v.damage))fireTick(v,f)
  }
+}
+
+;
+// Only the village clock can assign work or finish a batch. An open room
+// reads the same resident and work start time as a village off screen.
+const trades={
+ forge:{job:16,title:'대장장이',cycle:9,unit:'자루',item:'칼'},
+ mill:{job:17,title:'방앗간지기',cycle:6,unit:'포대',item:'밀가루'},
+ book:{job:6,title:'서기',cycle:5,unit:'장',item:'기록'},
+ barn:{job:18,title:'곳간지기',cycle:6,unit:'포대',item:'옮긴 곡식'},
+ market:{job:19,title:'상인',cycle:5,unit:'꾸러미',item:'포장한 상품'},
+ tower:{job:20,title:'파수꾼',cycle:7,unit:'회',item:'주변 살피기'}
+};
+const shops=Object.keys(trades),workKeys=Object.fromEntries(shops.map(k=>[trades[k].job,k]));
+function postOf(p){return !p.mission&&!p.rescue&&!p.station&&workKeys[p.job]}
+function atPost(p){return p.phase===1&&postOf(p)}
+function staffOf(v,k){return kin(v,v.shifts?.[k]?.uid)}
+function watchPost(d){
+ let pos=d.tower;
+ let distance=Infinity;
+ for(const run of d.walls)for(const pt of [run[0],run.at(-1)]){
+  const a=dist(pt,d.tower);
+  if(a<distance){distance=a;pos=pt}
+ }
+ return pos
+}
+function shopSite(v,k){
+ const d=estates[v.i];
+ return k==='tower'&&v.b.wall?watchPost(d):d.sites[k]
+}
+function canWork(v,k){return working(v,k)&&!ruins.has(v)&&!v.raid&&v.raidAt-v.t>=6}
+function assignShifts(h){
+ if(h>13||s.raid||ruins.has(s)||s.raidAt-s.t<6)return;
+ const sites=shops.filter(k=>working(s,k));
+ if(!sites.length)return;
+ const day=Math.floor(s.t/dayLength),map=s.shifts??={};
+ // Leave enough people to feed the village even after a famine.
+ const scarce=s.hunger||s.food<pop()*1.35;
+ const quota=Math.max(0,Math.min(pop()-7,Math.floor(pop()*(scarce ? .12 : .29))));
+ // When labour is scarce, rotate the available staff across sites.
+ if(sites.length>quota)sites.push(...sites.splice(0,day%sites.length));
+ let staffed=0;
+ for(const k of sites){
+  const current=s.people.find(p=>postOf(p)===k);
+  if(current){
+   staffed++;
+   if(map[k]?.uid!==current.uid)map[k]={uid:current.uid,day,count:0};
+   continue
+  }
+  if(staffed>=quota||s.people.filter(p=>postOf(p)).length>=quota)continue;
+  const door=offset(shopSite(s,k),0,k==='mill'?36:24);
+  const score=p=>(map[k]?.uid===p.uid?-2000:0)+(p.job===9?-300:0)+(p.job===4?500:0)+dist([p.x,p.y],door);
+  const p=s.people.filter(p=>!postOf(p)&&!p.rescue&&!p.mission&&!p.station&&ageOf(p)>=18&&p.child<=s.t&&
+   ![7,8,10,15,3,0].includes(p.job)&&p.phase!==2).sort((a,b)=>score(a)-score(b))[0];
+  if(!p)continue;
+  map[k]={uid:p.uid,day,count:0};
+  p.job=trades[k].job;p.phase=0;p.task='';delete p.benchAt;
+  walkTo(p,door);staffed++
+ }
+}
+function clockIn(p){
+ const k=postOf(p),map=s.shifts??={};
+ if(map[k]?.uid!==p.uid)map[k]={uid:p.uid,day:Math.floor(s.t/dayLength),count:0};
+ p.benchAt=s.t;
+ p.until=s.t+trades[k].cycle
+}
+function shiftTick(p,h){
+ const k=postOf(p);
+ if(!k)return false;
+ if(!canWork(s,k)){
+  assign(p);return true
+ }
+ if(h>=21){
+  // A worker leaves through the same door they entered. Night patrol
+  // remains with the gate guard, not the person finishing this shift.
+  p.job=15;p.phase=0;p.task='';walkTo(p,doorOf(s,p));return true
+ }
+ if(p.phase!==1)return false;
+ if(p.benchAt==null||s.shifts?.[k]?.uid!==p.uid)clockIn(p);
+ if(p.until<=s.t){
+  s.shifts[k].count++;p.work++;
+  // A page replaces the old generic scribe task. Other building bonuses
+  // are still applied once at harvest, trade, storage or mobilisation.
+  if(k==='book'){learn(know(5)?2:1);p.notes=(p.notes||0)+1}
+  p.until+=trades[k].cycle
+ }
+ return true
 }
 
 ;
@@ -5626,7 +5712,7 @@ function localRender(factor){
  for(let i=0;i<190;i++){let x=(i*71.42+sin(i*31)*7+sin(s.t+i)*15)%W,y=(i*i*71.37+s.t*29)%H;if(visible(x,y,3,3)){c.globalAlpha=.3;dot(x,y,1.9,'#797e82')}}
  c.globalAlpha=1}
  twilight(false,visible);
- if(focus>=0){let p=s.people.find(p=>p.id===focus);if(p&&!p.station){p=inChapel(p)?{...p,x:d.shrine[0],y:d.shrine[1]-25}:indoors(s,p)?{...p,x:doorOf(s,p)[0],y:doorOf(s,p)[1]-25}:interpolate(p);c.textAlign='center';c.font='21px Book';c.fillStyle=paper;c.fillRect(p.x-101,p.y-85,202,32);c.fillStyle=ink;c.fillText(p.name+' · '+duty(p),p.x,p.y-62,196)}}
+ if(focus>=0){let p=s.people.find(p=>p.id===focus);if(p&&!p.station){p=atPost(p)?{...p,x:shopSite(s,postOf(p))[0],y:shopSite(s,postOf(p))[1]-25}:inChapel(p)?{...p,x:d.shrine[0],y:d.shrine[1]-25}:indoors(s,p)?{...p,x:doorOf(s,p)[0],y:doorOf(s,p)[1]-25}:interpolate(p);c.textAlign='center';c.font='21px Book';c.fillStyle=paper;c.fillRect(p.x-101,p.y-85,202,32);c.fillStyle=ink;c.fillText(p.name+' · '+duty(p),p.x,p.y-62,196)}}
 }
 function bound(){cx=limit(cx,W/(2*zoom),W-W/(2*zoom));cy=limit(cy,H/(2*zoom),H-H/(2*zoom))}
 function resize(){
@@ -5750,7 +5836,7 @@ function interpolate(p){
 function figures(){
  const list=[];
  for(const person of s.people){
-  if(person.rescue||person.station||inChapel(person)||indoors(s,person))continue;
+  if(person.rescue||person.station||atPost(person)||inChapel(person)||indoors(s,person))continue;
   const p=interpolate(person);
   // At map scale a party on one spot shares an outline. Keep the followed actor visible.
   if(zoom<1.4&&p.id!==focus&&p.job!==8&&list.some(a=>Math.abs(a.x-p.x)<10&&Math.abs(a.y-p.y)<11))continue;
@@ -6162,10 +6248,7 @@ function queueWalls(d,layer,visible){
    if(mainGate)standard(armsOf(chosen),m,crest,.75,s.t)
   })
  }
- let closest=null;
- for(const run of d.walls)for(const end of [run[0],run.at(-1)]){
-  if(!closest||dist(end,d.tower)<dist(closest,d.tower))closest=end
- }
+ const closest=watchPost(d);
  for(const run of d.walls)for(const [idx,pt] of run.entries()){
   const end=idx===0||idx===run.length-1,gate=dist(pt,d.gate)<57,watch=pt===closest&&s.b.tower;
   if((end||stone)&&visible(...pt,66,136)){
@@ -6795,6 +6878,7 @@ function councilScene(t){
  return result('write','서기가 오늘의 일을 장부에 적어요.')
 }
 function roomLife(key,t){
+ if(trades[key])return workshopLife(key,t);
  if(key==='chapel')return chapelLife(t);
  const group=occupants(s,key);
  if(key==='hall')group.push(...s.people.filter(p=>s.damage?.[p.house]&&returned(p)));
@@ -7009,7 +7093,7 @@ function roomText(el,value){if(el.textContent!==value)el.textContent=value}
 function flipRoom(dir){
  const key=activeRoom()?.dataset.key;
  if(!key)return;
- const keys=['hall',...homeKeys(s),'chapel'];
+ const keys=trades[key]&&!s.b[key]?shops:['hall',...homeKeys(s),'chapel',...shops.filter(k=>s.b[k])];
  openPane('room',keys[(keys.indexOf(key)+dir+keys.length)%keys.length])
 }
 function roomMemberArt(){
@@ -7020,7 +7104,7 @@ function roomMemberArt(){
 }
 function updateRoomList(el,life,t){
  const l=leader(chosen);
- const signature=[s.styles.wave,s.lodging,s.abandoned[life.key],!!s.damage?.[life.key],...life.group.map(p=>p.uid+'/'+p.id+'/'+ageOf(p)),holder(chosen),l.gen,l.seat,Math.floor(l.age),Math.floor(l.heir?.age)].join('|');
+ const signature=[life.demo,life.worker?.house,s.styles.wave,s.lodging,s.abandoned[life.key],!!s.damage?.[life.key],...life.group.map(p=>p.uid+'/'+p.id+'/'+ageOf(p)),holder(chosen),l.gen,l.seat,Math.floor(l.age),Math.floor(l.heir?.age)].join('|');
  if(el.members!==signature){
   // Do not replace an active touch target just as a birth or departure occurs.
   if(director.held.size&&el.members)return;
@@ -7032,6 +7116,7 @@ function updateRoomList(el,life,t){
   const label=$('duty'+p.id);
   if(label)roomText(label,indoors(s,p)?roomDuty(s,p,t):duty(p))
  }
+ if(life.shop)updateWorkshop(life);
  if(life.key==='chapel'){
   roomText($('priestState'),life.priest);
   roomText($('wardenState'),life.warden);
@@ -7061,7 +7146,7 @@ function refreshRoom(el,force=false){
  }
  roomText($('roomLine'),life.line);
  updateRoomList(el,life,t);
- sketch(el,()=>key==='hall'?keepInterior(t,life):key==='chapel'?chapelPlate(t,life):housePlate(key,t,life))
+ sketch(el,()=>life.shop?workshopPlate(t,life):key==='hall'?keepInterior(t,life):key==='chapel'?chapelPlate(t,life):housePlate(key,t,life))
 }
 
 ;
@@ -7350,6 +7435,322 @@ function chapelPlate(t,f){
 }
 
 ;
+const roomNames={forge:'대장간',mill:'방앗간',book:'기록 보관소',barn:'곳간',market:'장터',tower:'망루'};
+const workSteps={
+ forge:[[1.6,'불에 쇠를 달궈요.'],[2.45,'집게로 쇠를 모루에 올려요.'],[5.5,'망치로 두드려 날을 길게 펴요.'],[6.35,'뜨거운 칼날을 물통으로 옮겨요.'],[7.5,'물에 담가 칼날을 식혀요.'],[8.3,'칼을 들어 날이 곧은지 살펴봐요.'],[9,'다음 칼을 만들러 돌아가요.']],
+ mill:[[1.5,'맷돌 위에 밀알을 부어요.'],[3.5,'돌아가는 맷돌이 밀을 곱게 빻아요.'],[5,'밀가루를 자루에 받아요.'],[6,'자루 입구를 끈으로 묶어요.']],
+ book:[[.9,'깃펜에 잉크를 묻혀요.'],[3.8,'장부에 마을 소식을 적어요.'],[5,'다 쓴 장을 넘겨요.']],
+ barn:[[1,'곡식 자루를 들어 올려요.'],[3.5,'자루를 선반으로 날라요.'],[4.4,'다른 자루 옆에 내려놔요.'],[6,'다음 자루를 가지러 가요.']],
+ market:[[2,'저울에 물건을 올리고 무게를 맞춰요.'],[4,'천으로 감싸고 끈을 묶어요.'],[5,'보낼 물건을 차곡차곡 쌓아요.']],
+ tower:[[2,'성벽 너머를 살펴봐요.'],[5,'반대편 창으로 걸어가요.'],[7,'숲과 언덕을 살펴봐요.']]
+};
+function shopIndex(){
+ return shops.map(k=>{
+  const p=staffOf(s,k);
+  const label=!s.b[k]?'미리 보기':s.damage?.[k]?'수리 중':p&&postOf(p)===k?(atPost(p)?p.name+' · 일하는 중':'출근 중'):dayTime(s.t)>=21?'문 닫음':'비어 있음';
+  return row(roomNames[k],esc(label)+'　›','room'+k)
+ }).join('')+'<small>미리 보기는 아직 짓지 않은 건물의 작업 모습를 보여 줘요. 마을의 물건과 일손은 그대로예요.</small>'
+}
+function workshopLife(key,t){
+ const demo=!s.b[key],worker=demo?null:staffOf(s,key);
+ const on=worker&&postOf(worker)===key,inside=on&&atPost(worker)===key;
+ const damage=s.damage?.[key],lost=ruins.has(s);
+ const active=demo||inside&&!lost&&!damage;
+ const since=demo?0:worker?.benchAt??t,dt=Math.max(0,t-since),q=dt%trades[key].cycle;
+ const group=worker?[worker]:[];
+ const person=demo?{id:chosen+3,home:chosen}:inside?worker:null;
+ const line=active?workSteps[key].find(a=>q<a[0])[1]:damage?(damage.out?'불이 꺼졌어요. 수리를 기다려요.':'불이 나서 모두 피했어요.'):
+  lost?'마을이 다시 일어설 날을 기다려요.':s.raid?'습격을 피해 일을 멈췄어요.':
+  on?SIM.josa(worker.name+'이(가) 일하러 오고 있어요.'):
+  worker&&returned(worker)?SIM.josa(worker.name+'이(가) '+(sleeping(worker)?'집에서 자고 있어요.':'집에서 쉬고 있어요.')):
+  worker&&worker.job===15?SIM.josa(worker.name+'이(가) 집으로 돌아가요.'):
+  dayTime(t)>=21?'하루 일을 마치고 문을 닫았어요.':'아직 일하러 온 사람이 없어요.';
+ return {key,group,worker,active,person,damage,demo,q,dt,line,people:inside?[worker]:[],shop:true}
+}
+function workshopList(f){
+ const {key,worker:p,demo}=f;
+ let html='<h3>'+trades[key].title+(demo?' · 미리 보기':'')+'</h3>';
+ if(demo)html+='<p>아직 짓지 않은 곳이에요. 건물이 완성되면 마을 사람이 이 일을 맡아요.</p>';
+ else if(p){
+  html+='<div class="roomMember"><canvas width="78" height="100" data-resident="'+p.id+'"></canvas>'+registerRow(p)+'</div>'+
+   row('사는 집',homeName(p.house)+'　›','room'+p.house)+row('지도에서 보기','따라가기　›','watch'+p.id)+
+   row(trades[key].item,'<span id="batchCount"></span>')
+ }else html+='<p>농사와 사냥을 마친 사람이 있으면 일을 맡아요.</p>';
+ if(key==='book')html+=row('기술과 기록','장부 보기　›','archive');
+ return html+row('다른 일터','목록 보기　›','workplaces')+'<small>'+({forge:'병사들이 철로 만든 무기를 써요.',mill:'가을에 더 많은 식량을 얻어요.',market:'이웃 마을에 가죽과 곡식을 팔아요.',barn:'곡식을 155까지 보관할 수 있어요.',book:'마을의 경험을 글로 남겨요.',tower:'멀리서 오는 적을 일찍 발견해요.'})[key]+'</small>'
+}
+function updateWorkshop(f){
+ if(!f.worker)return;
+ if(!$('batchCount'))return;
+ const batch=s.shifts[f.key];
+ roomText($('batchCount'),(Math.floor(s.t/dayLength)===batch.day?'오늘 ':'지난번 ')+batch.count+trades[f.key].unit)
+}
+function shopHit(pt){
+ let key=null,min=Infinity;
+ for(const k of shops)if(s.b[k]){
+  const tall=k==='tower'||k==='mill',pos=shopSite(s,k);
+  const d=dist(pt,offset(pos,0,tall? -46:-27));
+  if(d<min&&d<(tall?51:38)){min=d;key=k}
+ }
+ return key
+}
+
+;
+// Pen studies of the six work stations, in 440 x 224 room coordinates.
+// Bodies keep the same hats, clothes and proportions as the village map.
+function workFrame(key,t){
+ const rise=[44,55,42,51,38,46,56][chosen];
+ line([7,204,105,203,267,205,432,203],2.5);
+ if(key==='market'||key==='tower')return;
+ const top=69-rise;
+ path('M33 202L34 69L219 '+top+'L407 69V203ZM28 69L413 69M36 74L404 75',2.25,paper);
+ line([19,72,219,top-5,423,71],3);
+ for(const d of [-1,1])local(219,69,1,()=>{
+  c.scale(d,1);line([0,0,0,-rise,73,-1],1.8);
+  path('M178 5L179 133M177 43L134 6M171 40L133 6',2.05)
+ });
+ local(220,34,.69,()=>hangingShield(0,0,chosen,t));
+ for(const x of [24,416])tuft(x,204,1.2)
+}
+function workerBody(p,x,t,dir,walk,lean=0,apron=false,z=1.68){
+ indoorWalk(x,202,dir,z,t,walk,()=>{
+  c.rotate(lean);dressResident(p,true);
+  if(apron)path('M-6 -20L4 -21L8 -6L-7 -5ZM-6 -20L-4 -24M4 -21L2 -25',1.4,ink)
+ })
+}
+function sleeve(x,y,X,Y,bend=7){
+ const m=(x+X)/2-3,n=(y+Y)/2+bend;
+ line([x,y,m,n,X,Y],5.4,ink);
+ line([x,y,m,n,X,Y],1.9,paper);dot(X,Y,3)
+}
+function bundleSack(x,y,z=1){
+ local(x,y,z,()=>{
+  path('M-17 -3Q-22 -18 -7 -35L-11 -43L2 -41L10 -44L7 -35Q22 -19 16 -3Q5 2 -17 -3Z',2,paper);
+  path('M-8 -34L8 -35M-5 -30L-11 -18M10 -8L13 -14M-13 -4L-9 -7',1.4)
+ })
+}
+function dryRack(x,y){
+ local(x,y,1,()=>{
+  path('M-31 0V-69H30V0M-35 -24H34M-32 -3H32',2.8);
+  for(const j of [-1,0,1])local(j*19,-16,.85,()=>bladeSample((s.styles.blade+(j===0?1:0))%4))
+ })
+}
+function blacksmith(t,f){
+ const {q,active,person:p}=f;
+ roomWindow(282,112,false);
+ local(368,140,.82,()=>dryRack(0,0));
+ path('M53 202V155H129L130 202ZM50 155H133V161H49ZM53 176H77V163M86 190H128M101 190V202',1.85,paper);
+ local(91,155,1.07,()=>hearthDrawing(0,0,t,active));
+ // Oak stump, anvil and quenching tub never move with the smith.
+ path('M221 202L224 169H265L270 202ZM229 180L228 195M261 184L263 200M221 188L266 187',2,paper);
+ path('M207 153L265 152L278 157L265 161H255Q249 165 262 171H225Q236 163 225 162Q212 162 207 153Z',1.6,ink);
+ path('M307 171Q332 165 355 171L350 202H311ZM310 180H353M312 195H350M319 174L322 200M342 174L340 201',2,paper);
+ if(!active)return;
+ const step=smooth(1.58,2.45,q),toWater=smooth(5.5,6.35,q),back=smooth(8.3,9,q);
+ const x=153+43*step+87*toWater-130*back;
+ const face=q<1.82||q>=8.3?-1:1;
+ const beat=limit((q-2.45)/.75,0,4),phase=beat%1;
+ const strike=smooth(.43,.68,phase)-smooth(.71,1,phase);
+ const dip=smooth(6.3,6.72,q)-smooth(7.12,7.62,q);
+ const raise=smooth(7.45,7.82,q)-smooth(8,8.34,q);
+ const hot=q<1.82,walk=q>1.58&&q<2.45||q>5.5&&q<6.35||q>=8.3;
+ workerBody(p,x,t,face,walk,hot?.08:.02+.105*strike+.1*dip,true,1.88);
+ if(q>=8.3){sleeve(x-3,168,x-18,177+sin(t*11)*5);return}
+ const grip=x+face*24,gy=149+dip*8-raise*9-sin(step*Math.PI)*9;
+ sleeve(x+face*6,168,grip,gy,6);
+ local(grip,gy,1,()=>{
+  c.scale(face,1);c.rotate((hot?.17:0)+dip*.52-raise*1.31);
+  line([-5,-3,14,2,20,2],2.1);line([-5,3,14,-2,20,-2],2);
+  const len=20+17*smooth(2.45,5.5,q)-11*dip;
+  path('M16 -3L'+(16+len)+' -2L'+(22+len)+' 0L'+(16+len)+' 3H16Z',1.8,paper);
+  if(raise>.2)line([15,-8,15,8],2.7)
+ });
+ if(q>=2.38&&q<5.55){
+  const lift=smooth(2.38,2.7,q)-smooth(5.23,5.55,q);
+  const a=-1.02*lift+1.47*strike,hx=x+27+3*strike,hy=149-27*lift+6*strike;
+  const X=hx+24*cos(a),Y=hy+24*sin(a);
+  // At contact the flat hammer face meets the bar on the anvil.
+  const targetY=tween(Y,140,strike);
+  sleeve(x+6,160,hx,hy,8);
+  line([hx-5*cos(a),hy-5*sin(a),X,targetY],3.5);
+  local(X,targetY,1,()=>{c.rotate(a*.64);path('M-6 -10H6V8H-6Z',1.5,ink)});
+  if(phase>.645&&phase<.96){
+   const u=(phase-.645)/.315;
+   for(let j=0;j<5;j++){
+    const a=-2.7+j*.59,r=8+u*(23+j%3*8);
+    line([247+r*cos(a),146+r*sin(a)+9*u*u,247+(r+5)*cos(a),146+(r+5)*sin(a)+9*u*u],1.65)
+   }
+  }
+ }else if(hot){
+  const h=176+6*sin(q*8);
+  path('M116 154L143 '+h+'L138 184Z',1.8,paper);
+  sleeve(x+4,167,142,h)
+ }
+ if(dip>0){
+  path('M308 174Q318 170 331 174T354 173L351 182H310Z',1.7,paper);
+  for(let i=-1;i<=1;i++)local(331+10*i,165,1,()=>{
+   c.globalAlpha*=dip;c.scale(1,.75+.22*sin(t*10+i));
+   path('M0 0C10 -14 -9 -17 3 -34',1.7)
+  })
+ }
+}
+function cog(x,y,r,n,a){
+ local(x,y,1,()=>{
+  c.rotate(a);
+  for(let j=0;j<n;j++){
+   c.rotate(Math.PI*2/n);line([r-2,0,r+4,0],4.4)
+  }
+  dot(0,0,r,ink);dot(0,0,r-2.4,paper);
+  for(let j=0;j<6;j++){c.rotate(Math.PI/3);line([0,0,r-2,0],2.65)}
+  dot(0,0,5);dot(0,0,2,paper)
+ })
+}
+function millRoom(t,f){
+ const {active,q,person:p}=f,a=active?millAngle(t):0;
+ roomWindow(90,132,false);
+ path('M301 74V173H309V74M273 106H341M272 112H341M337 109V199',2,paper);
+ cog(301,115,29,16,a);cog(254,115,14.5,8,-2*a+.24);
+ path('M248 116V151H258V117M178 202V152L284 151V202M187 170L191 201M276 168L275 201',2,paper);
+ path('M171 143Q225 136 289 143V157Q226 163 171 158Z',2.3,paper);
+ for(let i=0;i<9;i++){
+  const x=179+(i*12+a*35)%108;
+  line([x,145,x-3,155],1.65)
+ }
+ path('M184 126L204 139V141H221V137L239 126ZM181 121H241V127H181ZM203 129L212 137M221 129L216 136',1.9,paper);
+ path('M190 159H210L201 171H171V168Z',1.8,paper);
+ for(let j=0;j<2;j++)bundleSack(72+j*34,202,.92);
+ bundleSack(370,202,1.08);
+ if(active){
+  const up=smooth(.1,.6,q)-smooth(1.25,1.86,q),bend=smooth(3.05,3.8,q)-smooth(5.55,6,q);
+  const x=137+2*up-5*bend;
+  workerBody(p,x,t,1,false,.05+.29*bend,false,1.86);
+  if(q<1.86){
+   const X=x+27+4*up,Y=173-61*up;
+   local(X,Y,.88,()=>{c.rotate(.1+1.77*up);bundleSack(0,0)});
+   sleeve(x+8,158,X,Y);sleeve(x+14,160,X+13*up,Y-15+25*up);
+   if(up>.7)for(let j=0;j<12;j++)dot(210+4*sin(j*7+t),115+(t*62+3*j)%8,1.45)
+  }else if(q<3.45){
+   const X=165+7*sin(t*7);
+   line([X,136,201,124],2.4);sleeve(x+6,166,X,136)
+  }else sleeve(x+7,167,164+4*sin(t*7),177+4*cos(t*7));
+  if(q>1.4&&q<4.9)for(let j=0;j<7;j++)dot(177+sin(j*3+t*7)*5,174+(t*65+j*2)%12,1.3)
+ }
+ bundleSack(178,203,.65);
+ if(active&&q<5)path('M166 180Q178 175 190 180L186 185H170Z',1.65,paper)
+}
+function writingRoom(t,f){
+ const {q,person:p,active}=f;
+ for(const x of [98,337])local(x,191,1,()=>{
+  path('M-39 10V-102H38V10M-42 -104H41M-38 -73H38M-38 -44H38M-38 -12H38',2.2);
+  for(let j=0;j<3;j++)for(let i=0;i<6;i++){
+   const b=i*11-31,l=18+(i*7+j*3+chosen)%8;
+   local(b,-74+j*30,1,()=>{
+    c.rotate(i===5?.19:0);
+    path('M-3 0V-'+l+'h8V0ZM-3 -6H4',1.35,(j+i)%5?paper:ink)
+   })
+  }
+ });
+ local(258,120,.83,()=>roomWindow(0,0,true));
+ if(active)local(0,-37,1,()=>workerBody(p,176,t,1,false,.07+.06*sin(t*4),false,1.83));
+ path('M148 202L151 160H273L276 202M153 170H273M165 172L186 201M262 173L239 202M144 164L155 146H267L279 164Z',2.25,paper);
+ if(active)roomCandle(264,151,t);
+ path('M192 160L196 142Q209 137 218 143Q227 138 242 142L246 160Q230 155 218 161Q206 156 192 160ZM218 144V160',1.7,paper);
+ path('M161 157L160 151L164 148V145H171V148L175 152L174 157Z',1.4,ink);
+ if(!active)return;
+ const u=smooth(.45,.98,q),progress=limit((q-.98)/2.82,0,1)*3;
+ for(let i=0;i<3;i++){
+  const span=limit(progress-i,0,1);
+  if(span)line([199,145+i*4,199+15*span,145+i*4+.65*sin(t)],1.3)
+ }
+ const turn=smooth(3.8,4.95,q);
+ const X=tween(168,199+15*(progress%1),u)+20*turn,Y=145+Math.min(2,Math.floor(progress))*4+sin(t*19);
+ sleeve(182,135,X+4,Y-9,7);
+ local(X,Y,1,()=>{
+  c.rotate(-.1+.13*sin(t*12));path('M0 0L15 -29Q19 -40 29 -41L22 -27L18 -26L17 -22L8 -16Z',1.6,paper);line([1,-2,22,-35],1.25)
+ });
+ if(turn>0&&turn<1){
+  const end=23*cos(Math.PI*turn),lift=18*sin(Math.PI*turn);
+  path('M218 160V143L'+(218+end)+' '+(142-lift)+'l1 17Z',1.5,paper)
+ }
+}
+function barnRoom(t,f){
+ const {q,person:p,active}=f;
+ roomWindow(165,132,false);roomWindow(272,132,false);
+ path('M47 202L49 107H118V202M46 150H120M309 202V106H384V202M305 155H389',2.4);
+ for(const x of [68,100,330,365]){
+  bundleSack(x,x<120?149:154,.89);
+  if(x!==330)bundleSack(x,202,.91)
+ }
+ localTrade(82,203,0);
+ if(!active)return;
+ const u=smooth(1,3.5,q),v=smooth(4.4,6,q),lift=smooth(.1,.92,q)-smooth(3.55,4.38,q);
+ const x=137+159*(u-v),y=201-25*lift+1.8*sin(12*t)*lift;
+ const dir=q<.86||q>=4.4?-1:1;
+ workerBody(p,x,t,dir,(u>0&&u<1)||(v>0&&v<1),.35*(1-lift)*(q<4.4?1:0));
+ const bx=q<1?tween(114,167,smooth(.62,1,q)):q<3.5?x+30:330;
+ bundleSack(bx,y,.86);
+ if(q<4.4)sleeve(x-5*dir,168,bx-9*dir,y-9)
+}
+function bazaar(t,f){
+ const {person:p,active,q}=f;
+ path('M45 203L47 78H392V203M52 203V84H386V203M48 130L91 84M348 84L389 128',2.65);
+ for(let i=0;i<11;i++){
+  const u=95+i*22,v=29+i*34.5;
+  path('M'+u+' 32h22L'+(v+34.5)+' 88Q'+(v+17)+' 110 '+v+' 88Z',1.9,i%2?ink:paper)
+ }
+ line([91,31,348,31],3);
+ path('M69 203V164H368V203M60 163H375V170H60ZM80 198V173M360 198V173M122 201V171M315 171V203',2,paper);
+ if(active)local(0,-32,1,()=>workerBody(p,210+25*smooth(3.8,4.86,q),t,1,false,.06+.055*sin(q*4),true,1.75));
+ for(const x of [94,319,351])local(x,160,.76,()=>localTrade(0,0,chosen));
+ const tip=active&&q<2?.27*sin(q*5)*(1-q/2):0;
+ line([147,161,147,104],2.6);
+ line([116,115-30*tip,178,115+30*tip],2.8);dot(147,115,4);
+ for(const side of [-1,1])local(147+30*side,115+30*tip*side,1,()=>{
+  path('M-17 28L0 0L17 28M-17 28Q0 48 17 28Z',1.6,paper);
+  if(active)dot(0,24,side>0?4:6)
+ });
+ if(active){
+  const u=smooth(1.45,2.6,q),x=245+40*smooth(4,4.88,q);
+  local(x,162,1,()=>{
+   path('M-20 0L-18 -20L12 -22L20 0ZM-15 -18L7 -14L12 -22',1.9,paper);
+   if(q>3)path('M0 -21V0M-19 -11L17 -10M0 -21Q-14 -34 -10 -21H10Q11 -33 0 -21',1.85)
+  });
+  sleeve(202,139,tween(177,238,u),137+sin(t*8)*6);
+  sleeve(221+25*smooth(3.8,4.86,q),139,x-8+6*cos(t*5),150+sin(t*6)*4)
+ }
+ path('M61 163H374V169H61ZM183 170H244V202H183Z',2,paper)
+}
+function towerRoom(t,f){
+ const {active,q}=f;
+ path('M75 203V78L218 15L365 78V203ZM57 80L218 8L383 80ZM76 84H364M220 17V78M82 89L133 166M358 89L306 165',2.45,paper);
+ path('M86 88V166H354V88H86ZM106 90V166M332 90V166M217 86V165H224V87Z',2);
+ for(const x of [128,274])local(x,157,.68,()=>path('M-28 0L8 -27L31 -6L55 -37L84 -3M37 -13L56 -31L67 -15',1.7));
+ if(active){
+  const u=smooth(2,5,q),x=153+133*u,dir=q<2?-1:1;
+  local(x,195,1.68,()=>{
+   c.scale(dir,1);troop(0,0,false,false,1,t*11,armsOf(chosen),u>0&&u<1?'march':'watch');
+   if(q<2||q>5)sleeve(-3,-19,10,-31+sin(t*3),0)
+  })
+ }
+ path('M68 204V172H108V186H141V172H181V186H215V172H255V186H287V172H328V186H345V172H372V204Z',2.2,paper);
+ line([75,198,364,198],1.5)
+}
+const stations={forge:blacksmith,mill:millRoom,book:writingRoom,barn:barnRoom,market:bazaar,tower:towerRoom};
+function workshopPlate(t,f){
+ workFrame(f.key,t);
+ if(f.damage){
+  for(const x of [69,149,229,309]){
+   line([x,203,x+49,108,x+77,203],2.7);
+   if(!f.damage.out)smallFlame(x+37,202,1.6,t+x)
+  }
+  if(f.damage.out&&f.damage.builder){
+   const p=kin(s,f.damage.builder);
+   if(p&&t>=f.damage.ready)emergencyFigure({...p,x:201,y:201},t,'hammer',t*1.27%1,1)
+  }
+ }else stations[f.key](t,f)
+}
+
+;
 function registerRow(p){
  return row(esc(p.name)+' <small>'+p.sex+' · '+ageOf(p)+'세</small>','<span id="duty'+p.id+'">'+duty(p)+'</span>　›','bio'+p.id)
 }
@@ -7364,9 +7765,10 @@ function kinRow(label,id){
 function roomShelf(key){
  const left='<canvas id="roomPlate" width="880" height="448" data-key="'+key+'"></canvas>'+
   '<nav><button data-do="previousRoom" aria-label="이전 집">‹</button><span id="roomLine"></span><button data-do="nextRoom" aria-label="다음 집">›</button></nav>';
- return [key==='hall'?villages[chosen]+' · '+estate().name:key==='chapel'?villages[chosen]+' · 예배당':homeName(key),bookSpread(left,'<div id="roomList"></div>')]
+ return [roomNames[key]?villages[chosen]+' · '+roomNames[key]:key==='hall'?villages[chosen]+' · '+estate().name:key==='chapel'?villages[chosen]+' · 예배당':homeName(key),bookSpread(left,'<div id="roomList"></div>')]
 }
 function roomRoster(key,life){
+ if(life.shop)return workshopList(life);
  if(key==='chapel')return chapelRoster(life);
  const hall=key==='hall',family=life.group;
  const chief=leader(chosen),present=chief.seat===chosen;
@@ -7413,7 +7815,7 @@ function personalPage(p){
   '<div class="triptych"><span>'+(age<12?'아이 옷':p.sex==='여'?veils[z.women]:doublets[z.men])+'</span><span>'+bladeNames[z.blade]+'</span><span>'+jewelNames[z.jewel]+'</span></div>'+
   '<p>'+p.sex+' · '+age+'세　'+traits[p.trait]+' · '+duty(p)+'</p>'+
   '<small>가문 '+p.generation+'대　금화 '+p.coins+'닢　'+(standing(p)>=53?'이웃의 신뢰가 두터워요.':standing(p)>=34?'이웃에 잘 알려져 있어요.':'아직 친한 이웃이 적어요.')+'</small>'+
-  '<div class="bookNav">'+wide('room'+p.house,'사는 집')+wide('watch'+p.id,'따라가기')+'</div>';
+  '<div class="bookNav">'+wide('room'+p.house,'사는 집')+(postOf(p)?wide('room'+postOf(p),'일터'):wide('watch'+p.id,'따라가기'))+'</div>';
  const children=world.v.flatMap(v=>v.people).filter(q=>q.parents.includes(p.uid));
  const siblings=s.people.filter(q=>q!==p&&q.parents.some(id=>p.parents.includes(id)));
  let family=p.parents.map(id=>kinRow('부모',id)).join('')+kinRow('배우자',p.spouse)+
@@ -7475,7 +7877,7 @@ function date(t){
 const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 function notice(x){flash=x;flashUntil=performance.now()+3200;hud()}
 function hide(){readingPane('');director.last=performance.now();panelName='';$('pane').hidden=true;focus=-1;save();hud();render()}
-function duty(p){if(p.rescue)return p.rescue;if(inChapel(p))return '예배 중';if(p.job===7&&p.phase===0)return '예배당 가는 길';if(s.damage?.[p.house]&&p.job===15)return returned(p)?'성에 대피':'대피 중';return indoors(s,p)?roomDuty(s,p,s.t):p.job===8&&darkAt(clock())?'야간 순찰':jobs[p.job]}
+function duty(p){if(p.rescue)return p.rescue;if(postOf(p))return atPost(p)?jobs[p.job]:'출근 중';if(inChapel(p))return '예배 중';if(p.job===7&&p.phase===0)return '예배당 가는 길';if(s.damage?.[p.house]&&p.job===15)return returned(p)?'성에 대피':'대피 중';return indoors(s,p)?roomDuty(s,p,s.t):p.job===8&&darkAt(clock())?'야간 순찰':jobs[p.job]}
 function hud(){
  lightHUD();
  $('doors').hidden=!!view;
@@ -7506,7 +7908,7 @@ function hud(){
  let detail=focus>=0?s.people.find(p=>p.id===focus):null;
  let war=conflict(chosen)?.war;
  let latest=world.news.find(o=>o.major&&clock()-o.t<7)||world.news.find(o=>o.kind!=='교역'&&clock()-o.t<7)||world.news[0];
- let msg=detail?detail.name+' · '+duty(detail)+'　'+(inChapel(detail)?'예배당':indoors(s,detail)?'집 안':detail.mission?villages[world.roads[detail.route].war?.b??partner(world.roads[detail.route],chosen)]+' 방면':detail.phase===2?'돌아오는 길':detail.phase===1?'일하는 중':'이동 중'):performance.now()<flashUntil?flash:view?(latest?.text||'수레나 군대를 누르면 목적지로 이동합니다.'):s.raid?villages[s.raid.from]+' · '+(tactics[s.raid.plan?.a]||'침공')+'　수비 '+defense()+' / 공격 '+s.raid.size:war?villages[war.a]+' 군대 · '+campaignLabel(war):s.log[0]?.text;
+ let msg=detail?detail.name+' · '+duty(detail)+'　'+(atPost(detail)?roomNames[postOf(detail)]:inChapel(detail)?'예배당':indoors(s,detail)?'집 안':detail.mission?villages[world.roads[detail.route].war?.b??partner(world.roads[detail.route],chosen)]+' 방면':detail.phase===2?'돌아오는 길':detail.phase===1?'일하는 중':'이동 중'):performance.now()<flashUntil?flash:view?(latest?.text||'수레나 군대를 누르면 목적지로 이동합니다.'):s.raid?villages[s.raid.from]+' · '+(tactics[s.raid.plan?.a]||'침공')+'　수비 '+defense()+' / 공격 '+s.raid.size:war?villages[war.a]+' 군대 · '+campaignLabel(war):s.log[0]?.text;
  if(!$('latest'))$('event').innerHTML=button('latest','');$('latest').textContent=msg
 }
 function row(a,b,act=''){return '<'+(act?'button data-do="'+act+'"':'div')+' class=row><span>'+a+'</span><span>'+b+'</span></'+(act?'button':'div')+'>'}
@@ -7591,10 +7993,13 @@ function openPane(k,extra=''){
  t+='<p>계절마다 주민 수만큼 식량을 먹고, 겨울을 날 때는 약 1.45배와 땔감을 씁니다. 세금은 주민 다섯 명당 금화 1입니다. 돌 성벽을 유지하려면 매년 금화 8이 듭니다.</p>';
  if(next&&!ruins.has(s)){let [label,x,y,w,r,g]=buildings[next];t+='<h3>'+label+(s.build?' 공사 중':' 건축 준비')+'</h3><p>'+(s.build?'공정 '+s.build.done+' / '+s.build.need:'필요한 자재　나무 '+w+' · 돌 '+r+' · 금화 '+g)+'</p>'}
  t+='<h3>마을 시설</h3><p>민가 '+houseCount(s)+'채 · '+(Object.keys(b).filter(j=>j[0]!=='h').map(j=>buildings[j][0]).join(' · ')||'성채 · 예배당')+'</p>'+wide('archive','기술과 기록')+wide('continent','세계 지도 보기')
+ t+=wide('workplaces','일터 안 보기')
+ }else if(k==='workplaces'){name='마을의 일터';t=shopIndex()
  }else if(k==='folks'){
  [name,t]=residentsPage();
  }else if(k==='archive'){
  name='기록 보관소';t='<small>'+(s.damage?.book?'기록관 수리 중':s.b.book?'기록관 운영 중':'구전으로 전하는 시대')+'　·　지식 '+s.lore+'</small><p>계절이 바뀌면 경험이 쌓입니다. 기록관이 생기면 서기가 마을의 일을 글로 남겨 기술 발전을 앞당깁니다.</p>';
+ if(s.b.book)t+=wide('roombook','서기 보러 가기');
  t+=techs.map(([v,n,d])=>'<div class=log>'+n+'　'+(s.lore>=v?'습득':s.lore+' / '+v)+'<small>'+d+'</small></div>').join('')+'<h3>해마다 남긴 기록</h3>'+(s.years.map(y=>'<p>'+esc(y)+'</p>').join('')||'<p>첫 겨울을 기다리고 있습니다.</p>')+s.records.map(([a,u])=>'<div class=log><small>'+date(a)+'</small>'+esc(u)+'</div>').join('')
  }else if(k==='log'){
  name='마을 연대기';t=wide('archive','기록 보관소　·　지식 '+s.lore)+chronicle(s.log)
@@ -7615,21 +8020,22 @@ function openPane(k,extra=''){
  hud();render()
 }
 function watch(id){hide();focus=id;zoom=1.85;follow();hud()}
-function follow(){let p=s.people.find(p=>p.id===focus);if(p&&inChapel(p)){[cx,cy]=estate().shrine;cy-=44;bound();return}if(p&&indoors(s,p)){[cx,cy]=doorOf(s,p);cy-=44;bound();return}if(p)p=interpolate(p);if(p?.station){focus=-1;setView(true);return}if(p){cx=p.x;cy=p.y-42;bound()}else focus=-1}
+function follow(){let p=s.people.find(p=>p.id===focus);if(p&&atPost(p)){[cx,cy]=shopSite(s,postOf(p));cy-=44;bound();return}if(p&&inChapel(p)){[cx,cy]=estate().shrine;cy-=44;bound();return}if(p&&indoors(s,p)){[cx,cy]=doorOf(s,p);cy-=44;bound();return}if(p)p=interpolate(p);if(p?.station){focus=-1;setView(true);return}if(p){cx=p.x;cy=p.y-42;bound()}else focus=-1}
 function tap(x,y){
  if(panelName){hide();return}
  if(bare)return;
- let pt=[cx+(x-w/2)/sc/zoom,cy+(y-h/2)/sc/zoom],near=s.people.filter(p=>!p.station&&!inChapel(p)&&!indoors(s,p)).map(p=>[p.id,dist(pt,[p.x,p.y-16])]).sort((a,b)=>a[1]-b[1])[0];
+ let pt=[cx+(x-w/2)/sc/zoom,cy+(y-h/2)/sc/zoom],near=s.people.filter(p=>!p.station&&!atPost(p)&&!inChapel(p)&&!indoors(s,p)).map(p=>[p.id,dist(pt,[p.x,p.y-16])]).sort((a,b)=>a[1]-b[1])[0];
  const d=estate();
  if(dist(pt,offset(d.hall,0,-54))<70)return openPane('home','hall');
  for(const k of homeKeys(s))if(dist(pt,offset(site(k),0,-29))<36)return openPane('room',k);
  if(!darkAt(clock())&&leader(chosen).seat===chosen&&dist(pt,offset(stewardPosition(d),0,-25))<25)return openPane('home');
  if(dist(pt,offset(d.shrine,0,-30))<48)return openPane('room','chapel');
+ const shop=shopHit(pt);if(shop)return openPane('room',shop);
  if(near&&near[1]<31)return openPane('bio',s.people.find(p=>p.id===near[0]))
  if(dist(pt,offset(d.hall,0,-54))<74)return openPane('home','hall');
  if(dist(pt,d.touch)<48||dist(pt,d.gate)<34)return openPane('place','bridge');
  if(d.fields.some(f=>dist(pt,f)<63))return openPane('place','farm')
- for(let k of Object.keys(s.b)){let [x,y]=site(k);if(dist(pt,[x,y-(k==='tower'||k==='mill'?49:25)])<(k==='tower'||k==='mill'?53:38))return openPane(k==='book'?'archive':k[0]==='h'?'room':'place',k)}
+ for(const k of ['wall','fence'])if(s.b[k]&&dist(pt,offset(site(k),0,-25))<38)return openPane('place',k);
  focus=-1;zoom=1;bound();hud()
 }
 function command(k){
@@ -7696,7 +8102,7 @@ function wire(){
   if(e.detail&&pressed!==b)return;
   if(b&&b.id!=='return')command(b.dataset.do||b.id)
  }
- $('hud').insertAdjacentHTML('beforeend','<nav id="doors" hidden>'+button('insideHouse',ic('home')+'집 안')+button('roomhall',ic('crown')+'성 안')+button('roomchapel','예배당')+button('watchRaid','현장')+'</nav>');
+ $('hud').insertAdjacentHTML('beforeend','<nav id="doors" hidden>'+button('insideHouse',ic('home')+'집 안')+button('roomhall',ic('crown')+'성 안')+button('roomchapel','예배당')+button('workplaces','일터')+button('watchRaid','현장')+'</nav>');
  wireDirector();gestures();
  window.onresize=resize;window.onpagehide=save;document.onvisibilitychange=()=>{save();now=performance.now()};window.onkeydown=e=>{if(e.key==='Escape'){if(panelName)hide();else if(!view)setView(true)}}
 }

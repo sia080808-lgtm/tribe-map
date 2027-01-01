@@ -85,10 +85,7 @@ function queueWalls(d,layer,visible){
    if(mainGate)standard(armsOf(chosen),m,crest,.75,s.t)
   })
  }
- let closest=null;
- for(const run of d.walls)for(const end of [run[0],run.at(-1)]){
-  if(!closest||dist(end,d.tower)<dist(closest,d.tower))closest=end
- }
+ const closest=watchPost(d);
  for(const run of d.walls)for(const [idx,pt] of run.entries()){
   const end=idx===0||idx===run.length-1,gate=dist(pt,d.gate)<57,watch=pt===closest&&s.b.tower;
   if((end||stone)&&visible(...pt,66,136)){
