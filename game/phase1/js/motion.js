@@ -51,7 +51,7 @@ function currents(map,visible){
  }
 }
 const elmStream='M1253 -20C1271 115 1137 96 1176 229S1292 335 1252 455S1203 559 1251 637S1202 777 1068 923';
-const atlasStream='M676 115Q683 147 643 174C572 213 734 207 645 257Q565 308 718 291C838 281 789 366 868 359Q949 353 899 406Q834 461 907 496C959 534 819 582 922 616C980 645 1020 574 1058 645S1033 763 1148 750Q1210 741 1236 721';
+const atlasStream='M602 112 C578 162 665 162 665 198 L'+crossings[0].join(' ')+' L665 257 C666 297 750 279 785 314 S810 363 898 366 C994 370 915 433 915 475 L'+crossings[1].join(' ')+' L915 524 C915 561 851 562 879 611 S932 632 932 679 L'+crossings[2].join(' ')+' L932 725 C932 786 979 814 1054 805 S1173 819 1242 798';
 const currentSamples=new Map();
 function streamMarks(d,n,t,v,map){
  if(!currentSamples.has(d)){
@@ -64,7 +64,7 @@ function streamMarks(d,n,t,v,map){
  const pts=currentSamples.get(d);
  for(let j=0;j<n;j++){
   const u=(t*v/2+j*pts.length/n)%pts.length,a=pts[Math.floor(u)],b=pts[Math.floor(u)+7];
-  if(!b||(!map&&Math.abs(a.y-512)<60)||(map&&towns.some(([x,y])=>Math.hypot(a.x-x,a.y-y)<104)))continue;
+  if(!b||(!map&&Math.abs(a.y-512)<60)||(map&&crossings.some(([x,y])=>Math.hypot(a.x-x,a.y-y)<31)))continue;
   const x=map?0:sin(j*34.3)*16;
   line([a.x+x,a.y,b.x+x,b.y],map?1.35:1.62,'#81968c')
  }

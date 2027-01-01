@@ -36,10 +36,10 @@ const {pathToFileURL}=require('node:url');
     await state(28.8,0,/밧줄/);await state(31.4,0,/인수/)
    }
   }
-  await p.evaluate(()=>{mapWatch=null;createWorld(14);while(clock()<3944)worldTick();setView(true,0,false)});
-  assert((await sheet()).includes('타국 원정'));
-  await p.locator('[data-do=revenge36]').tap();
-  await state(3945,1,/4년 4개월/);await state(3969,0,/보복전/);await state(3978,0,/교전/);
+  await p.evaluate(()=>{mapWatch=null;createWorld(14);while(clock()<2968)worldTick();setView(true,0,false)});
+  assert((await sheet()).includes('보복 원정 · 내정 불안'));
+  await p.locator('[data-do=revenge26]').tap();
+  await state(2969,1,/10개월/);await state(2983,0,/보복전/);await state(2991,0,/교전/);
   assert.deepEqual(errors,[]);
   console.log('PASS touch controls and moving frames on map, wall, expedition and battle')
  }finally{await b.close()}

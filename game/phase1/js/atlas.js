@@ -1,17 +1,27 @@
-const towns=[[768,481,772,603],[288,323,297,400],[875,220,873,295],[1384,285,1393,367],[1166,696,1136,792],[457,729,478,805],[216,523,191,616]];
+// Each horizontal deck supplies the same anchor to water, road and artwork.
+// A full wagon length of straight approach keeps the axle and team on deck.
+const crossings=[[665,238],[915,506],[932,711]];
+function deckPass(i){
+ const [x,y]=crossings[i];return [-76,-38,0,38,76].map(d=>[x+d,y])
+}
+function openLane(x,y){
+ let q=1;
+ for(const [a,b] of crossings)q=Math.min(q,smooth(50,95,Math.hypot(x-a,y-b)));
+ return q
+}
 const ways=[
- [[695,444],[600,423],[547,363],[447,355],[362,334]],
- [[729,422],[667,386],[695,328],[713,263],[779,241]],
- [[885,508],[947,511],[1022,450],[1071,348],[1169,342],[1281,317]],
- [[913,510],[987,567],[1072,562],[1138,614],[1145,676]],
- [[717,562],[693,618],[614,689],[507,707]],
- [[635,526],[537,555],[449,537],[349,543],[276,549]],
- [[372,329],[426,301],[517,279],[579,230],[687,200],[781,222]],
- [[993,208],[1045,215],[1164,255],[1281,294]],
- [[1351,326],[1333,407],[1267,464],[1206,525],[1154,643]],
- [[1087,714],[974,744],[867,710],[728,726],[598,764],[519,735]],
- [[363,710],[332,671],[321,615],[282,575],[222,544]],
- [[169,462],[126,427],[136,383],[165,359],[211,342]]
+ [[633,453],[565,407],[530,345],[454,324]],
+ [[639,442],[561,375],[539,292],...deckPass(0),[790,246],[826,259]],
+ [...deckPass(1),[1073,484],[1185,475],[1260,430],[1287,377],[1307,329]],
+ [...deckPass(1),[1040,563],[1038,613],[1060,661]],
+ [[655,544],[616,589],[593,638],[565,672]],
+ [[621,539],[529,550],[441,522],[340,513],[285,541]],
+ [[449,290],[510,261],...deckPass(0),[790,246],[826,259]],
+ [[1033,229],[1100,219],[1188,246],[1275,291]],
+ [[1461,323],[1433,389],[1404,427],[1358,476],[1283,511],[1248,554],[1222,631]],
+ [...deckPass(2).reverse(),[744,693],[653,722],[587,728]],
+ [[407,667],[369,635],[302,615],[247,587]],
+ [[106,484],[102,423],[136,369],[197,361],[244,343]]
 ];
 const aw=1672,ah=941;
 let mountWatch='',trans=null,groundId=-1,atlasMode=0;
@@ -20,6 +30,10 @@ function townAt(x,y,must=false){
  towns.forEach(([a,b,u,v],i)=>{
  let score=Math.min(Math.hypot((x-a)/(i?129:165),(y-b)/93),Math.hypot((x-u)/126,(y-v)/53));
  const [mx,my]=mapCentres[i];
+ if(V(i).b.mill){
+  const [dx,dy]=atlasTrades.mill;
+  score=Math.min(score,Math.hypot((x-mx-dx)/31,(y-my-dy+16)/38))
+ }
  // Include the roof of a mature seat in the town's touch target.
  if(fortLevel(V(i))>=3&&!ruins.has(V(i))&&y<=my)
   score=Math.min(score,Math.hypot((x-mx)/72,(y-my+57)/84));
@@ -177,10 +191,10 @@ function travelers(r){
  if(!r.war||(r.war.plan?.a==='ruse'&&clock()<(r.war.field?.advance??r.war.arrive)))return [{x,y,dir,s}];
  if(clock()>=(r.war.field?.advance??r.war.arrive))return [{x:x-18,y},{x:x+18,y}];
  // Stagger spearmen sideways on steep legs so the silhouettes remain distinct.
- const spread=dy/56;
+ const spread=dy/56*openLane(x,y);
  return [0,1,2].map(i=>{
   const offset=(1-i)*25,[u,v]=at(s+offset);
-  const branch=r.war.plan?.gate==='both'?(i===1?1:-1)*limit(s/100,0,1)*17:0;
+  const branch=r.war.plan?.gate==='both'?(i===1?1:-1)*limit(s/100,0,1)*17*openLane(u,v):0;
   return {x:u+(i===1?-11:9)*spread+branch*spread,y:v-(i===1?3:0)-branch*dx/56,dir,s,i};
  }).sort((a,b)=>a.y-b.y);
 }
@@ -207,7 +221,13 @@ function drawTravelers(){
   const units=travelers(r);
   if(r.trip||units.length===1){
    if(r.trip?.horse)workInk.carriage({...units[0],held:r.trip.held});else drawCart(units[0]);
-   if(r.trip?.herd)r.trip.herd.forEach((h,j)=>{const m=units[0];inkBeast(m.x-m.dir*(44+j*37),m.y+6+j*7,.59,m.dir,clock()+acc+j,true,!r.trip.held)});
+   if(r.trip?.herd)r.trip.herd.forEach((h,j)=>{
+    // Follow the bends in single file. Lateral offsets put trailing horses in the river.
+    const path=itinerary(r),m=units[0],u=m.s-48-j*39;
+    if(u<0)return;
+    const [x,y]=path.at(u),dir=Math.sign(path.at(u+4)[0]-path.at(u-4)[0])||m.dir;
+    inkBeast(x,y+4*openLane(x,y),.59,dir,clock()+acc+j,true,!r.trip.held)
+   });
    if(r.trip?.ambush){
     const p=units[0];inkAgent({kind:'strike',id:2},p.x-p.dir*31,p.y+8,p.dir,1.08);
    }

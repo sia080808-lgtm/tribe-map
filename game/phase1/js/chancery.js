@@ -103,7 +103,8 @@ function agentPoint(z){
  const route={trip:z,id:z.road},p=itinerary(route),s=progressOn(route);
  const [x,y]=p.at(s),[nx,ny]=p.at(s+3),[px,py]=p.at(s-3);
  const len=Math.hypot(nx-px,ny-py)||1;
- return [x-(ny-py)*18/len,y+(nx-px)*18/len,nx<px?-1:1]
+ const offset=14*openLane(x,y)/len;
+ return [x-(ny-py)*offset,y+(nx-px)*offset,nx<px?-1:1]
 }
 function inkAgent(z,x,y,dir,scale,walking=true){
  local(x,y,scale,()=>{

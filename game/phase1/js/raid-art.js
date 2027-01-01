@@ -78,7 +78,7 @@ function graze(d,layer,visible,t){
 function atlasStock(t){
  for(let j=0;j<Math.min(2,V(2).stud?.adults.filter(h=>!h.role).length||0);j++){
   const a=grazing(estates[2],j,t);
-  inkBeast(970+j*34+(a.x-170)*.65,255+j*9,.47-j*.08,a.dir,t+2*j,true,a.move,false,a.low)
+  inkBeast(1089+j*55+limit((a.x-170)*.34,-12,25),287+j*9,.47-j*.08,a.dir,t+2*j,true,a.move,false,a.low)
  }
 }
 function smallFlame(x,y,z,t){

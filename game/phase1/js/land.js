@@ -41,15 +41,29 @@ function ship(x,y,z){
   path('M-33 4q17 -2 41 0t28 -2M-19 9l27 -1M-10 -31l-4 9M15 -29l-1 9',1.5)
  })
 }
+// Keep the backdrop fixed as the town grows. Check the trunk, crown,
+// outbuildings, tall banners and the separate line reserved for lettering.
+function atlasFree(x,y,w,h){
+ return !towns.some(([a,b,u,v])=>
+  Math.abs(x-a)<155+w&&y>b-73&&y-h<b+64||
+  Math.abs(x-a)<53+w&&y>b-191&&y-h<b||
+  Math.abs(x-u)<111+w&&y>v-23&&y-h<v+23)
+}
+function mapFir(x,y,z){
+ if(x<16*z||x>aw-16*z||x<1199&&x>1054&&y<327&&y>253)return;
+ if(atlasFree(x,y,z*18,z*59))pine(x,y,z)
+}
+const atlasShore='M1692 421Q1616 457 1590 445T1506 467Q1486 489 1457 486C1375 483 1400 570 1348 590Q1285 604 1294 668C1311 728 1274 732 1265 766Q1262 784 1242 798Q1236 834 1334 864T1440 958';
+const atlasPond='M196 720Q227 686 269 724T337 748Q362 767 331 795T248 802Q173 791 201 767T196 720Z';
 function landscape(){
  for(let i=0;i<200;i++){
   const x=fr()*aw,y=fr()*ah;
-  if(towns.some(([a,b])=>Math.hypot(a-x,b-y)<122))continue;
+  if(!atlasFree(x,y,22,14))continue;
   if(fr()<.2)tuft(x,y,.78);
   else for(let k=0;k<4;k++)dot(x+fr()*21,y+fr()*8,.55+fr()*.78,'#786951');
  }
- const shore='M1692 421Q1616 457 1590 445T1506 467Q1486 489 1457 486C1375 483 1398 576 1306 592Q1244 602 1243 673Q1242 730 1281 720T1262 759Q1213 769 1206 787Q1196 841 1326 863T1440 958';
- path(shore+'H1700Z',2,'#f6f5ee');
+
+ path(atlasShore+'H1700Z',0,'#edf1eb');path(atlasShore,2);
  for(let i=0;i<72;i++){
   const x=1250+fr()*408,y=460+fr()*450;
   if(x+(y-500)*.6>1475&&x>1304)local(x,y,.6+fr()*.5,()=>path('M-12 1q4 1 8 -2q5 3 13 0',1.45,'','#706e63'));
@@ -57,34 +71,65 @@ function landscape(){
  ship(1435,703,.87);ship(1549,621,1.13);
  path('M1415 574q10 -10 17 0q4 -12 15 -10M1377 595q8 -7 13 1q7 -9 14 -5',2);
  path('M1447 799l21 -7 12 -17 8 -2 9 14 16 4 9 6Q1481 806 1447 799ZM1473 794l11 -16 -2 9M1541 785l13 -13 12 10Z',1.6,paper);
+ // The marsh drains west of the raised settlement.
+ path(atlasPond,1.7,'#dae2dc');
+ path('M224 747l27 1M249 776q13 3 24 -1t21 1M235 791l18 1M296 788l20 -1',1.4);
+ for(const [x,y] of [[212,715],[238,721],[192,775],[240,807],[295,814],[331,791]])tuft(x,y,1.38);
+ for(const p of [[105,227,.95],[188,198,.89],[207,163,.69],[478,147,.55],[507,204,.55],[511,159,.5],[557,134,.43],
+ [22,345,.34],[25,463,.29],[354,481,.34],[412,478,.52],
+ [1060,419,.43],[1114,441,.61],[1178,422,.44],[1114,152,.74],[1211,137,.51],
+ [1460,447,.35],[1536,431,.68],[1614,418,.78],
+ [668,880,.61],[754,898,.78],[830,883,.52],[911,893,.39]])hill(...p);
+ for(const p of [[32,277,23,37,7,.71],[473,185,59,48,9,.71],[551,171,34,29,6,.73],
+ [1466,154,164,53,36,1.16],[1580,250,55,89,22,1.23],[1269,175,71,32,11,.81],
+ [1203,366,40,12,6,.63],[1115,451,43,16,6,.72],[388,491,70,20,7,.61],
+ [74,736,71,60,23,1.03],[144,765,29,50,10,.86],[484,592,47,23,8,.73],[661,840,54,31,8,.79],
+ [866,816,31,25,4,.71],[1011,353,29,28,5,.71]])grove(...p.slice(0,6),mapFir);
  waterline(atlasStream,11);
- waterline('M364 163Q349 232 453 226T577 271Q603 315 645 291',5);
- path('M266 710Q292 692 331 731T417 772Q445 780 412 805T324 812Q249 791 278 767T266 710Z',1.7,'#dae2dc');
- path('M294 747l27 1M318 776q13 3 24 -1t21 1M305 791l18 1M366 796l25 -1',1.4);
- for(const [x,y] of [[285,719],[301,733],[269,775],[317,810],[360,823],[415,802]])tuft(x,y,1.38);
- for(const p of [[551,157,.62],[648,143,.81],[733,124,.49],[530,198,.72],[423,208,.45],
- [216,258,.9],[305,258,1.15],[374,277,.72],[155,310,.91],[68,343,.58],[249,314,.59],
- [98,531,.6],[161,537,.42],[402,510,.4],[521,462,.45],[1116,422,.53],[1183,426,.79],[1260,423,.55],
- [1042,160,.72],[1136,156,.93],[1231,174,.7],[1304,163,.42],[1536,431,.68],[1614,437,.86],
- [651,876,.55],[754,898,.85],[829,904,.59],[914,890,.45]])hill(...p);
- for(const p of [[83,357,69,48,10],[363,231,48,53,10,.79],[567,174,74,22,9,.76],
- [1475,159,169,61,34,1.2],[1577,246,84,80,18,1.37],[1323,237,86,37,14,.9],
- [1192,328,66,24,9,.74],[1150,446,57,18,7,.8],[156,597,41,35,8,.76],
- [99,710,84,58,20,1.1],[187,749,85,46,11,.89],[490,623,72,28,10,.81],[633,836,70,23,9,.81],
- [978,825,56,32,7,.84],[975,358,48,33,6,.76]])grove(...p);
+ path('M1223 802Q1245 803 1261 792L1252 805L1234 810Z',0,'#dae2dc');
+ path('M1200 801q25 4 45 -10M1227 807q16 -1 27 -7',1.4,'','#7d9189')
+}
+function atlasBridge(x,y,i){
+ local(x,y,1,()=>{
+  // The edges sit outside the traffic lane. Stone parapets at the main ford.
+  const stone=i===1;
+  path('M-32 -12Q0 -15 32 -12V12Q0 9 -32 12Z',1.8,paper);
+  for(let j=-27;j<=27;j+=6)line([j,-10,j,9],1.16,'#a3947b');
+  for(const side of [-1,1]){
+   const y=side*12;
+   path('M-32 '+y+'q32 -5 64 0v-5q-32 -5 -64 0Z',1.7,paper);
+   for(let j=-30;j<=30;j+=15)line([j,y-2+j*j/450,j,y-10+j*j/450],stone?3.4:2.3)
+  }
+  if(stone)path('M-26 13Q-14 14 -12 18Q0 4 12 18Q14 14 26 13',1.7,paper)
+ })
 }
 function settlements(){
- // Fields, water, mine entrances and docks belong to the land.
- strip(704,553,.95);strip(762,560,1.1);strip(819,565,.76);
- local(901,515,1,()=>{path('M-35 5Q1 -35 35 7L35 21Q1 -19 -35 19Z',2,paper);path('M-26 0v11M-16 -7V5M-5 -10V2M7 -10V3M17 -6V6M26 0v10',1.4)});
- // Iron mine and timber supports
- local(217,309,.7,()=>{
+ // Follow actual routes for approach tracks. Shared segments are drawn once.
+ const used=new Set();
+ c.save();c.setLineDash([3,7]);c.strokeStyle='#b7a88e';c.lineWidth=1.4;
+ for(const leg of ways)for(let j=1;j<leg.length;j++){
+  const a=leg[j-1],b=leg[j],key=[a.join(),b.join()].sort().join('/');
+  if(used.has(key))continue;
+  used.add(key);c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke()
+ }
+ c.restore();
+ crossings.forEach(([x,y],i)=>atlasBridge(x,y,i));
+ for(const [x,y,z] of [[663,575,.72],[709,579,.73],[774,577,.75],[461,776,.71],[516,778,.77]])strip(x,y,z);
+ // Exposed mine portal on the western flank, clear of the mill.
+ local(114,282,.67,()=>{
   path('M-92 0l16 -17 19 -7 14 -22 12 -6 10 -22 13 -5 18 21 26 9 8 19 16 6 18 23Z',2,paper);
   path('M-16 0V-20Q0 -42 16 -20V0Z',2,ink);
   path('M-23 -1V-27L0 -38L22 -27V0M-9 -5l-13 17M9 -5l14 16M-14 5L18 4',2.4);
  });
- for(let i=0;i<3;i++)local(1099+i*37,735+i*3,.58,()=>path('M-32 0L-2 -34L31 1Z M-14 -19l7 6 5 -8 13 4',2,paper));
- path('M1233 706l88 19 -2 9 -87 -20M1250 706v19M1270 708v22M1290 714v18M1313 718v21',2.4,paper);
- strip(466,772,.74);strip(519,774,.8);
- for(const [x,y] of [[159,567],[197,571],[179,555],[238,565]])local(x,y,.82,()=>path('M-17 0v-15l11 -5H17V-4L6 1ZM-16 -14H6L17 -20M6 -14V0',2,paper));
+ // Only the pier projects beyond Saltwick's shoreline. Salt dries on land.
+ path('M1255 682L1364 694V709L1255 696Z',2,paper);
+ for(let x=1260;x<1363;x+=8)line([x,683+(x-1260)*.11,x,696+(x-1260)*.11],1.25,'#847661');
+ for(let x=1266;x<1366;x+=23)line([x,693+(x-1260)*.11,x,703+(x-1260)*.11],3);
+ for(let i=0;i<3;i++)local(1225+i*23,733-i*3,.38,()=>path('M-32 0L-2 -34L31 1Z M-14 -19l7 6 5 -8 13 4',2,paper));
+ // The bastion stands on a ledge, the quarry on its own shelf to the east.
+ path('M42 585l17 11 15 1 12 12 26 1 22 6M216 613l31 -4 12 -9 22 1 12 -11 14 -3M67 599l5 11 12 6M254 612l18 -8M285 604l10 -10',1.7,'','#86775f');
+ local(361,582,.76,()=>{
+  path('M-55 -18L-41 -40H-21V-61L12 -66L20 -49H39V-31L56 -22M-21 -40L10 -42V-59M10 -42L28 -31V-20M-44 -22L-7 -26V-39',1.9,'','#796d5a');
+  for(const [x,y] of [[-26,0],[11,3],[0,-17],[45,1]])block(x,y,.44)
+ })
 }

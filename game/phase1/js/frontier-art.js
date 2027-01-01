@@ -123,7 +123,7 @@ function frontierAtlas(t){
   for(let j=n-1;j>=0;j--){
    if(age>=3&&j)continue;
    const [x,y,dir]=roadMark(trip,t,j);
-   local(x,y+j%2*7,1.14,()=>{
+   local(x,y+j%2*7*openLane(x,y),1.14,()=>{
     if(e)escortArt(e,j,n,t,dir,t<trip.end,e.stage==='returning');
     else{
      fieldSoldier(arm,false,t,j,!ambush&&t<trip.end,ambush,dir<0,false,a.letter,true,ambush?(age+.5)%.9:undefined);
