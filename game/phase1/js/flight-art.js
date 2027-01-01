@@ -33,10 +33,46 @@ function drawFlight(p,t){
   if(elder)line([11,-23,14+step*4,Math.max(-3,-2*step)],2)
  })
 }
+// Rear doors are leaf pairs fixed to the real wall endpoints. Seen
+// edge-on, show a narrow bevel so the crossbar remains legible.
+function posternLeaf(g,k,stone){
+ const side=Math.abs(g.ax)<.45,half=g.span/2,h=stone?32:24;
+ const pt=(u,v)=>[u*g.ax+(side? .29*v:0),u*g.ay-v];
+ for(const sign of [-1,1]){
+  const edge=half*sign,tip=edge*(1-k);
+  for(let j=0;j<6;j++){
+   const u=tween(edge,tip,j/6),v=tween(edge,tip,(j+1)/6);
+   path('M'+pt(u,0)+'L'+pt(u,h)+'L'+pt(v,h)+'L'+pt(v,0)+'Z',1.4,'#eee3cf')
+  }
+  line([...pt(edge,3),...pt(tip,h-3)],1.8);
+  for(const y of [4,h-4])line([...pt(edge,y),...pt(tip,y)],1.9)
+ }
+ if(k>.95){
+  line([...pt(-15,h/2),...pt(15,h/2)],4);
+  dot(...pt(0,h/2),2.9,paper);dot(...pt(0,h/2),1.55)
+ }
+}
+function rearDoors(d,layer,visible,a,t){
+ if(!a.gate||!(s.b.wall||s.b.fence))return;
+ const closed=a.clear?1-smooth(0,1.2,t-a.clear):smooth(a.closed-2,a.closed,t);
+ if(!closed)return;
+ for(const g of rampartShape(d).posterns){
+  if(!visible(g.x,g.y,72,94))continue;
+  // Allow late evacuees to be admitted without opening a lane for attackers.
+  let k=closed;
+  for(const p of s.people){
+   if(!p.flight||p.flight.inside||p.flight.hiding)continue;
+   const range=Math.hypot(p.x-g.x,p.y-g.y);
+   if(range<65)k=Math.min(k,.25+.75*smooth(30,65,range))
+  }
+  layer(g.y,()=>local(g.x,g.y,1,()=>posternLeaf(g,k,s.b.wall)))
+ }
+}
 function refugeArt(d,layer,visible){
  const t=clock()+acc,a=s.alarm;
  if(!a)return;
  const age=t-(a.clear||a.at);
+ rearDoors(d,layer,visible,a,t);
  if(!a.clear&&age<7&&visible(...d.shrine,90,150)){
   layer(d.shrine[1]+6,()=>local(...offset(d.shrine,0,-108),.83,()=>{
    c.rotate(.46*sin(t*7));path('M-11 4Q-6 0 -7 -6Q-5 -17 1 -16Q8 -16 8 -6Q8 0 13 4Z',1.8,paper);

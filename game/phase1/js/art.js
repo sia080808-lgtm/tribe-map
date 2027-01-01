@@ -81,6 +81,8 @@ function localRender(factor){
  drawMoat(d);
  const layers=[],posts=[];
  const layer=(y,draw,post=false)=>(post?posts:layers).push({y,draw});
+ // Flat debris belongs on the road, above the bridge but below every foot.
+ layer.ground=[];
  layer.actors=[];drawGrove(layer,visible);
  queueWalls(d,layer,visible);
  queueMasonry(d,layer,visible);
@@ -135,6 +137,7 @@ function localRender(factor){
   walkOnStreet(layer,p,()=>villager(p))
  }
  resolveStreet(d,layer,visible);
+ for(const paint of layer.ground)paint();
  for(const item of layers.sort((a,b)=>a.y-b.y))item.draw()
  if(s.feud>s.t){local(...offset(d.square,0,-30),1,()=>path('M0 -1L-2 -12M7 1L13 -6M-10 0L-17 -7',2.1))}
  

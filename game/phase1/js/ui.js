@@ -345,7 +345,7 @@ function loop(t){
  if(!panelName||trans||t<500)render();
  requestAnimationFrame(loop)
 }
-document.fonts.load('20px Book').catch(()=>{}).then(()=>{
+Promise.all([document.fonts.load('400 20px Book','잠자리'),document.fonts.load('700 20px Book','잠자리')]).catch(()=>{}).then(()=>{
  init();resize();if(!view)makeGround();wire();hud();render();
  ready=true;now=performance.now();requestAnimationFrame(loop)
 })

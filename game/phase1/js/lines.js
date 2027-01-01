@@ -114,6 +114,20 @@ function stopAtGate(d,u){
  u.pt=[u.pt[0]+dx*(12-depth),u.pt[1]+dy*(12-depth)];
  u.walking=false;delete u.road
 }
+// A main-gate breach does not unlock the other entrances. Intersect
+// the actual swept step, including oblique gateways and fast mounted units.
+function stopAtPostern(d,u){
+ const [x,y]=u.prev,[X,Y]=u.pt;
+ if(x===X&&y===Y)return;
+ for(const g of rampartShape(d).posterns){
+  const a=(x-g.x)*g.ay-(y-g.y)*g.ax,b=(X-g.x)*g.ay-(Y-g.y)*g.ax;
+  if(a*b>0||a===b)continue;
+  const q=a/(a-b),dx=X-x,dy=Y-y;
+  if(Math.abs((x+dx*q-g.x)*g.ax+(y+dy*q-g.y)*g.ay)>g.span/2+1)continue;
+  const k=Math.max(0,q-8/Math.hypot(dx,dy));
+  u.pt=[x+dx*k,y+dy*k];u.walking=false;delete u.road;return
+ }
+}
 function tickLine(r){
  const z=r.war,f=z.field,d=estates[z.b],t=clock();
  if(!f||t<f.start)return;
@@ -123,7 +137,10 @@ function tickLine(r){
  for(const u of l.units){
   if(u.hp<=0||t<u.enter)continue;
   walkLine(u,t);
-  if(u.attack&&f.wall&&!V(z.b).gap)stopAtGate(d,u);
+  if(u.attack&&f.wall){
+   if(!V(z.b).gap)stopAtGate(d,u);
+   stopAtPostern(d,u)
+  }
   aimLine(z,u,t);
   if(!u.attack||u.special==='rebel'){
    const p=kin(V(z.b),u.uid);

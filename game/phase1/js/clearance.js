@@ -13,7 +13,13 @@ function rampartShape(d){
   return {x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,ax:(b[0]-a[0])/span,ay:(b[1]-a[1])/span,span}
  });
  const gates=gaps(d.walls);if(d.inner)gates.push(...gaps(d.inner).slice(d.level===4?-1:0));
- const shape={edges,outline,gates,blocks:foundations(d)};
+ // Wall runs end at road openings. Exclude the main gate, marsh
+ // channels and unfinished spans with no posts to support a door.
+ const attached=p=>!d.standing||d.segments.some(([x,y,u,v])=>
+  (p[0]===x&&p[1]===y)||(p[0]===u&&p[1]===v));
+ const posterns=gates.slice(0,d.walls.length-1).filter((g,j)=>
+  !waterAt(d.i,g.x,g.y)&&attached(d.walls[j].at(-1))&&attached(d.walls[j+1][0]));
+ const shape={edges,outline,gates,posterns,blocks:foundations(d)};
  rampartInfo.set(d,shape);return shape
 }
 function insideRing(d,[x,y]){

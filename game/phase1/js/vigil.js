@@ -39,14 +39,17 @@ function onMapArmy(d,z,layer,visible){
   if(!ram&&attack.length&&b.impact>=-1.62&&b.impact<0&&visible(...d.gate,510,430)){
    layer(1200,()=>missile(pos[0]-26*orient,pos[1]-75,d.gate[0],d.gate[1]-30,1+b.impact/1.62,95,5))
   }
-  if(attack.length&&b.impact>=0&&b.impact<1)paint(d.gate,85,()=>{
+  if(attack.length&&b.impact>=0&&b.impact<1&&visible(...d.gate,85,115)){
+   const k=b.impact;
    for(let j=0;j<8;j++){
-    const k=b.impact;
-    local(52*k*cos(j*4),Math.min(0,-32+100*k*k-67*k*Math.abs(sin(j))),1,()=>{
+    const x=d.gate[0]+52*k*cos(j*4),dy=Math.min(0,-32+100*k*k-67*k*Math.abs(sin(j)));
+    const chip=()=>local(x,d.gate[1]+dy,1,()=>{
      c.rotate(j+k*7);path('M-4 -2L2 -5L5 2L-3 3Z',1.7,paper)
-    })
+    });
+    if(dy===0)layer.ground.push(chip);
+    else layer(d.gate[1]+120,chip)
    }
-  },120)
+  }
  }
  if(z.plan?.a==='ruse'&&b.charge<3){
   const wagon=front(d,Math.max(48,dist(d.exit,d.gate)*(1-smooth(0,8,b.age))));

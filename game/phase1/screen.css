@@ -27,7 +27,7 @@
 #main #date{font-size:1.02em;gap:0}
 #date i{display:none}
 #date svg{order:-1;color:var(--red);margin-right:.45em}
-#stats{font:1.12em Georgia,serif}
+#stats{font:1.12em Book,serif}
 #main #stats button{gap:.34em;padding:0 .52em}
 #stats svg{width:1.2em;height:1.2em}
 #eye{position:relative;margin-left:.34em}
@@ -43,7 +43,7 @@
 #pause:before{content:'';position:absolute;width:1.92em;height:1.92em;border:1.3px solid var(--stroke);border-radius:50%}
 #pause svg{width:1.1em;stroke-width:2.65}
 #tempo i{margin:0 .12em}
-#main #speed{font:1.18em Georgia}
+#main #speed{font:1.18em Book,serif}
 #main #hud .margin{position:absolute;left:2%;width:96%;height:1px;background:var(--rule);isolation:isolate}
 .margin:after{content:'';position:absolute;top:-1.5px;left:50%;width:4px;height:4px;transform:rotate(45deg);background:var(--muted);box-shadow:0 0 0 4px var(--sheet)}
 .margin.top{top:var(--bar)}
