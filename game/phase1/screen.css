@@ -113,3 +113,16 @@
 #pane summary{padding:.9em 0;cursor:pointer;font-weight:600}
 #main.narrow #crest.ruined div{flex-direction:column-reverse;align-items:flex-start}
 #main.narrow #crest.ruined .regionName{display:block;font-size:.74em;border:0;padding:0;margin:0}
+
+/* Only one line speaks at a time. Leave the map touchable under it. */
+#hud.captioned #event{visibility:hidden}
+#main #sceneCaption,#main #directorOff{
+ position:absolute;color:var(--stroke);background:var(--sheet);font:inherit;
+ border:0;border-radius:2px;box-shadow:0 0 .55em .36em var(--sheet)
+}
+#main #sceneCaption{bottom:calc(var(--bar) + .85em);left:50%;transform:translateX(-50%);
+ width:max-content;max-width:91%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+ pointer-events:none;font-size:1.11em;line-height:1.5;text-align:center}
+#main #directorOff{right:2.1%;top:calc(var(--bar) + .7em);min-height:2.6em;padding:0 .6em;pointer-events:auto}
+#main #sceneCaption[hidden],#main #directorOff[hidden]{display:none}
+#main #directorToggle{margin:.45em 0;border-bottom:1px solid var(--rule)}

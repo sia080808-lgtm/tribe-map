@@ -1,13 +1,20 @@
 // Read-only staging. Time comes from the simulation, never a separate playback clock.
 // Two seconds is a provisional beat for local events, not a change to the season clock.
-const beatSeconds=2;
+const beatSeconds=2,sceneMargin=80;
 const sceneBooks=new WeakMap(),stagePoints=new WeakMap();
 function indexScenes(snapshot){
  // A settled war can leave st.wars before its last peace beat.
  const recent=new Map(sceneBooks.get(world)?.recent);
  for(const [id,w] of recent)if(st.t-w.end>3)recent.delete(id);
  for(const w of st.wars)if(w.over)recent.set(w.id,w);
- sceneBooks.set(world,{spots:snapshot.spots,brewing:snapshot.brewing,town:-1,recent});
+ // A peace report may name the winner's seat. Its closing scene is at the battlefield.
+ const spots=snapshot.spots.map(spot=>{
+  if(spot.k!=='peace')return spot;
+  const war=st.log.find(e=>e.id===spot.event)?.war;
+  const at=recent.get(war)?.target??st.log.find(e=>e.kind==='war'&&e.war===war)?.target;
+  return {...spot,at:at??spot.at,war}
+ });
+ sceneBooks.set(world,{spots,brewing:snapshot.brewing,town:-1,recent});
 }
 function scenePlaces(d){
  if(stagePoints.has(d))return stagePoints.get(d);
@@ -26,7 +33,7 @@ function sceneLevel(i,point,factor=1){
  if(view||chosen!==i)return 0;
  if(!point||zoom<1.6)return 1;
  const scale=sc*zoom*factor;
- return Math.abs(point[0]-cx)*scale<=w/2&&Math.abs(point[1]-cy)*scale<=h/2?2:0
+ return Math.abs(point[0]-cx)<=w/(2*scale)+sceneMargin&&Math.abs(point[1]-cy)<=h/(2*scale)+sceneMargin?2:0
 }
 function beatAt(beats,start,end,time,extra){
  if(!beats.length||time<start||time>=end)return null;
@@ -75,7 +82,7 @@ function localTimeline(book,i){
   const t=times.get(e.id)??e.t*8;
   const priority=book.spots.find(x=>x.event===e.id)?.pri??(e.big?45:10);
   const hint=book.brewing.find(x=>x.at===i&&x.k===e.kind);
-  const start=e.kind==='sabotage'&&!darkAt(t)?t+(26-dayTime(t)+dayLength)%dayLength:t;
+  const start=(e.kind==='sabotage'||e.kind==='revolt')&&!darkAt(t)?t+(26-dayTime(t)+dayLength)%dayLength:t;
   recent.push({e,w,source,start,priority:peace?110:priority+(hint?.pct||0)/100});
  }
  const list=[];
@@ -85,7 +92,7 @@ function localTimeline(book,i){
   const push=(beats,ph)=>{
    if(!beats?.length)return;
    const end=start+beats.length*beatSeconds;
-   list.push({start,end,beats,priority:x.priority,event:e.id,kind:e.kind,at:i,from,ph});
+   list.push({start,end,beats,priority:x.priority,event:e.id,war:e.war,kind:e.kind,at:i,from,ph});
    start=end;
   };
   if(w&&w.over){

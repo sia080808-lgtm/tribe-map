@@ -49,12 +49,18 @@ const {pathToFileURL}=require('node:url'),{resolve}=require('node:path');
    for(let i=0;i<80;i++)worldTick();
    SIM.log(st,'revolt','',{prov:3,sub:'won',big:1,lords:[3]});readEvents();
    const start=encodeGame(3,0,0);
-   for(let i=0;i<140;i++)worldTick();
+   for(let i=0;i<320;i++)worldTick();
    const plain=encodeGame(3,0,0);
    decodeGame(start);setView(false,3,false);zoom=1.6;cx=820;cy=450;
    const levels=[sceneLevel(3,[cx,cy]),sceneLevel(2,[cx,cy]),sceneLevel(3,[0,0])];
    zoom=1.59;levels.push(sceneLevel(3,[cx,cy]));
    const steps=[];
+   // A daylight report waits until night for the first gathering.
+   for(let j=0;j<180;j++){
+    if(currentScene()?.kind==='revolt')throw Error('Daylight gathering');
+    animateTick()
+   }
+   if(!darkAt(clock()))throw Error('Expected night');
    for(let i=0;i<140;i++){
     animateTick();
     if(i%20===9&&i<100){

@@ -28,9 +28,10 @@ function figures(){
  }
  return list
 }
-function currents(map){
+function currents(map,visible){
  const time=clock()+acc;
  const ripple=(x,y,d=0)=>{
+  if(visible&&!visible(x,y,14,10))return;
   local(x,y,1,()=>{c.rotate(d);path('M-7 0q3 -2 7 0t8 0M-3 4h4',1.36,'','#7d9189')})
  };
  if(map){

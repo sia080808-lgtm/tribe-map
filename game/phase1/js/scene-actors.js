@@ -26,12 +26,22 @@ function sceneTrack(d,part,places){
  const track={point,total};
  cache.set(key,track);return track
 }
-function stageActors(d,part,layer,factor){
+function blendLayer(layer,opacity){
+ if(opacity===1)return layer;
+ return (y,paint)=>layer(y,()=>{c.save();c.globalAlpha*=opacity;paint();c.restore()})
+}
+function stageActors(d,part,layer,factor,mix,battle){
+ if(!part){if(!battle)stageWarning(d,layer,factor,mix);return}
+ if(mix<1)paintActors(d,part,blendLayer(layer,1-mix),factor,1);
+ if(mix>0&&!battle)paintActors(d,part,blendLayer(layer,mix),factor,2);
+}
+function paintActors(d,part,layer,factor,detail){
  if(!part||view)return;
  const {beat:b,q}=part,t=clock()+acc,places=scenePlaces(d);
  const at=places[b.at]||places.square;
- const quality=sceneLevel(d.i,at,factor);
+ const quality=Math.min(detail,sceneLevel(d.i,at,factor));
  const fade=smooth(0,.08,q)*(1-smooth(.90,1,q));
+ if(detail===2&&(quality===2||b.k==='mourn')&&inkAction(d,part,layer,at,fade,factor))return;
  if(b.k==='burn'){
   if(!quality)return;
   const roof=b.at==='barn'?d.barn:b.at==='house'?d.homes[0]:null;
@@ -39,7 +49,13 @@ function stageActors(d,part,layer,factor){
   layer(roof?roof[1]+2:y,()=>local(x,y,1,()=>{
    c.globalAlpha*=fade;
    smoke(0,0);
-   if(quality===2){smoke(-18,5);smoke(19,1)}
+   if(quality===2){
+    smoke(-18,5);smoke(19,1);
+    for(const i of [-1,0,1])local(12*i,0,.8,()=>{
+     c.scale(1,1+.22*sin(10*t+i*4));
+     path('M-3 0Q-12 -5 -6 -15L-3 -10Q1 -17 -1 -26Q11 -13 4 0Z',1.85,paper)
+    })
+   }
   }));
   return
  }
@@ -65,12 +81,13 @@ function stageActors(d,part,layer,factor){
  const run=Math.min(track.total,walking?(fast?330:part.ph==='go'?650:215):54);
  const distance=track.total-run+run*smooth(0,walking?.95:.74,q);
  const [x,y,dir]=track.point(distance);
- const level=sceneLevel(d.i,[x,y],factor);
+ const level=Math.min(detail,sceneLevel(d.i,[x,y],factor));
  if(!level)return;
  if(cart){
   layer(y,()=>local(x,y,1,()=>{
    c.globalAlpha*=fade;
-   if(b.k==='cart')drawCart({x:0,y:0,dir,s:level===2?distance:0});
+   if(b.k==='cart'&&b.at==='gate'&&part.kind==='war'&&level===2)hayWagon(dir,distance);
+   else if(b.k==='cart')drawCart({x:0,y:0,dir,s:level===2?distance:0});
    else{carter(dir,level===2?distance:0);c.scale(dir,1);handCart(level===2?distance/5:0)}
   }));
   return

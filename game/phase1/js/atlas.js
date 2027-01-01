@@ -30,20 +30,21 @@ function atlasRender(progress=0){
  c.lineCap=c.lineJoin='round';drawLand();drawTravelers();
  for(const agent of world.politics.agents)if(clock()<agent.arrive)inkAgent(agent,...agentPoint(agent),1.12);
  twilight(true);
- if(!bare&&p<.22)for(let i=0;i<7;i++)mapLabel(i);
+ if(!bare&&p<.22){for(let i=0;i<7;i++)mapLabel(i);drawSpotMarks()}
 }
-function setView(map,i=chosen,animate=true){
+function setView(map,i=chosen,animate=true,automatic=false){
  main.classList.remove("reading");
  if(i==null||!world.v[i])return;
  let prev=view;chosen=i;s=V(i);view=map?1:0;zoom=1;cx=800;cy=450;focus=-1;panelName='';$('pane').hidden=true;flashUntil=0;
  if(!map&&groundId!==chosen)makeGround();
- trans=animate&&prev!==view?{at:performance.now(),into:!map}:null;hud();render();save()
+ trans=animate&&prev!==view?{at:performance.now(),into:!map}:null;hud();render();if(!automatic)save()
 }
 function render(){
  if(!world)return;
  sc=Math.min(w/W,h/H)*(view?.96:1.035);
  if(main.classList.contains('reading')&&!view&&zoom===1)cx=800+$('pane').offsetWidth*.44/sc;
  else if(zoom===1)cx=800;
+ updateCaption();
  if(trans){
  let p=limit((performance.now()-trans.at)/575,0,1);if(p>=1)trans=null;
  else{let r=p*p*(3-2*p);if(!trans.into)r=1-r;
@@ -63,6 +64,8 @@ function spotTap(x,y){
   const [ax,ay]=agentPoint(z);
   if(Math.hypot(u-ax,v-ay+19)<37)return openPane('agent'+z.id)
  }
+ const mark=spotMarks().find(m=>Math.hypot(u-m.x,v-m.y)<m.size*1.65);
+ if(mark)return visitMark(mark.spot);
  let i=townAt(u,v,true);if(i>=0)setView(false,i)
 }
 function magnify(up,point=null){
@@ -77,7 +80,7 @@ function gestures(){
  let xy=e=>rot?[e.clientY,h-e.clientX]:[e.clientX,e.clientY];
  canvas.onpointerdown=e=>{
  canvas.setPointerCapture(e.pointerId);pts.set(e.pointerId,xy(e));
- if(pts.size===1){lock=false;drag={pt:xy(e),cx,cy,move:false}}
+ if(pts.size===1){lock=false;drag={pt:xy(e),cx,cy,move:e.pointerId===director.intercept}}
  if(pts.size===2){let [a,b]=[...pts.values()];pinch={start:Math.max(18,dist(a,b)),pt:[(a[0]+b[0])/2,(a[1]+b[1])/2],zoom,cx,cy};drag=null}
  };
  canvas.onpointermove=e=>{

@@ -3,7 +3,7 @@ let ready=false,paused=false,panelName='',view=1,bare=false,speed=1,acc=0,flash=
 let lastSave=0;
 function save(){
  if(!world)return;
- try{localStorage.setItem(saveKey,encodeGame(chosen,view,atlasMode,paused));lastSave=performance.now()}
+ try{localStorage.setItem(saveKey,encodeGame(director.origin?.chosen??chosen,director.origin?.view??view,atlasMode,paused));lastSave=performance.now()}
  catch{flash='저장 공간이 부족합니다.';flashUntil=performance.now()+3600}
 }
 function init(){
@@ -81,6 +81,7 @@ function openPane(k,extra=''){
  if(k==='sundial'||k==='older'){name='야간 기록';t=watchBook(k==='older')}else if(/^(affairs|sealed|agent[0-9]+|(?:rule|forces|spies)[0-6])$/.test(k)){[name,t]=legislature(k)}else if(k==='atlasList'){
  name='일곱 영지';
  t='<small>1380년 3월 개막 · 잉글랜드 서부와 웨일스의 경계</small><p>와이강과 세번강 하구에서 영감을 얻은 가상의 일곱 영지입니다. 영주와 수비대는 같은 문장을 쓰고 주민은 지역에 따라 다른 옷을 입습니다.</p>';
+ t+=button('directorToggle',director.enabled?'감독 카메라 끄기':'감독 카메라 켜기')+'<small>20초 동안 손을 떼면 볼 만한 곳을 찾아갑니다. 화면을 만지면 멈춥니다.</small>';
  for(const h of houses){
   const i=h.i,l=leader(i);
   t+='<button class="roll" data-do="enter'+i+'"><canvas width="354" height="152" data-plate="'+i+'"></canvas><span>'+h.name+'　'+(ruinLabel(V(i))||count(V(i))+'명')+'<small>'+esc(SIM.nm(l))+'</small><small>'+h.dress+'</small></span></button>';
@@ -163,6 +164,11 @@ function tap(x,y){
  focus=-1;zoom=1;bound();hud()
 }
 function command(k){
+ if(k==='directorOff'||k==='directorToggle'){
+  setDirectorEnabled(k!=='directorOff'&&!director.enabled);
+  if(panelName)hide();
+  return
+ }
  if(k==='eye'||k==='back'){bare=!bare;$('hud').hidden=bare;$('return').hidden=!bare;return}
  if(k==='close'||k==='dismiss')return hide()
  if(k.startsWith('watch'))return watch(+k.slice(5));
@@ -199,7 +205,7 @@ function wire(){
   if(e.detail&&pressed!==b)return;
   if(b&&b.id!=='return')command(b.dataset.do||b.id)
  }
- gestures();
+ wireDirector();gestures();
  window.onresize=resize;window.onpagehide=save;document.onvisibilitychange=()=>{save();now=performance.now()};window.onkeydown=e=>{if(e.key==='Escape'){if(panelName)hide();else if(!view)setView(true)}}
 }
 function loop(t){
@@ -210,6 +216,7 @@ function loop(t){
  if(t-lastSave>4200)save();
  }
  if(focus>=0)follow();
+ directorUpdate(t);
  if(Math.floor(prev*2)!==Math.floor(s.t*2)||main.classList.contains('moonlit')!==(darkness(clock()+acc)>.78))hud()
  if(!panelName||trans||t<500)render();
  requestAnimationFrame(loop)

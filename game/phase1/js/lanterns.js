@@ -6,7 +6,7 @@ function candle(x,y,r,wide=4,high=6){
  c.fillStyle='#ffdf92';c.fillRect(x-wide/2,y-high/2,wide,high);
  c.fillStyle='#fff3c0';c.fillRect(x-wide/2+1,y-high/2+1,Math.max(1,wide-2),Math.max(1,high-2))
 }
-function twilight(map){
+function twilight(map,visible){
  const t=clock()+acc,shade=darkness(t);
  if(shade<=.001)return;
  c.save();
@@ -40,16 +40,16 @@ function twilight(map){
  }else{
   const d=estate(),i=chosen;
   for(const [key,[x,y]] of Object.entries(d.sites)){
-   if(!s.b[key]||key[0]!=='h')continue;
+   if(!s.b[key]||key[0]!=='h'||!visible(x,y,60,64))continue;
    const n=Number(key.slice(1)),occupied=s.people.some(p=>sleeping(p)&&p.id%houseCount(s)===n-1);
    if(!occupied&&n%2===0)continue;
    const [dx,dy]=i===5?[12,-26]:i===3?[13,-14]:i===2?[23,-11]:[13,-12];
    candle(x+dx,y+dy,31+sin(t*2+n)*2,5.7,5.6)
   }
   const hallLights=[[[0,-12],[-62,-43],[61,-43]],[[24,-22],[-63,-10],[88,-12]],[[24,-27],[-35,-27],[0,-15]],[[27,-27]],[[0,-124],[-44,-10]],[[21,-46]],[[0,-17],[-60,-39],[60,-39]]];
-  for(const pt of hallLights[i])candle(...offset(d.hall,...pt),i===4?67:35,6,10);
-  candle(...offset(d.shrine,0,-53),25,4,7);
-  for(const p of s.people)if(p.job===8&&!p.station&&!(s.raid&&dist([p.x,p.y],d.gate)<102))candle(interpolate(p).x+11*(p.phase===1?estate().out[0]||estate().out[1]:p.dir||1),interpolate(p).y-18,28+2*sin(t*4+p.id),4,6);
+  if(visible(...d.hall,130,200))for(const pt of hallLights[i])candle(...offset(d.hall,...pt),i===4?67:35,6,10);
+  if(visible(...d.shrine,35,90))candle(...offset(d.shrine,0,-53),25,4,7);
+  for(const p of s.people)if(p.job===8&&visible(p.x,p.y,70,80)&&!p.station&&!(s.raid&&dist([p.x,p.y],d.gate)<102))candle(interpolate(p).x+11*(p.phase===1?estate().out[0]||estate().out[1]:p.dir||1),interpolate(p).y-18,28+2*sin(t*4+p.id),4,6);
   if(s.b.fence)for(const a of [d.walls[0][0],d.walls.at(-1).at(-1)])candle(...offset(a,0,s.b.wall?-23:-13),25,4,6);
   if(event?.i===chosen&&t-event.t<=6){
    const [x,y]=event.pt;
