@@ -23,15 +23,21 @@ SIM.addLord = (st, cul, seat, o = {}) => {
 // 땅을 넘긴다. 땅을 모두 잃은 영주는 사라진다
 SIM.give = (st, p, to) => {
   const old = st.lords[p.owner]; p.owner = to.id; p.occ = null; p.siege = null; p.levyOut = 0; p.unrest = clamp(p.unrest + (to.cul == old.cul ? 8 : 18), 0, 100);
-  if (old.alive && !SIM.own(st, old).length) SIM.fall(st, old, to);
-  else if (old.alive && old.seat == p.id) old.seat = SIM.own(st, old).sort((a, b) => pop(b) - pop(a))[0].id;
+  SIM.lostLand(st, old, p, to, to);
+};
+// 사람 사는 땅을 모두 잃은 영주는 사라진다 (폐허만 쥐고는 집안을 잇지 못한다)
+SIM.lostLand = (st, old, p, heir, by) => {
+  if (!old.alive) return; const rest = SIM.own(st, old).filter(q => !q.waste);
+  if (!rest.length) { for (const q of SIM.own(st, old)) q.owner = heir.id; SIM.fall(st, old, by); }
+  else if (old.seat == p.id || st.prov[old.seat].owner != old.id) old.seat = rest.sort((a, b) => pop(b) - pop(a))[0].id;
 };
 SIM.fall = (st, l, by) => {
   l.alive = false; if (l.army) SIM.disband(st, l);
   for (const v of st.lords) if (v.alive && v.liege == l.id) { v.liege = by && by.alive && by.id != v.id ? SIM.top(st, by).id == v.id ? null : by.id : null; }
-  for (const w of st.wars) { if (w.a == l.id || w.d == l.id) w.over = 'fall'; w.al = w.al.filter(i => i != l.id); w.dl = w.dl.filter(i => i != l.id); }
+  for (const w of st.wars) { if (!w.over && (w.a == l.id || w.d == l.id)) { w.over = 'fall'; w.end = st.t; st.stat.moot = (st.stat.moot || 0) + 1; } w.al = w.al.filter(i => i != l.id); w.dl = w.dl.filter(i => i != l.id); }
   for (const k in st.tr) { const [a, b] = k.split('-'); if (+a == l.id || +b == l.id) delete st.tr[k]; }
-  log(st, 'fall', `${nm(l)}의 집안이 땅을 모두 잃고 사라졌다.`, { lords: [l.id], big: 1 });
+  st.loans = st.loans.filter(x => x.from != l.id && x.to != l.id);
+  log(st, 'fall', st.exiles.some(e => e.house == l.house && e.t == st.t) ? `${nm(l)}의 집안은 땅을 모두 잃고 떠돌이가 되었다. 언젠가 돌아올지도 모른다.` : `${nm(l)}의 집안이 땅을 모두 잃고 사라졌다.`, { lords: [l.id], big: 1 });
 };
 
 // 계승. 문화마다 법이 다르다
@@ -49,8 +55,8 @@ SIM.succeed = (st, l, cause) => {
     } else {
       l.v = l.heir.v; l.age = l.heir.age; l.gen++; l.legit = clamp(l.legit * .5 + 32, 30, 80);
       if (l.age < 16) { l.regent = 16 - l.age; l.legit -= 12; note = ` 새 ${C.title}은(는) 겨우 ${l.age}살이라 섭정이 다스린다.`; }
-      if (C.succ == 'partition' && own.length > 1 && rnd(st) < .7) {      // 형제가 땅을 나눈다
-        const p = own.filter(p => p.id != l.seat).sort((a, b) => pop(b) - pop(a))[0], bro = SIM.addLord(st, l.cul, p.id, { like: oldV, house: l.house, legit: 50, maa: Math.floor(l.maa * .4), kn: Math.floor(l.kn * .3) });
+      if (C.succ == 'partition' && own.filter(p => p.id != l.seat && !p.waste).length && rnd(st) < .7) {      // 형제가 땅을 나눈다 (폐허는 나눌 땅이 아니다)
+        const p = own.filter(p => p.id != l.seat && !p.waste).sort((a, b) => pop(b) - pop(a))[0], bro = SIM.addLord(st, l.cul, p.id, { like: oldV, house: l.house, legit: 50, maa: Math.floor(l.maa * .4), kn: Math.floor(l.kn * .3) });
         l.maa -= bro.maa; l.kn -= bro.kn; bro.claims[l.id] = 1; l.claims[bro.id] = 1; SIM.grudge(st, l, bro.id, 20); SIM.grudge(st, bro, l.id, 20);
         note += ` 관습대로 동생 ${bro.nm}이(가) ${p.n}을(를) 떼어 받았다.`;
       }
@@ -71,7 +77,9 @@ SIM.succeed = (st, l, cause) => {
     const T = tr(st, l.id, o.id); if (T.ally && !T.marriage) T.ally = 0; if (T.marriage) T.marriage = Math.max(0, T.marriage - 1) || undefined;
     l.op[o.id] = (l.op[o.id] + SIM.baseOp(st, l, o)) / 2; o.op[l.id] = (o.op[l.id] + SIM.baseOp(st, o, l)) / 2; l.grudge[o.id] *= .5; o.grudge[l.id] *= .6; l.intel[o.id] = .3;
   }
+  l.amb = clamp(C.ambition * .45 + .1 + rnd(st) * .5, .05, .95); l.raidy = clamp(C.raid * .6 + rnd(st) * .35 - .05, 0, .95); l.debtCB = null;
   log(st, 'succ', `${D.CULTURE[l.cul].n} ${C.title} ${old}이(가) ${cause} 죽었다. ${law}: 새 ${C.title}은(는) ${l.nm}.${note}`, { lords: [l.id], big: 1 });
+  SIM.afterSuccession(st, l);
 };
 
 // 해가 바뀔 때
@@ -81,7 +89,7 @@ SIM.newYear = st => {
     l.age++; if (l.regent > 0) { l.regent--; if (!l.regent) { l.legit += 10; log(st, 'succ', `${nm(l)}이(가) 어른이 되어 직접 다스리기 시작했다.`, { lords: [l.id] }); } }
     if (l.heir) l.heir.age++; else if ((C.succ == 'primo' || C.succ == 'partition') && l.age >= 18 && l.age < 58 && rnd(st) < (l.spouse != null ? .22 : .1)) l.heir = { age: 0, v: SIM.virt(st, l.v) };
     // 이븐 할둔의 결속력: 거친 살림과 승리가 올리고, 넉넉함과 오랜 평화가 내린다
-    const rich = clamp(l.tre / 3000, 0, 1), tgt = C.vig - rich * 15 - (l.gen - 1) * (C.nomad ? 1 : 3);
+    const rich = clamp(l.tre / 3000, 0, 1), tgt = C.vig - rich * 15 - (l.gen - 1) * (C.nomad ? 1 : 3) - (l.liege == null ? Math.max(0, SIM.realmProv(st, l).length - 2) * 4 : 0);   // 넓어질수록 느슨해진다
     l.vig = clamp(l.vig + (tgt - l.vig) * .05, 20, 100);
     l.pres = clamp(l.pres + (20 - l.pres) * .06, 0, 100); l.wex = Math.max(0, l.wex - (SIM.atWar(st, l) ? 0 : 10));
     l.legit = clamp(l.legit + (55 + (l.piety - 50) * .2 + l.pres * .2 - l.legit) * .08, 0, 100);
@@ -115,13 +123,14 @@ SIM.polStep = st => {
     if (a.liege == b.id) tg += (b.legit - 50) * .5 + b.v.sin * 2 + b.pres * .15 - a.wex * .25 - (b.regent ? 15 : 0) - (b.excom ? 20 : 0) - (a.cul != b.cul ? 12 : 0) + (T.hostage > st.t ? 12 : 0) + (b.v.eom - 5) * 1.5;
     if (b.liege == a.id) tg += 12;
     if (a.liege == b.id) tg -= Math.max(0, SIM.vassals(st, b).length - 2) * 5 + (a.forced == b.id ? 12 : 0); else if (!SIM.sameRealm(st, a, b) && b.liege == null) tg -= Math.max(0, SIM.realmProv(st, b).length - 4) * 5;   // 너무 커진 나라는 모두가 두려워한다
-    if (a.excom && D.CULTURE[b.cul].faith == 'church') tg -= 0; if (b.excom && D.CULTURE[a.cul].faith == 'church') tg -= 15;
+    if (b.excom && SIM.faithOf(a) == 'church') tg -= 15; if (SIM.faithOf(a) != SIM.faithOf(b) && (a.faith || b.faith)) tg -= 10;                                 // 새 가르침을 받아들인 나라와 옛 믿음의 나라는 서로 꺼린다
     a.op[b.id] = clamp(a.op[b.id] + (tg - a.op[b.id]) * .1, -100, 100);
     a.intel[b.id] = clamp(a.intel[b.id] + ((T.pact || a.liege == b.id || b.liege == a.id ? .55 : .3) - a.intel[b.id]) * .05, 0, 1);
     if (a.bias && a.bias[b.id]) a.bias[b.id] *= .9;
   }
   for (const k in st.tr) { const T = st.tr[k], tb = T.tribute; if (tb) { const f = st.lords[tb.from], to = st.lords[tb.to];
     if (!f.alive || !to.alive || st.t > tb.until || SIM.sameRealm(st, f, to)) { delete T.tribute; continue; }
+    if (st.ext) { if (st.m == 9) { const q = Math.round(Math.max(tb.amt, f.tre * (tb.rate || .1))); if (f.tre >= q + 30) { tb.late = 0; log(st, 'due', `${nm(f)}이(가) ${nm(to)}에게 올해의 조공 은 ${q}닢을 보냈다.`, { lords: [f.id, to.id], fx: [{ k: 'gold', n: Math.max(1, Math.round(q / 10)), from: f.seat, to: to.seat }] }); } else if (!tb.late) { tb.late = 1; SIM.grudge(st, to, f.id, 15, `${f.nm}이(가) 조공을 거른다`); log(st, 'due', `${nm(f)}이(가) ${nm(to)}에게 보낼 조공을 걸렀다.`, { lords: [f.id, to.id] }); } } continue; }
     const q = tb.amt / 12; if (f.tre >= q) { f.tre -= q; to.tre += q; } else if (!tb.late) { tb.late = 1; SIM.grudge(st, to, f.id, 15, `${f.nm}이(가) 조공을 거른다`); } } }
   for (const l of live) {
     if (l.excom > 0 && --l.excom == 0) log(st, 'church', `${nm(l)}의 파문이 풀렸다.`, { lords: [l.id] });
@@ -150,5 +159,264 @@ SIM.rebel = (st, v, lg, friends) => {
   v.exLiege = lg.id; v.liege = null; for (const f of friends) { f.exLiege = lg.id; f.liege = null; }
   log(st, 'rebel', `${nm(v)}이(가) 주군 ${nm(lg)}에게 한 맹세를 거두었다${friends.length ? ` (${friends.map(f => f.nm).join(', ')}도 함께)` : ''}.`, { lords: [v.id, lg.id], big: 1 });
   const w = SIM.declare(st, lg, v, 'rebel', v.seat, '맹세를 깬 봉신'); if (w) for (const f of friends) { w.dl.push(f.id); }
+};
+}
+
+// ════════════════════════════════════════════════════════════
+// 나라의 흥망: 전쟁의 끝, 다스리는 부담, 폐허와 새 나라, 망명자, 세력 균형, 빚과 대역사, 새 가르침
+{
+const D = SIM.D, { rnd, clamp, log, pop, tr, nm } = SIM;
+const pick = (st, a) => a[Math.floor(rnd(st) * a.length)];
+
+// 화면 쪽이 한 번씩 적용할 효과. 바깥 싸움 모드에서만 붙인다 (엔진 혼자 돌 때는 엔진이 제 장부를 직접 고친다)
+//   gold: 은을 금화로(÷10). from이나 to가 -1이면 세상 밖으로 나가거나 밖에서 들어온다
+//   people: 주민. frac이면 그 비율만큼, n이면 엔진 인구(÷scale). to가 있으면 그 마을로 옮겨 간다
+//   order: 질서 ±n,  ruin: 건물이 frac만큼 무너진다,  food: 먹을 것이 frac만큼 사라진다
+const G = (st, silver, from, to) => ({ k: 'gold', n: Math.max(1, Math.round(silver / 10)), from, to });
+const FX = (st, list) => st.ext ? { fx: list.filter(Boolean) } : {};
+SIM.faithOf = l => l.faith || D.CULTURE[l.cul].faith;
+SIM.lands = (st, l) => SIM.own(st, l).filter(p => !p.waste);                       // 폐허는 다스리는 땅으로 치지 않는다
+SIM.roomFor = (st, l) => 2 + Math.floor(l.v.eom / 4) + (['council', 'order'].includes(D.CULTURE[l.cul].succ) ? 1 : 0);
+// 군대가 집을 비웠는가 (빈집)
+SIM.away = (st, l) => { const T = SIM.top(st, l); if (st.ext) return (T.awayUntil || 0) > st.t || st.wars.some(w => !w.over && (w.a == T.id || w.al.includes(T.id)));
+  return !!T.army && SIM.top(st, st.lords[st.prov[T.army.at].owner]).id != T.id; };
+
+// ── 1. 전쟁의 끝 ─────────────────────────────────────────────
+// 이긴 쪽의 성격, 진 쪽의 말솜씨, 원한, 믿음, 다스릴 손이 남았는지에 따라 다섯 길 가운데 하나로 끝난다
+//   tribute 조공국   vassal 봉신   puppet 꼭두각시를 앉힘   annex 합병   raze 불태우고 버림
+const exile = (st, l, home, why) => { st.exiles.push({ house: l.house, cul: l.cul, nm: l.nm, home, t: st.t, v: l.heir ? l.heir.v : l.v, faith: l.faith }); if (st.exiles.length > 12) st.exiles.shift(); };
+SIM.raze = (st, A, p) => {
+  const lost = p.pe * .7, ns = st.adj[p.id].map(x => st.prov[x.to]).filter(q => !q.waste && q.owner != A.id);
+  for (const q of ns) { q.pe += lost * .35 / ns.length; q.unrest = clamp(q.unrest + 4, 0, 100); }          // 살아남은 이들은 이웃 마을로 흩어진다
+  A.tre += p.bu * .8 + p.pe * .1 + p.cl * 2; p.pe -= lost; p.bu *= .15; p.cl *= .3; p.food *= .1; p.store = 0; p.sheep *= .2; p.pigs *= .2; p.fort = 0; p.dev = .8; p.charter = false;
+  for (const k in p.bld) p.bld[k] = 0; p.waste = Math.max(1, st.t); p.work = null; p.great = []; p.unrest = 0;
+  for (const o of st.lords) if (o.alive && o != A) SIM.like(o, A.id, SIM.faithOf(o) == SIM.faithOf(A) ? -12 : -6);                  // 모두가 그 이름을 두려워하고 미워한다
+  return ns;
+};
+SIM.settleWar = (st, w) => {
+  const A = st.lords[w.a], L = st.lords[w.d], p = st.prov[w.target], CA = D.CULTURE[A.cul], own = SIM.lands(st, L), owner = st.lords[p.owner];
+  if (w.goal == 'rebel') {
+    L.liege = A.id; L.exLiege = null; const fine = Math.min(L.tre, 80); L.tre -= fine; A.tre += fine; tr(st, A.id, L.id).hostage = st.t + 120; L.op[A.id] = 30; A.legit = clamp(A.legit + 6, 0, 100);
+    for (const id of w.dl) { const f = st.lords[id]; if (f.alive && f.exLiege == A.id) { f.liege = A.id; f.exLiege = null; } }
+    return SIM.endWar(st, w, 'att', `${nm(A)}이(가) 맹세를 깬 ${L.nm}을(를) 다시 무릎 꿇렸다. 벌금을 물리고 볼모를 잡았다.`, FX(st, [G(st, fine, L.seat, A.seat)]));
+  }
+  if (w.goal == 'free') {                                                                 // 합종이 이겼다: 꿇렸던 이들이 풀려나고 빼앗긴 땅이 일어선다
+    const freed = SIM.vassals(st, L).filter(v => v.forced == L.id || v.cul != L.cul || v.op[L.id] < 60), names = [];
+    for (const v of freed) { v.liege = null; v.forced = null; v.exLiege = null; tr(st, v.id, L.id).hostage = 0; tr(st, v.id, L.id).truce = st.t + 120; SIM.like(v, A.id, 20); names.push(v.nm); }
+    for (const q of SIM.own(st, L)) if (q.id != L.seat && !q.waste && q.cul != L.cul) { const v = newHouse(st, q, {}); tr(st, v.id, L.id).truce = st.t + 120; SIM.like(v, A.id, 20); names.push(v.nm); }
+    for (const k in st.tr) { const tb = st.tr[k].tribute; if (tb && tb.to == L.id) delete st.tr[k].tribute; }
+    const pay = Math.round(Math.min(L.tre * .25, 400)); L.tre -= pay; A.tre += pay; L.pres = clamp(L.pres - 20, 0, 100); L.legit = clamp(L.legit - 8, 0, 100); A.pres = clamp(A.pres + 15, 0, 100);
+    return SIM.endWar(st, w, 'att', `${nm(A)}과(와) 함께한 이들이 ${nm(L)}을(를) 꺾었다. ${names.length ? names.join(', ') + '이(가) 풀려나 홀로 섰다. ' : ''}${L.nm}은(는) 은 ${pay}닢을 물고 조공 받던 것도 잃었다.`, { terms: 'free', ...FX(st, [G(st, pay, L.seat, A.seat)]) });
+  }
+  const last = owner.id == L.id && own.length <= 1 && SIM.vassals(st, L).length == 0, whole = owner.id == L.id && p.id == L.seat;      // 본거지가 떨어졌는가
+  const same = SIM.faithOf(A) == SIM.faithOf(L), kin = A.cul == L.cul, room = SIM.lands(st, A).length < SIM.roomFor(st, A), hate = A.grudge[L.id] || 0, f = SIM.faults(A.v), lf = SIM.faults(L.v);
+  const talk = clamp((L.v.ji + L.v.sin * .5 - 6) * .06 - (lf.includes('proud') ? .2 : 0), -.25, .4);                                       // 진 쪽의 말솜씨
+  const u = {
+    tribute: .3 + (CA.nomad ? .5 : 0) + (same ? 0 : .2) + talk + (room ? 0 : .15) + (L.cul == 'town' ? .4 : 0),
+    vassal: CA.nomad || L.cul == 'town' ? -9 : .35 + (same ? .2 : -.1) + (kin ? .15 : 0) + talk * .7,
+    puppet: !whole || CA.nomad ? -9 : .12 + (A.v.ji >= 7 ? .25 : 0) + hate / 200 + (lf.includes('proud') ? .2 : 0) + (same ? 0 : .1),
+    annex: CA.nomad && p.ter != 'steppe' ? -9 : .2 + (A.amb ?? CA.ambition) * .5 + (kin ? .2 : 0) - (same ? 0 : .1) - (room ? 0 : .4) - talk * .5,
+    raze: -.45 + hate / 110 + (10 - A.v.in) * .05 + (CA.nomad ? .2 : 0) + (same ? 0 : .15) + (f.includes('hot') || f.includes('reckless') ? .1 : 0) - talk,
+  };
+  if (w.goal == 'conquer') { u.annex += .35; u.raze += .1; u.vassal -= .2; u.tribute -= .2; } else { u.vassal += .3; u.tribute += .2; u.puppet += .1; u.annex -= .1; }
+  if (!whole) { u.vassal = u.tribute = u.puppet = -9; }                                   // 본거지가 아닌 땅 한 곳을 두고 싸웠다: 갖거나 태운다
+  // 가장 그럴듯한 길이 가장 자주 나오지만 늘 그 길로 가지는 않는다
+  const ks = Object.keys(u).filter(k => u[k] > -5), ws = ks.map(k => Math.exp(u[k] * 3)); let r = rnd(st) * ws.reduce((a, b) => a + b, 0), how = ks[ks.length - 1];
+  for (let i = 0; i < ks.length; i++) { r -= ws[i]; if (r <= 0) { how = ks[i]; break; } }
+  const  soft = talk > .12 ? ` ${L.nm}의 사신이 말을 잘해 이만큼으로 막았다.` : '';
+  A.pres = clamp(A.pres + 12, 0, 100);
+  if (how == 'tribute') {
+    const amt = Math.round(Math.max(20, L.inc * (3.5 - talk * 3))); tr(st, A.id, L.id).tribute = { from: L.id, to: A.id, amt, until: st.t + 180 };
+    return SIM.endWar(st, w, 'att', `${nm(L)}이(가) ${nm(A)}에게 무릎을 꿇었다. 해마다 은 ${amt}닢을 바친다.${soft}`, { terms: how });
+  }
+  if (how == 'vassal') {
+    L.liege = A.id; L.exLiege = null; L.forced = A.id; if (talk <= .12) tr(st, A.id, L.id).hostage = st.t + 120; L.op[A.id] = 35 + (talk > .12 ? 10 : 0);
+    for (const q of SIM.own(st, L)) q.occ = null;
+    return SIM.endWar(st, w, 'att', `${nm(L)}이(가) ${nm(A)} 앞에 무릎 꿇고 두 손을 내밀어 봉신이 되었다.${talk > .12 ? soft + ' 볼모는 보내지 않는다.' : ' 아들을 볼모로 보냈다.'}`, { terms: how });
+  }
+  if (how == 'puppet') {                                                                  // 옛 주인을 내쫓고 말 잘 듣는 사람을 앉힌다
+    const old = nm(L); exile(st, L, L.seat);
+    L.house = st.houses++; L.gen = 1; L.v = SIM.virt(st, { ji: 4, sin: 3, in: 4, yong: 3, eom: 4 }); L.nm = SIM.newName(st, L.cul); L.age = 28 + Math.floor(rnd(st) * 14); L.heir = null; L.legit = 28; L.amb = .1;
+    L.liege = A.id; L.exLiege = null; L.forced = null; L.op[A.id] = 78; L.memo = []; L.claims = {}; for (const q of SIM.own(st, L)) { q.occ = null; q.unrest = clamp(q.unrest + 14, 0, 100); }
+    return SIM.endWar(st, w, 'att', `${nm(A)}이(가) ${old}을(를) 내쫓고 말 잘 듣는 ${L.nm}을(를) 그 자리에 앉혔다. 쫓겨난 이는 이웃 땅으로 달아났다.`, { terms: how, ...FX(st, [{ k: 'order', at: L.seat, n: -14 }]) });
+  }
+  const pn = p.n, lnm = L.nm;
+  if (how == 'raze') {
+    const silver = Math.round(p.bu * .8 + p.pe * .1 + p.cl * 2), ns = SIM.raze(st, A, p);
+    if (last) exile(st, L, p.id); else SIM.grudge(st, L, A.id, 40, `${A.nm}이(가) ${pn}을(를) 불태웠다`);
+    SIM.endWar(st, w, 'att', `${nm(A)}이(가) ${pn}을(를) 불태우고 사람들을 흩어 버렸다. ${last ? lnm + '의 집안은 달아났고 ' : ''}땅은 폐허로 남았다.`,
+      { terms: how, prov: p.id, ...FX(st, [{ k: 'people', at: p.id, frac: -.7, to: ns.length ? ns[0].id : -1 }, { k: 'ruin', at: p.id, frac: .8 }, { k: 'food', at: p.id, frac: -.9 }, G(st, silver, p.id, A.seat)]) });
+    SIM.give(st, p, A); p.unrest = 0; p.held = 0; return;                                  // 강화를 먼저 적고 땅을 넘긴다 (땅을 넘기다 집안이 사라지면 전쟁도 함께 지워지므로)
+  }
+  if (last) exile(st, L, p.id); else { SIM.grudge(st, L, A.id, 25, `${A.nm}에게 ${pn}을(를) 빼앗겼다`); L.claims[A.id] = 1; }
+  A.legit = clamp(A.legit + 4, 0, 100);
+  SIM.endWar(st, w, 'att', `${nm(A)}이(가) ${pn}을(를) 제 땅으로 삼았다. ${last ? lnm + '의 집안은 땅을 잃고 달아났다.' : lnm + '은(는) 이를 갈며 물러났다.'}`, { terms: 'annex', prov: p.id, ...FX(st, [{ k: 'order', at: p.id, n: -12 }]) });
+  SIM.give(st, p, A); p.held = st.t; SIM.afterConquest(st, A, p, owner);
+};
+
+// ── 2. 다스리는 부담 ─────────────────────────────────────────
+// 빼앗은 땅은 열 해 동안 수비대를 먹여야 하고 민심이 사납다. 감당 못 하면 옛 주인에게 돌려주고 조공을 받거나, 부하에게 떼어 주거나, 손을 뗀다
+const newHouse = (st, p, o = {}) => { const old = st.lords[p.owner], v = SIM.addLord(st, o.cul || p.cul, p.id, { legit: o.legit ?? 55, maa: o.maa ?? Math.round(pop(p) * .03), tre: o.tre ?? 40, house: o.house, like: o.like });
+  if (o.nm) v.nm = o.nm; if (o.faith) v.faith = o.faith; p.waste = 0; p.held = 0; p.occ = null; if (old.alive) { v.claims[old.id] = 1; SIM.lostLand(st, old, p, v, null); } return v; };
+const burden = (st, l, own) => {
+  for (const p of own) { if (p.waste) continue;
+    if (st.ext && p.id != l.seat && p.xSilver >= 100) { const tax = Math.round(p.xSilver * .1); log(st, 'levy', `${nm(l)}이(가) 딸린 마을 ${p.n}에서 세금으로 은 ${tax}닢을 거두었다.`, { prov: p.id, lords: [l.id], fx: [G(st, tax, p.id, l.seat), { k: 'order', at: p.id, n: -2 }] }); }
+    if (!p.held) continue; const yrs = (st.t - p.held) / 12, foreign = p.cul != l.cul; if (yrs > (foreign ? 12 : 6)) { p.held = 0; continue; }
+    const cost = Math.max(pop(p) * (foreign ? .09 : .045), st.ext ? l.tre * (foreign ? .05 : .025) : 0); l.tre -= cost; if (!st.ext) p.unrest = clamp(p.unrest + (foreign ? 5 : 2) - l.v.in * .3, 0, 100);
+    const hard = l.tre < 0 || p.unrest > 68 || (l.regent > 0 && p.unrest > 50);
+    if (st.ext && cost >= 5) log(st, 'garrison', `${nm(l)}이(가) ${p.n}에 둔 수비대의 삯을 치렀다.`, { prov: p.id, lords: [l.id], ...FX(st, [G(st, cost, l.seat, -1), foreign ? { k: 'order', at: p.id, n: -3 } : null]) });
+    if (!hard || p.id == l.seat || rnd(st) > .5) continue;
+    const ex = st.exiles.find(e => e.home == p.id);
+    if (ex && l.v.ji >= 5) {                                                                // 옛 주인을 불러 조공을 약속받고 돌려준다
+      st.exiles = st.exiles.filter(e => e != ex); const v = newHouse(st, p, { house: ex.house, cul: ex.cul, nm: ex.nm, like: ex.v, legit: 60, faith: ex.faith }); v.claims = {};
+      tr(st, l.id, v.id).tribute = { from: v.id, to: l.id, amt: Math.round(Math.max(15, pop(p) * .08)), until: st.t + 180 }; tr(st, l.id, v.id).truce = st.t + 120; SIM.like(v, l.id, 20);
+      log(st, 'release', `${nm(l)}은(는) ${p.n}을(를) 다스리기가 벅차 쫓겨났던 ${v.nm}을(를) 불러들였다. 조공을 약속받고 땅을 돌려주었다.`, { prov: p.id, lords: [l.id, v.id], big: 1 });
+    } else if (l.v.eom >= 5 || rnd(st) < .5) {                                               // 부하에게 떼어 준다
+      const v = SIM.addLord(st, l.cul, p.id, { like: l.v, liege: l.id, legit: 45, maa: Math.min(10, Math.floor(l.maa * .2)) }); l.maa -= v.maa; v.op[l.id] = 68; p.held = 0; p.unrest = clamp(p.unrest - 10, 0, 100);
+      log(st, 'vassal', `${nm(l)}이(가) 다스리기 벅찬 ${p.n}을(를) 부하 ${v.nm}에게 맡겼다.`, { prov: p.id, lords: [l.id, v.id] });
+    } else {                                                                                 // 손을 뗀다: 그 땅 사람들이 스스로 우두머리를 세운다
+      const v = newHouse(st, p, {}); SIM.grudge(st, l, v.id, 10);
+      log(st, 'rise', `${nm(l)}이(가) ${p.n}에서 손을 뗐다. 그곳 사람들은 ${v.nm}을(를) 우두머리로 세웠다.`, { prov: p.id, lords: [v.id, l.id], big: 1 });
+    }
+  }
+};
+
+// ── 3. 폐허, 새 나라, 돌아온 망명자 (해마다) ─────────────────
+const wasteland = st => {
+  for (const p of st.prov) if (p.waste) { const yrs = (st.t - p.waste) / 12, owner = st.lords[p.owner]; if (yrs < 3) continue;
+    const ex = st.exiles.find(e => e.home == p.id), creed = st.adj[p.id].map(x => st.prov[x.to]).find(q => q.creed && q.creedShare > .3);
+    const near = st.adj[p.id].map(x => SIM.top(st, st.lords[st.prov[x.to].owner])).filter((o, i, a) => o.alive && a.indexOf(o) == i && o.tre > 350 && SIM.lands(st, o).length < SIM.roomFor(st, o) && !SIM.atWar(st, o));
+    const r = rnd(st);
+    if (r < .07) {                                                                          // 새 나라가 선다
+      const settlers = 60 + Math.floor(rnd(st) * 60);
+      if (ex) { st.exiles = st.exiles.filter(e => e != ex); const v = newHouse(st, p, { house: ex.house, cul: ex.cul, nm: ex.nm, like: ex.v, legit: 65, faith: ex.faith }); p.pe += settlers;
+        log(st, 'rise', `쫓겨났던 ${v.nm}의 집안이 흩어진 사람들을 모아 ${p.n}의 폐허로 돌아왔다. 나라를 다시 세운다.`, { prov: p.id, lords: [v.id], big: 1, ...FX(st, [{ k: 'people', at: p.id, n: settlers, from: -1 }]) }); }
+      else if (creed) { const F = st.faiths[creed.creed], v = newHouse(st, p, { faith: creed.creed, legit: 60, like: { ji: 6, sin: 8, in: 7, yong: 5, eom: 7 } }); p.pe += settlers; p.creed = creed.creed; p.creedShare = .8; p.bld.shrine = 1;
+        log(st, 'rise', `${F.n}을(를) 따르는 무리가 ${p.n}의 폐허에 모여 새 나라를 세웠다. 우두머리는 설교자 ${v.nm}.`, { prov: p.id, lords: [v.id], big: 1, ...FX(st, [{ k: 'people', at: p.id, n: settlers, from: -1 }]) }); }
+      else { const v = newHouse(st, p, {}); p.pe += settlers; log(st, 'rise', `떠돌던 사람들이 ${p.n}의 폐허에 모여들었다. ${v.nm}을(를) 우두머리로 세우고 새 나라를 열었다.`, { prov: p.id, lords: [v.id], big: 1, ...FX(st, [{ k: 'people', at: p.id, n: settlers, from: -1 }]) }); }
+    } else if (r < .17 && near.length) {                                                    // 이웃이 돈을 들여 사람을 옮겨 심는다
+      const o = near.sort((a, b) => b.tre - a.tre)[0], seat = st.prov[o.seat], n = Math.min(90, seat.pe * .15); o.tre -= 250; seat.pe -= n; p.pe += n; p.waste = 0; p.dev = .4;
+      if (p.owner != o.id) { if (owner.alive) SIM.grudge(st, owner, o.id, 10); p.owner = o.id; } p.cul = o.cul; p.held = 0;
+      log(st, 'settle', `${nm(o)}이(가) 은 250닢을 들여 ${p.n}의 폐허에 사람들을 옮겨 살게 했다.`, { prov: p.id, lords: [o.id], big: 1, ...FX(st, [G(st, 250, o.seat, -1), { k: 'people', at: p.id, n, from: o.seat }]) });
+      SIM.afterConquest(st, o, p, owner);
+    }
+  }
+  // 망명자는 옛 땅이 어지러울 때 돌아온다
+  for (const e of [...st.exiles]) { const p = st.prov[e.home], l = st.lords[p.owner]; if (st.t - e.t > 480) { st.exiles = st.exiles.filter(x => x != e); continue; }
+    if (p.waste || st.t - e.t < 36 || l.house == e.house) continue; const weak = p.unrest > 55 || l.regent > 0 || SIM.away(st, l) || l.legit < 38;
+    if (!weak || rnd(st) > .12) continue; st.exiles = st.exiles.filter(x => x != e);
+    if (p.unrest + l.v.in * -2 + rnd(st) * 40 > 50) { const seatOf = l.seat == p.id && SIM.own(st, l).length == 1; if (seatOf) continue;
+      const v = newHouse(st, p, { house: e.house, cul: e.cul, nm: e.nm, like: e.v, legit: 70, faith: e.faith }); p.unrest = 25; SIM.grudge(st, l, v.id, 30, `${v.nm}이(가) 돌아와 ${p.n}을(를) 되찾았다`);
+      log(st, 'rise', `쫓겨났던 ${v.nm}의 집안이 돌아왔다. ${p.n} 사람들이 성문을 열어 옛 주인을 맞았다.`, { prov: p.id, lords: [v.id, l.id], big: 1, ...FX(st, [{ k: 'order', at: p.id, n: 15 }]) }); }
+    else log(st, 'rise', `쫓겨났던 ${e.nm}의 집안이 ${p.n}을(를) 되찾으려 했으나 ${nm(l)}의 병사들에게 잡혔다.`, { prov: p.id, lords: [l.id] });
+  }
+};
+
+// ── 4. 세력 균형: 하나가 너무 커지면 나머지가 손을 잡는다 (합종) ──
+const balance = st => {
+  const tops = st.lords.filter(l => l.alive && l.liege == null), land = st.prov.filter(p => !p.waste).length;
+  const H = tops.map(l => [l, SIM.realmProv(st, l).filter(p => !p.waste).length]).sort((a, b) => b[1] - a[1])[0];
+  if (!H || tops.length < 3 || H[1] / land < .4) { st.hegemon = null; return; }
+  const h = H[0]; st.hegemon = h.id; const rest = tops.filter(l => l != h && !SIM.allied(st, l.id, h.id) && !(tr(st, l.id, h.id).tribute));
+  for (const l of rest) { SIM.like(l, h.id, -6); for (const o of rest) if (o != l) SIM.like(l, o.id, 5); }
+  if (rest.length >= 2 && st.t > (st.leagueAt || 0)) { st.leagueAt = st.t + 120; const ms = rest.slice(0, 4);
+    for (const a of ms) for (const b of ms) if (a.id < b.id && !SIM.hostile(st, a.id, b.id)) { tr(st, a.id, b.id).ally = st.t + 144; tr(st, a.id, b.id).truce = st.t + 144; }
+    log(st, 'league', `${nm(h)}이(가) 너무 커졌다. ${ms.map(l => l.nm).join(', ')}이(가) 함께 맞서기로 맹세했다.`, { lords: [ms[0].id, ms[1].id], big: 1 }); }
+  // 합종의 칼: 패권자가 흔들리거나 집을 비웠을 때 가장 센 이가 앞장선다
+  if (rest.length >= 2 && st.t > (st.leagueWar || 0) && !SIM.atWar(st, rest[0])) { const ms = rest.filter(l => !SIM.truce(st, l.id, h.id) && !SIM.atWar(st, l)).sort((a, b) => SIM.force(st, b) - SIM.force(st, a)), lead = ms[0];
+    const weak = h.regent > 0 || SIM.away(st, h) || SIM.atWar(st, h) || h.legit < 45, sum = ms.reduce((s, l) => s + SIM.force(st, l), 0);
+    if (lead && ms.length >= 2 && sum * .8 > SIM.est(st, lead, h) * (weak ? .7 : 1.15) && lead.v.yong + lead.v.ji >= 9) { st.leagueWar = st.t + 96;
+      const w = SIM.declare(st, lead, h, 'free', h.seat, '너무 커진 이웃'); if (w) for (const l of ms.slice(1)) if (!w.al.includes(l.id) && l.op[h.id] < 30) { w.al.push(l.id); if (!st.ext) { const a = SIM.muster(st, l, w, .25); a.mode = 'march'; a.war = w.id; } } } }
+  const rich = rest.filter(l => l.v.ji >= 6 && l.tre > 200).sort((a, b) => b.tre - a.tre)[0], weak = SIM.vassals(st, h).sort((a, b) => a.op[h.id] - b.op[h.id])[0];   // 벌교(伐交): 패권자의 봉신을 돈으로 흔든다
+  if (rich && weak && weak.op[h.id] < 60) { rich.tre -= 60; weak.tre += 60; SIM.like(weak, h.id, -12); SIM.like(weak, rich.id, 10);
+    log(st, 'spy', `${nm(rich)}의 은이 ${h.nm}의 봉신 ${weak.nm}에게 몰래 건너갔다.`, { lords: [rich.id, weak.id], ...FX(st, [G(st, 60, rich.seat, weak.seat)]) }); }
+};
+// 큰 나라는 주인이 죽을 때 갈라진다. 힘으로 꿇린 봉신과 마음이 뜬 봉신은 새 주군을 인정하지 않는다
+SIM.afterSuccession = (st, l) => {
+  const vs = SIM.vassals(st, l); if (!vs.length) return; const shaky = l.regent > 0 || l.gen == 1 || l.legit < 45, gone = [];
+  for (const v of vs) { const pr = (v.forced == l.id ? .45 : 0) + clamp((55 - v.op[l.id]) / 60, 0, .4) + (shaky ? .25 : 0) + (vs.length > 2 ? .1 : 0) - l.v.eom * .02;
+    if (rnd(st) < pr) { v.liege = null; v.forced = null; v.exLiege = null; tr(st, v.id, l.id).hostage = 0; tr(st, v.id, l.id).truce = st.t + 36; SIM.grudge(st, l, v.id, 15); gone.push(v); } }
+  if (gone.length) log(st, 'rebel', `${gone.map(v => nm(v)).join(', ')}이(가) 새 주군 ${l.nm}을(를) 인정하지 않고 홀로 섰다. 맹세는 죽은 이와 한 것이었다.`, { lords: [gone[0].id, l.id], big: 1 });
+  for (const p of SIM.own(st, l)) if (p.held && !p.waste && p.id != l.seat && p.cul != l.cul && shaky && p.unrest > 40 && rnd(st) < .5) { const v = newHouse(st, p, {});
+    log(st, 'rise', `주인이 바뀐 틈에 ${p.n} 사람들이 들고일어나 ${v.nm}을(를) 우두머리로 세웠다.`, { prov: p.id, lords: [v.id, l.id], big: 1 }); }
+};
+
+// ── 5. 돈의 쓰임 (해마다) ────────────────────────────────────
+// 성군은 풀고 짓고, 낭비꾼은 잔치로 날리고, 장사 나라는 이웃에 빌려준다. 빚을 떼이면 싸울 명분이 된다
+const WORK = { minster: ['큰 성당', 1100], grove: ['큰 신전', 800], hall: ['궁전', 900], road: ['돌다리와 큰길', 600] };
+const money = (st, l, own) => {
+  const C = D.CULTURE[l.cul], seat = st.prov[l.seat], f = SIM.faults(l.v), rich = l.tre - (300 + l.upk * 6), war = SIM.atWar(st, l);
+  const saint = l.v.ji + l.v.in >= 14, waster = (l.v.eom <= 4 && l.v.ji <= 6) || (f.includes('proud') && l.v.ji <= 4) || (l.regent > 0 && rnd(st) < .4), miser = l.v.eom >= 8 && l.v.in <= 4;
+  // 무너진 것을 다시 짓는다
+  for (const p of own) if (!p.waste && p.dev > .15 && l.tre > 120 && !miser) { const c = Math.min(l.tre * .2, p.dev * 220); l.tre -= c; p.dev = Math.max(0, p.dev - c / 400);
+    if (c >= 20 && st.t > (p.cdRebuild || 0)) { p.cdRebuild = st.t + 36; log(st, 'rebuild', `${nm(l)}이(가) 은 ${Math.round(c)}닢을 들여 ${p.n}의 무너진 집과 다리를 고친다.`, { prov: p.id, lords: [l.id], ...FX(st, [G(st, c, l.seat, -1), { k: 'ruin', at: p.id, frac: -.15 }]) }); } }
+  if (rich <= 0) return;
+  // 궁정 살림: 포도주, 비단, 향신료, 사냥개와 매. 곳간이 찰수록 씀씀이도 커진다
+  if (st.ext) { const c = Math.round(rich * (miser ? .01 : waster ? .07 : .035)); if (c >= 20) { l.tre -= c; log(st, 'court', `${nm(l)}의 집안 살림에 올해 은 ${c}닢이 들었다.`, { lords: [l.id], fx: [G(st, c, l.seat, -1)] }); } }
+  if (war) return;
+  if (waster && rnd(st) < .4) { const c = rich * .45; l.tre -= c; l.pres = clamp(l.pres + 3, 0, 100); for (const p of own) p.feast = 3;
+    if (c >= 40) log(st, 'waste', `${nm(l)}은(는) ${pick(st, ['사냥과 잔치', '마상 시합', '비단과 보석', '아첨꾼들에게 준 선물'])}(으)로 은 ${Math.round(c)}닢을 날렸다.`, { lords: [l.id], ...FX(st, [G(st, c, l.seat, -1)]) }); return; }
+  if (waster) return;
+  if (saint && rich > 80) { const c = rich * .2; l.tre -= c; l.legit = clamp(l.legit + 3, 0, 100); l.piety = clamp(l.piety + 2, 0, 100); for (const p of own) { p.unrest = clamp(p.unrest - 6, 0, 100); p.food += c / own.length; }
+    if (st.t > (l.cd.alms || 0)) { l.cd.alms = st.t + 48; log(st, 'alms', `${nm(l)}이(가) 곳간을 열어 세금을 덜고 가난한 이들을 먹였다. 사람들은 어진 ${C.title}이라 부른다.`, { lords: [l.id], ...FX(st, [G(st, c, l.seat, -1), ...own.map(p => ({ k: 'order', at: p.id, n: 5 }))]) }); } }
+  // 대역사: 한 세대가 걸리는 큰 공사
+  const done = seat.great || [], holy = SIM.faithOf(l) == 'pagan' ? 'grove' : 'minster';
+  if (!seat.work && rich > 250 && !miser && done.length < 3) { const want = [l.piety >= 55 || saint ? holy : null, f.includes('proud') || l.pres < 25 ? 'hall' : null, l.v.ji >= 7 ? 'road' : null, holy, 'hall', 'road'].filter(k => k && !done.includes(k)), kind = want[0];
+    if (kind && rnd(st) < .3) { seat.work = { kind, cost: Math.round(Math.max(WORK[kind][1], rich * .6)), paid: 0, by: l.id, t: st.t }; log(st, 'works', `${nm(l)}이(가) ${seat.n}에 ${WORK[kind][0]}을(를) 짓기 시작했다. 한 세대는 걸릴 일이다.`, { prov: seat.id, lords: [l.id], big: 1, work: kind }); } }
+  if (seat.work && rich > 40) { const wk = seat.work, c = Math.min(rich * .4, Math.max(110, wk.cost / 8), wk.cost - wk.paid); l.tre -= c; wk.paid += c;
+    if (wk.paid >= wk.cost) { seat.work = null; seat.great = [...done, wk.kind]; l.pres = clamp(l.pres + 20, 0, 100); l.legit = clamp(l.legit + 8, 0, 100); seat.unrest = clamp(seat.unrest - 10, 0, 100);
+      if (wk.kind == 'minster' || wk.kind == 'grove') { l.piety = clamp(l.piety + 15, 0, 100); seat.cl += 6; } if (wk.kind == 'road') for (const x of st.adj[seat.id]) x.e.paved = 1;
+      log(st, 'works', `${seat.n}의 ${WORK[wk.kind][0]}이(가) ${Math.round((st.t - wk.t) / 12)}해 만에 다 지어졌다. ${wk.kind == 'road' ? '장삿길이 넓어졌다.' : wk.kind == 'hall' ? '이웃들이 부러워한다.' : '멀리서 순례자가 찾아온다.'}`, { prov: seat.id, lords: [l.id], big: 1, work: wk.kind, done: 1, ...FX(st, [G(st, c, l.seat, -1), { k: 'order', at: seat.id, n: 10 }]) }); }
+    else if (st.ext && c >= 10) log(st, 'works', `${seat.n}의 ${WORK[wk.kind][0]} 공사에 은 ${Math.round(c)}닢이 들어갔다 (${Math.round(wk.paid / wk.cost * 100)}%).`, { prov: seat.id, lords: [l.id], work: wk.kind, ...FX(st, [G(st, c, l.seat, -1)]) }); }
+  // 빌려주기
+  if (l.tre > 500 + l.upk * 6 && (C.trade >= .4 || l.v.ji >= 7) && !st.loans.some(x => x.from == l.id && !x.over)) {
+    const b = st.lords.filter(o => o.alive && o != l && o.tre < Math.max(70, l.tre * .12) && !(o.bad > st.t) && l.op[o.id] >= 5 && !SIM.hostile(st, l.id, o.id) && !st.loans.some(x => x.to == o.id && !x.over) && (SIM.atWar(st, o) || SIM.own(st, o).some(p => p.dev > .2 || p.hunger > .03) || o.tre < Math.max(20, l.tre * .05)) && (SIM.neigh(st, SIM.top(st, l)).includes(SIM.top(st, o)) || tr(st, l.id, o.id).pact)).sort((a, b) => l.op[b.id] - l.op[a.id])[0];
+    if (b) { const amt = Math.round(Math.min(l.tre * .3, st.ext ? 1500 : 300)), owed = Math.round(amt * 1.5); l.tre -= amt; b.tre += amt; st.loans.push({ from: l.id, to: b.id, amt, owed, left: owed, due: st.t + 60, miss: 0 }); SIM.like(b, l.id, 10);
+      log(st, 'loan', `${nm(l)}이(가) ${nm(b)}에게 은 ${amt}닢을 빌려주었다. 다섯 해에 걸쳐 ${owed}닢으로 갚기로 했다.`, { lords: [l.id, b.id], big: 1, ...FX(st, [G(st, amt, l.seat, b.seat)]) }); } }
+};
+const loans = st => { for (const x of st.loans) { if (x.over) continue; const L = st.lords[x.from], B = st.lords[x.to];
+    if (!L.alive || !B.alive) { x.over = 'gone'; continue; } const inst = Math.min(x.left, x.owed / 5);
+    if (B.tre >= inst + 30 && !(B.v.sin <= 2 && rnd(st) < .3)) { B.tre -= inst; L.tre += inst; x.left -= inst; if (st.ext) log(st, 'loan', `${nm(B)}이(가) ${L.nm}에게 빚 ${Math.round(inst)}닢을 갚았다.`, { lords: [B.id, L.id], ...FX(st, [G(st, inst, B.seat, L.seat)]) });
+      if (x.left <= 1) { x.over = 'paid'; SIM.like(L, B.id, 8); log(st, 'loan', `${nm(B)}이(가) ${L.nm}에게 진 빚을 다 갚았다.`, { lords: [B.id, L.id] }); } }
+    else if (++x.miss >= 2) { x.over = 'default'; B.bad = st.t + 240; SIM.grudge(st, L, B.id, 35, `${B.nm}이(가) 빚을 떼먹었다`); L.claims[B.id] = 1; L.debtCB = B.id; for (const o of st.lords) if (o.alive && o != B) SIM.like(o, B.id, -5);
+      const ruin = x.left > L.tre * .8; if (ruin) L.legit = clamp(L.legit - 10, 0, 100);
+      log(st, 'default', `${nm(B)}이(가) ${nm(L)}에게 진 빚 ${Math.round(x.left)}닢을 떼먹었다.${ruin ? ` ${L.nm}의 곳간이 휘청거린다.` : ''} 이제 아무도 ${B.nm}에게 돈을 꾸어 주지 않는다.`, { lords: [B.id, L.id], big: 1 }); } }
+  st.loans = st.loans.filter(x => !x.over || st.t - x.due < 120); };
+
+// ── 6. 새 가르침 (해마다) ────────────────────────────────────
+// 역병과 굶주림과 못된 주인이 있는 곳에 떠돌이 설교자가 나타난다. 장삿길을 따라 번지고, 주인은 눈감거나 짓밟거나 스스로 받아들인다
+const CREEDS = ['맨발의 형제들', '흰 옷의 무리', '등불을 든 이들', '가난한 이들의 길', '새벽 기도회', '숲의 가르침', '닫힌 책의 사람들'];
+const faith = st => {
+  const live = Object.keys(st.faiths).filter(k => !st.faiths[k].dead);
+  for (const p of st.prov) { if (p.waste) continue; const l = st.lords[p.owner];
+    if (!p.creed && live.length < 2) { const s = .0015 + (p.plagued > st.t ? .02 : 0) + (p.unrest > 55 ? .008 : 0) + (l.excom ? .02 : 0) + (l.piety < 35 ? .008 : 0) + (p.hunger > .05 ? .01 : 0) + (p.dev > .3 ? .008 : 0);
+      if (rnd(st) < s) { const id = 'f' + st.nextFaith++, n = CREEDS[(st.nextFaith + st.seed) % CREEDS.length], who = SIM.newName(st, p.cul); st.faiths[id] = { n, at: p.id, t: st.t, who }; live.push(id); p.creed = id; p.creedShare = .15;
+        log(st, 'faith', `${p.n}에 떠돌이 설교자 ${who}이(가) 나타났다. 가진 것을 나누고 주인의 사제를 따르지 말라 한다. 사람들은 그들을 '${n}'이라 부른다.`, { prov: p.id, big: 1, creed: id }); } continue; }
+    if (!p.creed) continue; const F = st.faiths[p.creed], mine = SIM.faithOf(l) == p.creed;
+    if (mine) { p.creedShare = clamp(p.creedShare + .08, 0, 1); continue; }
+    const seatShare = st.prov[l.seat].creed == p.creed ? st.prov[l.seat].creedShare : 0;
+    const pol = (seatShare > .5 && l.v.yong < 8) || (l.excom > 0 && p.creedShare > .2) || (l.piety < 30 && l.v.ji >= 7 && p.creedShare > .3) ? 'convert' : l.piety >= 55 || l.v.eom >= 8 ? 'crush' : 'let';
+    if (pol == 'convert') { const take = SIM.own(st, l).reduce((s, q) => s + q.cl * 8, 0); l.faith = p.creed; l.tre += take; l.piety = 60; l.vig = clamp(l.vig + 8, 0, 100); l.excom = 0; for (const q of SIM.own(st, l)) { q.cl *= .5; if (q.creed == p.creed) q.unrest = clamp(q.unrest - 12, 0, 100); else { q.creed = p.creed; q.creedShare = .3; } }
+      for (const o of st.lords) if (o.alive && o != l && SIM.faithOf(o) != p.creed) SIM.like(o, l.id, -18);
+      log(st, 'faith', `${nm(l)}이(가) '${F.n}'의 가르침을 받아들였다. 옛 사제들을 내보내고 그들의 땅과 은 ${Math.round(take)}닢을 거두었다. 이웃 나라들이 웅성거린다.`, { lords: [l.id], prov: p.id, big: 1, creed: p.creed, ...FX(st, [G(st, take, -1, l.seat)]) }); continue; }
+    if (pol == 'crush') { p.creedShare -= .07; if (!st.ext) p.unrest = clamp(p.unrest + 5, 0, 100); l.piety = clamp(l.piety + 1, 0, 100);
+      if (p.creedShare > .5 && p.id != l.seat && rnd(st) < .35) { const v = newHouse(st, p, { faith: p.creed, legit: 60, like: { ji: 6, sin: 8, in: 6, yong: 7, eom: 7 }, maa: Math.round(pop(p) * .06) }); p.creedShare = .85; SIM.grudge(st, l, v.id, 35, `${F.n}의 무리가 ${p.n}을(를) 떼어 갔다`);
+        log(st, 'faith', `짓밟힐수록 불어난 '${F.n}'의 무리가 ${p.n}에서 들고일어났다. ${nm(l)}의 관리를 내쫓고 설교자 ${v.nm}을(를) 우두머리로 세웠다.`, { prov: p.id, lords: [v.id, l.id], big: 1, creed: p.creed }); continue; }
+      if (st.t > (p.cdCrush || 0)) { p.cdCrush = st.t + 60; log(st, 'faith', `${nm(l)}이(가) ${p.n}에서 '${F.n}'의 집회를 금하고 설교자들을 잡아들인다.`, { prov: p.id, lords: [l.id], creed: p.creed, ...FX(st, [{ k: 'order', at: p.id, n: -5 }]) }); } }
+    else p.creedShare += .03 + p.unrest / 1500;
+    p.creedShare = clamp(p.creedShare, 0, 1); if (p.creedShare < .03) { p.creed = null; p.creedShare = 0; continue; }
+    for (const { to, e } of st.adj[p.id]) { const q = st.prov[to]; if (!q.creed && !q.waste && rnd(st) < p.creedShare * .1 * (1 + Math.min(2, e.flow / 40))) { q.creed = p.creed; q.creedShare = .06; if (p.creedShare > .3) log(st, 'faith', `'${F.n}'의 설교자들이 장삿길을 따라 ${q.n}에도 나타났다.`, { prov: q.id, creed: p.creed }); } }
+  }
+  for (const id of live) if (!st.prov.some(p => p.creed == id) && !st.lords.some(l => l.alive && l.faith == id)) { st.faiths[id].dead = st.t; log(st, 'faith', `'${st.faiths[id].n}'의 가르침은 따르는 이가 없어 잊혔다.`, { creed: id }); }
+};
+
+// ── 다달이, 해마다 ───────────────────────────────────────────
+SIM.fateStep = st => {
+  for (const p of st.prov) { if (p.plague > 0) { p.plagued = st.t + 60; if (st.ext && !p.pestOn) { p.pestOn = 1; log(st, 'pest', `${p.n}에 돌림병이 돌았다. 집집마다 문을 걸어 잠갔으나 다섯 가운데 하나가 죽었다.`, { prov: p.id, big: 1, fx: [{ k: 'people', at: p.id, frac: -.2, to: -1 }, { k: 'order', at: p.id, n: -8 }] }); } } else p.pestOn = 0; if (p.waste) { p.unrest = 0; p.pe = Math.min(p.pe, 60 + (st.t - p.waste) * .2); } }
+  if (st.m == 5) for (const l of st.lords) if (l.alive) burden(st, l, SIM.own(st, l));
+  if (st.m != 0) return;
+  wasteland(st); balance(st); loans(st);
+  for (const l of st.lords) if (l.alive) money(st, l, SIM.lands(st, l));
+  faith(st);
 };
 }

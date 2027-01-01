@@ -19,7 +19,7 @@ SIM.date = st => `${st.year}년 ${st.m + 1}월`;
 // 조사 고르기: 앞 글자에 받침이 있는지 보고 이/가, 을/를, 은/는, 과/와, 으로/로를 고른다
 const JOSA = { '이(가)': ['이', '가'], '을(를)': ['을', '를'], '은(는)': ['은', '는'], '과(와)': ['과', '와'], '(으)로': ['으로', '로'] };
 SIM.josa = text => text.replace(/([가-힣])(\)?)(이\(가\)|을\(를\)|은\(는\)|과\(와\)|\(으\)로)/g, (m, ch, par, j) => { const jong = (ch.charCodeAt(0) - 0xAC00) % 28; return ch + par + JOSA[j][j == '(으)로' ? (jong && jong != 8 ? 0 : 1) : jong ? 0 : 1]; });
-SIM.log = (st, kind, text, o = {}) => { text = SIM.josa(text); st.log.push({ id: st.nextEv++, t: st.t, y: st.year, m: st.m, kind, text, ...o }); if (st.log.length > 900) st.log.splice(0, 200); st.stat[kind] = (st.stat[kind] || 0) + 1; };
+SIM.log = (st, kind, text, o = {}) => { text = SIM.josa(text); st.log.push({ id: st.nextEv++, t: st.t, y: st.year, m: st.m, kind, text, ...o }); if (st.log.length > 900) st.log.splice(0, 200); st.stat[kind] = (st.stat[kind] || 0) + 1; if (o.terms) st.stat['끝:' + o.terms] = (st.stat['끝:' + o.terms] || 0) + 1; };
 
 const virt = (st, base, spread = 2) => { const o = {}; for (const k of ['ji', 'sin', 'in', 'yong', 'eom']) o[k] = SIM.clamp(Math.round((base ? base[k] * .5 + 2.7 : 5.4) + (SIM.rnd(st) + SIM.rnd(st) - 1) * spread * 1.6), 1, 10); return o; };
 SIM.virt = virt;
@@ -37,6 +37,7 @@ const makeLord = (st, d) => {
     pol: { lab: SIM.clamp(Math.round(1 + (10 - v.in) / 4.5), 0, 3), tax: +(0.05 + (10 - v.in) * 0.011).toFixed(3), mill: 1, just: v.eom >= 7 ? 2 : 1, toll: d.cul == 'hood' ? .12 : .05, seize: false },
     legit: 62, piety: C.faith == 'church' ? 55 : 40, pres: 20, vig: C.vig, loy: 62, wex: 0,
     op: {}, intel: {}, grudge: {}, claims: {}, cd: {}, tech: Object.fromEntries(C.tech.map(t => [t, 1])),
+    amb: SIM.clamp(C.ambition * .45 + .1 + SIM.rnd(st) * .5, .05, .95), raidy: SIM.clamp(C.raid * .6 + SIM.rnd(st) * .35 - .05, 0, .95), faith: null, forced: null,
     army: null, excom: 0, regent: 0, oracle: null, capt: null, exLiege: null, inc: 0, upk: 0 };
 };
 SIM.makeLord = makeLord;
@@ -58,10 +59,12 @@ const makeProv = (st, d) => {
 
 SIM.create = (seed = 1, world = 'feudal') => {
   const Wd = D.WORLDS[world] || D.WORLDS.feudal;
-  const st = { seed, world, rs: seed | 0, t: 0, year: 1, m: 2, wx: { type: 'normal', mast: 1 }, prov: [], lords: [], edges: [], wars: [], tr: {}, log: [], stat: {}, nextWar: 1, houses: Wd.lords.length, faith: 20, prayers: [], nextPray: 1, nextEv: 1, ext: false, scale: 20 };
+  const st = { seed, world, rs: seed | 0, t: 0, year: 1, m: 2, wx: { type: 'normal', mast: 1 }, prov: [], lords: [], edges: [], wars: [], tr: {}, log: [], stat: {}, nextWar: 1, houses: Wd.lords.length, faith: 20, prayers: [], nextPray: 1, nextEv: 1, ext: false, scale: 20, exiles: [], loans: [], faiths: {}, nextFaith: 1, hegemon: null, leagueAt: 0, leagueWar: 0 };
   st.edges = Wd.edges.map(([a, b, type], id) => ({ id, a, b, type, flow: 0 }));
-  st.lords = Wd.lords.map(l => makeLord(st, l));
-  st.prov = Wd.prov.map(p => makeProv(st, p));
+  // 씨앗마다 형편이 다르다: 어느 판에서는 풍년이 이어진 뒤에, 어느 판에서는 돌림병이 지나간 뒤에 시작한다
+  const luck = Wd.prov.map(() => .6 + SIM.rnd(st) * .8), arms = Wd.lords.map(() => .6 + SIM.rnd(st) * .8);
+  st.lords = Wd.lords.map((l, i) => makeLord(st, { ...l, kn: Math.round(l.kn * arms[i]), maa: Math.round(l.maa * arms[i]), ha: Math.round((l.ha || 0) * arms[i]), tre: Math.round(l.tre * (1.6 - arms[i] * .6)) }));
+  st.prov = Wd.prov.map((p, i) => makeProv(st, { ...p, cleared: Math.round(p.cleared * luck[i]), sheep: Math.round(p.sheep * luck[i]), pigs: Math.round(p.pigs * luck[i]), horses: Math.round(p.horses * luck[i]) }));
   st.adj = st.prov.map(() => []); for (const e of st.edges) { st.adj[e.a].push({ to: e.b, e }); st.adj[e.b].push({ to: e.a, e }); }
   for (const a of st.lords) for (const b of st.lords) if (a != b) { a.op[b.id] = SIM.baseOp(st, a, b); a.intel[b.id] = .3; a.grudge[b.id] = 0; }
   for (const l of st.lords) l.cd.war = 18 + Math.floor(SIM.rnd(st) * 60);       // 처음 몇 해는 서로 살핀다
@@ -77,9 +80,11 @@ SIM.create = (seed = 1, world = 'feudal') => {
 SIM.SHADOW = new Set(['famine', 'relief', 'build', 'trade', 'plague', 'revolt', 'charter', 'merc', 'tech', 'pray', 'answer', 'culture', 'church', 'desert']);
 //   SIM.feed(st, 달)            그 달 뒤에 생긴 사건
 //   SIM.feed(st, 0, 사건 id)    그 사건 뒤에 생긴 사건. id는 다시 쓰이지 않고 저장해도 남으므로, 불러온 뒤 같은 사건을 두 번 처리하지 않는다
+// 장부 사건: 화면에 굳이 띄우지 않아도 되지만 fx는 꼭 적용해야 하는 것들
+SIM.QUIET = new Set(['court', 'levy', 'garrison', 'due']);
 SIM.feed = (st, since = 0, afterId = 0) => st.log.filter(e => e.t > since && e.id > afterId).map(e => {
   const seats = (e.lords || []).map(i => st.lords[i].seat), r = seats.length == 2 ? st.edges.find(x => (x.a == seats[0] && x.b == seats[1]) || (x.a == seats[1] && x.b == seats[0])) : null;
-  return { id: e.id, t: e.t, year: e.y, month: e.m + 1, kind: e.kind, shadow: !!st.ext && SIM.SHADOW.has(e.kind), ...(e.route ? { goal: e.goal, target: e.target, route: e.route, roads: e.route.slice(1).map((b, i) => st.adj[e.route[i]].find(x => x.to == b).e.id) } : {}), text: e.text, big: !!e.big, lords: e.lords || [], villages: seats, road: r ? r.id : -1, place: e.prov ?? -1, hub: e.prov != null ? SIM.hub(st, st.prov[e.prov]) : -1, war: e.war ?? 0 };
+  return { id: e.id, t: e.t, year: e.y, month: e.m + 1, kind: e.kind, shadow: !!st.ext && SIM.SHADOW.has(e.kind), quiet: SIM.QUIET.has(e.kind), ...(e.route ? { goal: e.goal, target: e.target, route: e.route, roads: e.route.slice(1).map((b, i) => st.adj[e.route[i]].find(x => x.to == b).e.id) } : {}), text: e.text, big: !!e.big, lords: e.lords || [], villages: seats, road: r ? r.id : -1, place: e.prov ?? -1, hub: e.prov != null ? SIM.hub(st, st.prov[e.prov]) : -1, war: e.war ?? 0, ...(e.terms ? { terms: e.terms } : {}), ...(e.work ? { work: e.work, done: !!e.done } : {}), ...(e.creed ? { creed: e.creed } : {}), ...(e.help ? { help: e.help } : {}), fx: e.fx || [] };
 });
 
 SIM.step = st => {
@@ -93,5 +98,6 @@ SIM.step = st => {
   SIM.warStep(st);
   SIM.polStep(st);
   SIM.faithStep(st);
+  SIM.fateStep(st);
 };
 }

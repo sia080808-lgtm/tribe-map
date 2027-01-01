@@ -36,6 +36,10 @@ SIM.view = st => {
         siege: p.siege ? { by: p.siege.by, months: st.t - p.siege.start } : null,
         armies: a.map(o => o.id), bless: p.bless && p.bless.until > st.t ? p.bless.k : null,
         pray: (st.prayers.find(q => q.prov == p.id) || {}).k || null,
+        waste: !!p.waste, wasteYears: p.waste ? Math.floor((st.t - p.waste) / 12) : 0,               // 불타 버려진 땅
+        held: !!p.held && !p.waste,                                                                   // 빼앗은 지 얼마 안 돼 수비대가 지키는 땅
+        work: p.work ? { kind: p.work.kind, pct: Math.round(p.work.paid / p.work.cost * 100) } : null, great: [...(p.great || [])],   // 짓고 있는 대역사와 다 지은 것
+        creed: p.creed ? { id: p.creed, name: st.faiths[p.creed].n, share: Math.round(p.creedShare * 100) } : null,   // 퍼지고 있는 새 가르침
       };
     }),
     roads: st.edges.map(e => {
@@ -46,9 +50,13 @@ SIM.view = st => {
         tribute: T.tribute ? { from: T.tribute.from, to: T.tribute.to } : null, war: w ? w.id : 0 };
     }),
     lords: lords.map(l => ({ id: l.id, name: l.nm, title: D.CULTURE[l.cul].title, culture: l.cul, look: D.CULTURE[l.cul].look, seat: l.seat, liege: l.liege, age: Math.floor(l.age), regent: l.regent > 0, generation: l.gen,
-      virtues: { ...l.v }, faults: SIM.faults(l.v), silver: Math.round(l.tre), troops: { kn: l.kn, maa: l.maa, merc: l.merc, ha: l.ha }, lands: SIM.own(st, l).map(p => p.id) })),
+      virtues: { ...l.v }, faults: SIM.faults(l.v), ambition: r1(l.amb), faith: SIM.faithOf(l), faithName: l.faith ? st.faiths[l.faith].n : null, forcedBy: l.forced ?? null, house: l.house, silver: Math.round(l.tre), troops: { kn: l.kn, maa: l.maa, merc: l.merc, ha: l.ha }, lands: SIM.own(st, l).map(p => p.id) })),
     armies: lords.filter(l => l.army).map(l => { const a = l.army; return { lord: l.id, look: D.CULTURE[l.cul].look, at: a.at, next: a.path[0] ?? null, to: a.path.length ? a.path[a.path.length - 1] : a.at,
       mode: a.mode, men: SIM.men(a), kinds: { kn: a.kn, maa: a.maa, merc: a.merc, ha: a.ha, lev: a.lev }, morale: r1(a.mor), months: a.months, war: a.war }; }),
+    hegemon: st.hegemon,                                                                              // 땅의 넷에 하나 넘게 쥔 나라의 우두머리 (없으면 null)
+    exiles: st.exiles.map(e => ({ name: e.nm, home: e.home, years: Math.floor((st.t - e.t) / 12) })),   // 쫓겨나 떠도는 옛 주인들
+    loans: st.loans.filter(x => !x.over).map(x => ({ from: x.from, to: x.to, left: Math.round(x.left), due: x.due })),
+    faiths: Object.entries(st.faiths).filter(([, f]) => !f.dead).map(([id, f]) => ({ id, name: f.n, born: f.at, villages: st.prov.filter(p => p.creed == id).map(p => p.id), rulers: st.lords.filter(l => l.alive && l.faith == id).map(l => l.id) })),
     wars: st.wars.filter(w => !w.over).map(w => ({ id: w.id, attacker: w.a, defender: w.d, attackers: [w.a, ...w.al], defenders: [w.d, ...w.dl], goal: w.goal, target: w.target, score: Math.round(w.score), months: st.t - w.start })),
     prayers: st.prayers.map(q => ({ ...q, cost: SIM.ANSWER[q.k].cost, can: st.faith >= SIM.ANSWER[q.k].cost })),
   };
@@ -105,7 +113,8 @@ SIM.sync = (st, i, o) => {
   if (o.hungry != null) p.hunger = o.hungry ? .1 : 0;
   if (o.order != null) p.unrest = clamp(100 - o.order, 0, 100);
   if (o.fort != null) p.fort = clamp(Math.round(o.fort), 0, 4);
-  if (o.silver != null && l.seat == p.id) l.tre = Math.max(0, o.silver);
+  if (o.silver != null) { p.xSilver = Math.max(0, o.silver); if (l.seat == p.id) l.tre = p.xSilver; }
+  if (o.attack != null) p.xAtk = Math.max(0, o.attack); if (o.defense != null) p.xDef = Math.max(0, o.defense);
   for (const k of ['market', 'shrine', 'granary', 'mill']) if (o[k] != null) p.bld[k] = clamp(Math.round(o[k]), 0, 3);
   return true;
 };
@@ -115,6 +124,9 @@ SIM.sync = (st, i, o) => {
 SIM.resolve = (st, id, r) => {
   const w = st.wars.find(w => w.id == id); if (!w) return { ok: false, why: 'unknown' }; if (w.over) return { ok: false, why: 'over' };
   const A = st.lords[w.a], Dn = st.lords[w.d], n0 = st.log.length;
+  const ransom = (cap, win) => { const pay = Math.round(clamp(cap.tre * .3, 50, 3000)); if (cap.tre < pay) return; cap.tre -= pay; win.tre += pay; cap.pres = clamp(cap.pres - 8, 0, 100);
+    SIM.log(st, 'ransom', `${SIM.nm(cap)}이(가) 싸움터에서 사로잡혔다. 은 ${pay}닢의 몸값을 치르고서야 풀려났다.`, { lords: [cap.id, win.id], big: 1, fx: [{ k: 'gold', n: Math.max(1, Math.round(pay / 10)), from: cap.seat, to: win.seat }] }); };
+  if (st.ext && r.win == 'defender' && SIM.rnd(st) < .14 + A.v.yong * .015) ransom(A, Dn); else if (st.ext && r.win == 'attacker' && w.goal == 'raid' && SIM.rnd(st) < .1) ransom(Dn, A);
   if (r.win == 'attacker') { w.score = 60; A.wex += 4; Dn.wex += 8; SIM.grudge(st, Dn, A.id, 15, `${A.nm}에게 싸움에서 졌다`);
     if (w.goal == 'raid') { A.pres = clamp(A.pres + 4, 0, 100); SIM.endWar(st, w, 'att', `${SIM.nm(A)}의 무리가 ${st.prov[w.target].n}을(를) 털고 돌아갔다.`); } else SIM.settle(st, w); }
   else if (r.win == 'defender') { w.score = -60; A.wex += 8; Dn.wex += 4; SIM.repel(st, w); }
@@ -124,5 +136,8 @@ SIM.resolve = (st, id, r) => {
 
 // 5. 저장과 불러오기 ─────────────────────────────────────────
 SIM.save = st => JSON.stringify(st, (k, v) => k == 'adj' ? undefined : v);
-SIM.load = json => { const st = JSON.parse(json); st.adj = st.prov.map(() => []); for (const e of st.edges) { st.adj[e.a].push({ to: e.b, e }); st.adj[e.b].push({ to: e.a, e }); } return st; };
+SIM.load = json => { const st = JSON.parse(json); st.adj = st.prov.map(() => []); for (const e of st.edges) { st.adj[e.a].push({ to: e.b, e }); st.adj[e.b].push({ to: e.a, e }); }
+  st.exiles ||= []; st.loans ||= []; st.faiths ||= {}; st.nextFaith ||= 1; st.leagueAt ||= 0; st.leagueWar ||= 0; if (st.hegemon === undefined) st.hegemon = null;     // 옛 저장본에는 없던 것들
+  for (const l of st.lords) { const C = D.CULTURE[l.cul]; l.amb ??= C.ambition; l.raidy ??= C.raid; }
+  return st; };
 }
