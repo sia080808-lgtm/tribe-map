@@ -1,6 +1,15 @@
-# 트라이브 맵 0.9.0 · 웨일스 변경
+# 트라이브 맵 0.10.0 · 웨일스 변경
 
 이 폴더의 **index.html**을 브라우저에서 연다. 인터넷 연결이나 서버 없이 동작한다. 저장소 맨 위에는 선 그림 시연이, 한 단계 위 game 폴더에는 0.3.0이 남아 있다.
+
+## 0.10.0 영지 안의 장면
+
+- 대륙에서는 평소처럼 마을과 길을 본다. 마을을 누르면 지금 일어나는 일이 이어진다. 두 손가락으로 1.6배 이상 확대하면 화면 안의 사람과 병사, 수레가 더 자세히 움직인다.
+- 출발과 행군, 도착 전 준비, 전투, 승패와 전후 처리를 차례로 보여 준다. 성을 공격하지 않은 들판 습격에는 전투가 없다. 봉기 때는 주민들이 모여 영주의 집으로 가거나 병사들을 피해 흩어진다.
+- 기존 동작과 그림만 쓴다. 불은 연기로 표현했다. 새 그림과 동작, 설명 자막, 자동 카메라는 보류했다. 마을 안 사건의 한 박자는 임시로 2초이며 js/scenes.js의 beatSeconds에서 조정한다.
+- js/scenes.js는 SIM.view가 주는 조짐과 관심 장소를 사건 우선순위에 사용한다. 마을을 볼 때만 SIM.script를 읽는다. 사건이 겹치면 진행 중인 전쟁이 먼저다. 같은 시각에 다시 들어가면 같은 동작부터 보인다. 위치와 장면 캐시는 저장하지 않고 승패, 비용, 주민 수는 시뮬레이션에서만 바꾼다.
+- js/scene-actors.js의 인물과 수레는 기존 길을 따른다. 줌인하면 화면 밖의 집과 밭, 성벽, 주민을 그리지 않는다. 7개 마을의 광장·성문·밭에서 2.2배로 비교한 21개 화면이 이 최적화를 끄고 그린 화면과 일치했다.
+- mobile 검사는 기본으로 안드로이드 앱의 주소에 로컬 HTML을 공급해 실행한다. 파일로 열려면 MOBILE_FILE=1을 지정한다. 두 검사 모두 전투 중 정지한 채로 저장하고 다섯 번 새로 고친다.
 
 ## 0.9.0 전쟁과 마을 회복
 
@@ -86,13 +95,15 @@ node tests/night.cjs
 node tests/politics.cjs
 # Playwright와 Chromium이 설치된 환경
 node tests/mobile.cjs
+MOBILE_FILE=1 node tests/mobile.cjs
+node tests/scenes.cjs
 node tests/estates.cjs
 node tests/graphics.cjs
 # Android SDK 35 및 JDK가 있는 환경에서 ANDROID_SDK_ROOT를 지정하고 실행
 bash build.sh
 ```
 
-pack.cjs는 sim의 data, core, economy, politics, war, ai, view 순으로 읽는다. 공통 아이콘, 글꼴, 페이지 틀, 안드로이드 껍데기는 상위 폴더에서 가져온다. 대륙과 병사는 Canvas로 그린다. 그림 파일과 외부 요청은 없다. 안드로이드 빌드 결과는 out/TribeMap-0.9.0-unsigned.apk이며 설치 전 별도 서명이 필요하다.
+pack.cjs는 sim의 data, core, economy, politics, war, ai, view 순으로 읽는다. 공통 아이콘, 글꼴, 페이지 틀, 안드로이드 껍데기는 상위 폴더에서 가져온다. 대륙과 병사는 Canvas로 그린다. 그림 파일과 외부 요청은 없다. 안드로이드 빌드 결과는 out/TribeMap-0.10.0-unsigned.apk이며 설치 전 별도 서명이 필요하다.
 
 ### 0.9.0 통합 검사
 

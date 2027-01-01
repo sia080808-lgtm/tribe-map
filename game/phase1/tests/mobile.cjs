@@ -3,8 +3,22 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const p=await b.newPage({viewport:{width:840,height:380},deviceScaleFactor:1,isMobile:true,hasTouch:true});p.setDefaultTimeout(4700)
 let errs=[];p.on('pageerror',e=>{errs.push(e.message);console.log(e.message)});p.on('console',m=>console.log(m.text().slice(0,120)))
 let ev=x=>p.evaluate(x),tap=async x=>p.locator(x.startsWith('#')?x:'[data-do="'+x+'"]').tap(),town=async i=>ev('(()=>{let [x,y]=towns['+i+'];return [w/2+(x-aw/2)*sc*W/aw,h/2+(y-ah/2)*sc*H/ah]})()')
-await p.addInitScript(()=>localStorage.setItem('tribemap.realms03','v3-save'));
-await p.goto(require('node:url').pathToFileURL(require('node:path').resolve(process.argv[2]||'index.html')).href);await p.waitForFunction('ready');await tap('#pause')
+// Match MapActivity.loadDataWithBaseURL. Fulfil locally, even with no network.
+// The optional file mode exercises Chromium's browser-specific file storage too.
+const file=require('node:path').resolve(process.argv[2]||'index.html');
+const raw=process.env.MOBILE_FILE==='1';
+const url=raw?require('node:url').pathToFileURL(file).href:'https://appassets.androidplatform.net/index.html';
+if(!raw)await p.route(url,route=>route.fulfill({path:file,contentType:'text/html; charset=utf-8'}));
+await p.addInitScript(()=>{
+ try{
+  const before=localStorage.getItem('tribemap.realms04');
+  window.initialSaveSize=before?.length||0;
+  localStorage.setItem('tribemap.realms03','v3-save');
+ }catch(e){window.storageFailure=e.name}
+});
+await p.goto(url);await p.waitForFunction('ready');
+assert(!await ev('window.storageFailure'),'Storage unavailable on '+url);
+await tap('#pause')
 for(let i=0;i<7;i++){
  await p.touchscreen.tap(...(await town(i)))
  assert.equal(await ev('view'),0);assert.equal(await ev('chosen'),i)
@@ -38,8 +52,13 @@ assert(await ev('!!s.raid&&view===0'));
 const beforeReload=await ev('[paused,clock(),chosen,s.raid.at,view]');
 assert.equal(beforeReload[0],true);
 for(let i=0;i<5;i++){
+ const size=await ev("localStorage.getItem(saveKey)?.length||0");
+ assert(size>0,'No saved game before reload on '+url);
+ assert.deepEqual(await ev(`(()=>{const d=JSON.parse(localStorage.getItem(saveKey));const v=d.world.v[d.chosen];
+ return [d.paused,v.t,d.chosen,v.raid?.at,d.view]})()`),beforeReload,'Saved state already differs before reload');
  await p.reload();await p.waitForFunction('ready');
- assert.deepEqual(await ev('[paused,clock(),chosen,s.raid?.at,view]'),beforeReload);
+ assert.equal(await ev('window.initialSaveSize'),size,'Storage changed before startup on '+url);
+ assert.deepEqual(await ev('[paused,clock(),chosen,s.raid?.at,view]'),beforeReload,'Save found, but restoration failed on '+url);
  assert(await ev('!!s.raid&&view===0'));
 }
 assert.equal(await ev('world.lastId'),hit.last);
@@ -54,5 +73,5 @@ assert.equal(await trade.count(),1);assert.equal(await trade.locator('.log').fir
 await trade.locator('summary').tap();assert(await trade.locator('.log').first().isVisible());
 await tap('#close');await tap('#atlasList');await tap('new');await tap('reset');assert(await ev('world.v.length===7&&s.t<4'))
 assert.equal(await ev("localStorage.getItem('tribemap.realms03')"),'v3-save');
-assert.deepEqual(errs,[]);console.log('PASS: seven towns, pinch, prayer, cartography, battle, restore, rotation, independent saves');
+assert.deepEqual(errs,[]);console.log(raw?'file':'appassets','PASS: seven towns, pinch, prayer, cartography, battle, restore, rotation, independent saves');
 }finally{await b.close()}})()

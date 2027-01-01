@@ -41,6 +41,36 @@ const {pathToFileURL}=require('node:url'),{resolve}=require('node:path');
   await p.locator('#sundial').tap();assert.equal(await p.locator('.nightEntry').count(),3);
   await p.locator('[data-do="older"]').tap();assert(await p.locator('.nightEntry').count()>3);
   await p.locator('#close').tap();assert.equal(await ev('cx'),800);
-  assert.deepEqual(errors,[]);console.log('PASS margins, same simulation with graphics, night book, battle reload and retreat');
+  const stages=await ev(`(()=>{
+   const places=estates.map(d=>Object.values(scenePlaces(d)));
+   const dry=places.every((points,i)=>points.length===15&&points.every(([x,y])=>
+    x>=0&&x<W&&y>=0&&y<H&&!waterAt(i,x,y)&&!foundations(estates[i]).some(([l,t,r,b])=>x>l&&x<r&&y>t&&y<b)));
+   createWorld(17);acc=0;
+   for(let i=0;i<80;i++)worldTick();
+   SIM.log(st,'revolt','',{prov:3,sub:'won',big:1,lords:[3]});readEvents();
+   const start=encodeGame(3,0,0);
+   for(let i=0;i<140;i++)worldTick();
+   const plain=encodeGame(3,0,0);
+   decodeGame(start);setView(false,3,false);zoom=1.6;cx=820;cy=450;
+   const levels=[sceneLevel(3,[cx,cy]),sceneLevel(2,[cx,cy]),sceneLevel(3,[0,0])];
+   zoom=1.59;levels.push(sceneLevel(3,[cx,cy]));
+   const steps=[];
+   for(let i=0;i<140;i++){
+    animateTick();
+    if(i%20===9&&i<100){
+     zoom=2.1;const part=currentScene();steps.push(part?.beat.k);
+     if(part)[cx,cy]=scenePlaces(estate())[part.beat.at];
+     bound();render();
+    }
+   }
+   const unchanged=plain===encodeGame(3,0,0);
+   setView(true,3,false);levels.push(sceneLevel(3,[cx,cy]));
+   return {dry,levels,steps,unchanged,far:currentScene()===null};
+  })()`);
+  assert(stages.dry&&stages.far,JSON.stringify(stages));
+  assert.deepEqual(stages.levels,[2,0,0,1,0]);
+  assert.deepEqual(stages.steps,['murmur','gather','march','yield','cheer']);
+  assert(stages.unchanged,'Watching a scene must not change the history of the same seed');
+  assert.deepEqual(errors,[]);console.log('PASS 105 sites, zoom, uprising, unchanged history, margins, same simulation with graphics, night book, battle reload and retreat');
  }finally{await b.close()}
 })()

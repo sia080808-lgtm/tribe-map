@@ -125,6 +125,7 @@ const council = (st, l, own) => {
       if ((!C.nomad || p.ter == 'steppe') && !last) opts.push(['conquer', tc.pWin * gain - cost - pen - other + glory, debt ? '떼인 빚을 받는다' : empty ? '집을 비운 이웃' : heg ? '너무 커진 이웃' : l.claims[n.id] ? '빼앗긴 땅을 되찾는다' : l.grudge[n.id] > 30 ? '묵은 원한' : p.cul == l.cul ? '같은 모자를 쓴 사람들의 땅' : '땅 욕심']);
       if (tc.ratio > (last ? 1.3 : 1.8) && SIM.realmProv(st, n).length <= 3 && n.seat == p.id) opts.push(['subjugate', tc.pWin * (gain * 1.3) - cost - pen - other + glory, '힘이 곧 법']);
       for (const [goal, u, cb] of opts) if (!best || u > best.u) best = { u, goal, n, p, cb, tc }; } }
+  l.eye = best ? { n: best.n.id, p: best.p.id, goal: best.goal, u: Math.round(best.u / Math.max(.05, .24 - l.amb * .08) * 100) / 100, t: st.t } : null;
   if (!best || best.u < .24 - l.amb * .08) return;
   const { n, p, goal, tc } = best; l.cd.war = st.t + (goal == 'raid' ? 20 : 30);
   // 점과 제사: 옛 신을 믿는 부족은 싸움 전에 제비를 뽑는다. 꾀 많은 장수는 점을 믿지 않는다

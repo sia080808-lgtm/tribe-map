@@ -152,9 +152,9 @@ SIM.polStep = st => {
   for (const p of st.prov) if (p.unrest > 76 && !p.siege && rnd(st) < .05) {
     const l = st.lords[p.owner], rebels = p.pe * .09 * .6 + p.bu * .1, guard = SIM.garrison(st, p);
     if (rebels > guard * 1.1 || l.v.in >= 7) { l.pol.lab = Math.max(0, l.pol.lab - 1); l.pol.tax = Math.max(.03, l.pol.tax * .7); p.unrest -= 35; l.legit = clamp(l.legit - (l.v.in >= 7 ? 0 : 8), 0, 100); l.cd.squeeze = st.t + 120;
-      log(st, 'revolt', `${p.n} 농민들이 쇠스랑을 들고 일어났다. ${nm(l)}은(는) 부역과 세금을 줄여 주기로 했다.`, { prov: p.id, lords: [l.id], big: 1 });
+      log(st, 'revolt', `${p.n} 농민들이 쇠스랑을 들고 일어났다. ${nm(l)}은(는) 부역과 세금을 줄여 주기로 했다.`, { prov: p.id, lords: [l.id], big: 1, sub: 'won' });
       if (p.bu > 110 && !p.charter && l.seat != p.id && rnd(st) < .6) { const old = l, town = SIM.addLord(st, 'town', p.id, { maa: Math.round(p.bu * .1), tre: 80, legit: 60 }); p.charter = true; p.fort = Math.max(p.fort, 1); SIM.grudge(st, old, town.id, 25); log(st, 'charter', `${p.n}의 장사꾼들이 스스로 다스리겠다고 선언했다. 새 자유 도시가 생겼다.`, { prov: p.id, big: 1 }); }
-    } else { p.pe *= .95; p.unrest -= 28; p.dev = Math.min(.8, p.dev + .1); l.legit = clamp(l.legit - 3, 0, 100); log(st, 'revolt', `${p.n}의 봉기를 ${nm(l)}의 병사들이 짓밟았다.`, { prov: p.id, lords: [l.id] }); }
+    } else { p.pe *= .95; p.unrest -= 28; p.dev = Math.min(.8, p.dev + .1); l.legit = clamp(l.legit - 3, 0, 100); log(st, 'revolt', `${p.n}의 봉기를 ${nm(l)}의 병사들이 짓밟았다.`, { prov: p.id, lords: [l.id], sub: 'crushed' }); }
   }
   st.wars = st.wars.filter(w => !w.over || st.t - w.end < 2);
 };
@@ -446,7 +446,7 @@ const improve = (st, l, own) => {
   const [, kind, p] = o, cost = IMP[kind][1] * (1 + (kind == 'assart' ? p.cleared / 150 : kind == 'boats' ? (p.boats || 0) * .6 : kind == 'drain' ? (p.drain || 0) * .5 : p.sheep / 300)); if (l.tre < 100 + cost * 1.5) return;
   const before = SIM.living(st, p).cap; l.tre -= cost;
   if (kind == 'assart') { p.cleared += 8; p.wood = Math.max(0, p.wood - 5); p.woodMax = Math.max(4, p.woodMax - 4); } else if (kind == 'drain') { p.drain = (p.drain || 0) + 1; p.arable += 16; p.cleared += 6; } else if (kind == 'boats') p.boats = (p.boats || 0) + 1; else p.sheep += 60;
-  log(st, 'improve', `${nm(l)}이(가) 은 ${Math.round(cost)}닢을 들여 ${p.n}에서 ${IMP[kind][0]}. 이제 ${Math.round(SIM.living(st, p).cap)}명이 먹고살 수 있다 (전에는 ${Math.round(before)}명).`, { prov: p.id, lords: [l.id], improve: kind, fx: [G(st, cost, l.seat, -1)] });
+  log(st, 'improve', `${nm(l)}이(가) 은 ${Math.round(cost)}닢을 들여 ${p.n}에서 ${IMP[kind][0]}. 이제 ${Math.round(SIM.living(st, p).cap)}명이 먹고살 수 있다 (전에는 ${Math.round(before)}명).`, { sub: kind, prov: p.id, lords: [l.id], improve: kind, fx: [G(st, cost, l.seat, -1)] });
 };
 // 사람은 먹을 것을 따라 움직인다 (바깥 모드, 봄마다)
 const migrate = st => { for (const p of st.prov) { if (p.waste || p.xPeople == null) continue; const L = SIM.living(st, p), l = SIM.top(st, st.lords[p.owner]);

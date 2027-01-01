@@ -159,4 +159,22 @@ const whole = st => { for (const p of st.prov) { const l = st.lords[p.owner]; as
   assert(st.log.filter(e => ['rise', 'works', 'loan', 'faith'].includes(e.kind)).every(e => e.sub), '세부 종류가 빠진 사건');
   ok('계책과 방해 공작, 사이 (' + field + '번은 싸움 없이 끝남)');
 }
+// 17. 보여 주기: 전조, 볼거리, 장면 대본. 읽기만 하고 역사를 바꾸지 않는다
+{
+  const a = SIM.create(3, 'seven'), b = SIM.create(3, 'seven'), kinds = {}, seen = new Set(); let scripts = 0, brew = new Set(), spots = 0;
+  for (let i = 0; i < 12 * 150; i++) { SIM.step(a); SIM.step(b);
+    const V = SIM.view(b); for (const x of V.brewing) { brew.add(x.k); assert(x.at >= 0 && x.at < 7 && x.pct >= 0 && x.pct <= 100, JSON.stringify(x)); } spots += V.spots.length; assert(V.spots.length <= 10 && V.spots.every(x => x.at >= 0 && x.at < 7 && x.pri > 0));
+    for (const x of [...V.brewing, ...V.spots]) assert(x.say && !/undefined|NaN|\(가\)|\(는\)|\(를\)|\(으\)/.test(x.say), JSON.stringify(x));
+    for (const e of SIM.feed(b, 0, 0).filter(e => e.t == b.t)) { const S = SIM.script(b, e, e.kind == 'war' ? ['attacker', 'defender', 'draw', undefined][e.id % 4] : undefined); kinds[e.kind] = (kinds[e.kind] || 0) + (S ? 1 : 0); if (!S) continue; scripts++;
+      assert(S.at >= 0 && S.at < 7 && ['day', 'night', 'dawn'].includes(S.when) && S.beats.length >= 1 && S.beats.length <= 12, e.kind + ' ' + JSON.stringify(S).slice(0, 200));
+      if (e.kind == 'war') { const ord = S.beats.map(x => ['go', 'plan', 'fight', 'end'].indexOf(x.ph)); assert(ord[0] == 0 && ord.every((o, i) => o >= 0 && (!i || o >= ord[i - 1])), 'ph 순서 ' + ord.join('')); assert(!/\(가\)|\(는\)|\(으\)/.test(S.beats.map(x => x.say).join('')), '조사'); }
+      for (const x of S.beats) { assert(x.k && ['a', 'd', 'folk', 'lord'].includes(x.who) && x.at && x.say && !/undefined|NaN/.test(x.say), JSON.stringify(x)); seen.add(x.k); } } }
+  assert(SIM.save(a) == SIM.save(b), '보기만 했는데 역사가 달라졌다');
+  for (const k of ['war', 'peace', 'succ', 'sabotage', 'works', 'plague', 'famine']) assert(kinds[k] > 0, k + ' 장면이 한 번도 안 나왔다');
+  for (const sub of ['assart', 'drain', 'boats', 'flock']) assert(SIM.script(b, { kind: 'improve', sub, prov: 1 }).beats.length >= 2);
+  for (const sub of ['won', 'crushed']) { const S = SIM.script(b, { kind: 'revolt', sub, prov: 2, lords: [b.prov[2].owner] }); assert(S && S.at == 2 && S.beats.length == 5); }
+  for (const k of ['war', 'succession']) assert(brew.has(k), k + ' 전조가 없다'); assert(spots > 500 && scripts > 200 && seen.size >= 30, [spots, scripts, seen.size].join(' '));
+  for (const k in SIM.SCENES) for (const x of SIM.SCENES[k]) assert(x.k && x.who && x.at && x.say, k);
+  ok('전조와 볼거리와 장면 대본 (장면 ' + scripts + '개, 동작 ' + seen.size + '가지)');
+}
 console.log('모두 통과');

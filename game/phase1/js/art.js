@@ -66,22 +66,28 @@ function deer(x,y,size){local(x,y,size,()=>{let walk=sin(s.t*2.7+x)*2;
  path('M17 -36L11 -41L10 -50M12 -41L6 -45M20 -36L21 -47L24 -51M21 -45L17 -49',1.7)
  for(let i of [-1,1]){line([-14,-16,-13+i*4+walk,0]);line([10,-16,10-i*4+walk,0])}
 })}
+// Bounds include roofs, smoke, tools and the distance a foot can travel between ticks.
+function townClip(factor){
+ const halfW=w/(2*sc*zoom*factor),halfH=h/(2*sc*zoom*factor);
+ return (x,y,rx,ry)=>Math.abs(x-cx)<=halfW+rx&&Math.abs(y-cy)<=halfH+ry;
+}
 function localRender(factor){
  if(groundId!==chosen||groundSeason!==season())makeGround();
  c=ctx;c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle=paper;c.fillRect(0,0,w,h);c.translate(w/2,h/2);c.scale(sc*zoom*factor,sc*zoom*factor);c.translate(-cx,-cy);c.lineJoin=c.lineCap='round';
- const d=estate();
+ const d=estate(),part=currentScene(),visible=townClip(factor);
  c.drawImage(surface,0,0,W,H);
  currents(false);
- for(let i=0;i<4;i++)field(...d.fields[i],i);
+ for(let i=0;i<4;i++)if(visible(...d.fields[i],90,65))field(...d.fields[i],i);
  const layers=[],posts=[];
  const layer=(y,draw,post=false)=>(post?posts:layers).push({y,draw});
- queueWalls(d,layer);
+ queueWalls(d,layer,visible);
  for(const p of posts)layers.push(p);
  layer(d.hall[1],()=>townCenter(chosen));
- layer(d.shrine[1],altar);
+ if(visible(...d.shrine,50,96))layer(d.shrine[1],altar);
  for(const k in s.b){
   if(k==='wall'||k==='fence'||k==='tower'&&s.b.wall)continue;
   const [x,y]=site(k);
+  if(!visible(x,y-56,100,101))continue;
   layer(y,()=>{
    if(k==='mill')blade(x,y);
    else build(k);
@@ -89,15 +95,20 @@ function localRender(factor){
    if(k==='tower')flag(...offset(d.tower,0,-95),s.t,.77)
   })
  }
- if(s.build){
+ if(s.build&&visible(s.build.x,s.build.y,50,60)){
   let {x,y,done,need}=s.build;layer(y,()=>local(x,y,1,()=>{path('M-32 -2L-32 -31M30 -4L30 -39M-31 -23L31 -26M-30 -2L30 -4M-20 -1L-18 -29M25 -4L-16 -21',1.7);for(let j=0;j<done/need*6;j++)line([-31,-3-j*4,29,-4-j*4],2)}))
  }
- for(let i=0;i<3;i++)layer(d.hunt[1],()=>deer(d.hunt[0]-55+i*50+sin(s.t*.32+i)*17,d.hunt[1]+i%2*24,.63+i*.08));
+ if(visible(...d.hunt,130,80))for(let i=0;i<3;i++)layer(d.hunt[1],()=>deer(d.hunt[0]-55+i*50+sin(s.t*.32+i)*17,d.hunt[1]+i%2*24,.63+i*.08));
  if(!curfew(s.t))for(let i=0;i<4;i++)local((s.t*12+i*37+272)%1550,122+sin(s.t*.7+i)*13+i*4,.85,()=>{let v=sin(s.t*3+i)*4;path('M-12 '+(v-3)+'Q-5 -7 0 0Q4 -6 12 '+(v-4),1.7)});
- if(!darkAt(s.t)&&leader(chosen).seat===chosen)layer(d.hall[1]+27,()=>local(...stewardPosition(d),1.05,()=>lordFigure(armsOf(chosen),s.t)));
+ if(part?.beat.who!=='lord'&&!darkAt(s.t)&&leader(chosen).seat===chosen)layer(d.hall[1]+27,()=>local(...stewardPosition(d),1.05,()=>lordFigure(armsOf(chosen),s.t)));
  visitors(layer);
- const battle=gateStage(d);
+ // One fight per town. Use the original gate duel only when its location matches.
+ const gateDuel=part?.beat.k==='melee'&&part.beat.at==='gate'&&part.ph==='fight';
+ const retreat=part?.ph==='end'&&part.beat.k==='rout'&&routs.get(chosen)?.plan?.gate==='main'&&routs.get(chosen).plan.walls;
+ const battle=(!part||gateDuel||retreat)&&sceneLevel(chosen,d.gate,factor)===2?gateStage(d):null;
+ if(!battle)stageActors(d,part,layer,factor);
  for(const p of figures()){
+  if(!visible(p.x,p.y-24,72,58))continue;
   const near=battle?.active&&dist([p.x,p.y],d.gate)<102;
   if(near&&p.job===8&&p.id!==focus)continue;
   layer(p.y,()=>{c.save();if(near&&p.id!==focus)c.globalAlpha*=.31;villager(p);c.restore()})

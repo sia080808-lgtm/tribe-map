@@ -1,0 +1,113 @@
+// Read-only staging. Time comes from the simulation, never a separate playback clock.
+// Two seconds is a provisional beat for local events, not a change to the season clock.
+const beatSeconds=2;
+const sceneBooks=new WeakMap(),stagePoints=new WeakMap();
+function indexScenes(snapshot){
+ // A settled war can leave st.wars before its last peace beat.
+ const recent=new Map(sceneBooks.get(world)?.recent);
+ for(const [id,w] of recent)if(st.t-w.end>3)recent.delete(id);
+ for(const w of st.wars)if(w.over)recent.set(w.id,w);
+ sceneBooks.set(world,{spots:snapshot.spots,brewing:snapshot.brewing,town:-1,recent});
+}
+function scenePlaces(d){
+ if(stagePoints.has(d))return stagePoints.get(d);
+ // Gaps between the actual wall runs. Pick the far side of each settlement.
+ const back=[[494,530],[956,622],[984,220],[760,665],[1110,332],[1228,606],[390,470]][d.i];
+ const shore=[[1158,579],d.mill,d.work,d.mill,d.work,d.work,d.mill][d.i];
+ const nav=paths(d);
+ const places={home:offset(d.hall,-40,40),road:front(d,Math.min(132,dist(d.gate,d.exit)*.65)),
+  field:d.fields[0],wood:d.wood,gate:front(d,25),wall:front(d,-25,38),back,
+  square:d.square,hall:offset(d.hall,0,22),barn:offset(d.barn,0,25),church:offset(d.shrine,0,25),
+  market:offset(d.market,0,27),house:offset(d.homes[0],0,25),site:offset(d.homes[3],0,34),shore};
+ for(const k of Object.keys(places))places[k]=nav.snap(places[k]);
+ stagePoints.set(d,places);return places
+}
+function sceneLevel(i,point,factor=1){
+ if(view||chosen!==i)return 0;
+ if(!point||zoom<1.6)return 1;
+ const scale=sc*zoom*factor;
+ return Math.abs(point[0]-cx)*scale<=w/2&&Math.abs(point[1]-cy)*scale<=h/2?2:0
+}
+function beatAt(beats,start,end,time,extra){
+ if(!beats.length||time<start||time>=end)return null;
+ const elapsed=(time-start)/(end-start)*beats.length,index=Math.min(beats.length-1,Math.floor(elapsed));
+ return {...extra,beat:beats[index],previous:beats[index-1],next:beats[index+1],index,q:elapsed-index};
+}
+function campaignScene(book,i,time){
+ const z=conflict(i)?.war;
+ const raid=!z&&world.pending.find(e=>e.plan?.battle===false&&(e.target===i||e.route[0]===i));
+ if(!z&&!raid)return null;
+ const war=z?.id??raid.war;
+ const from=z?.a??raid.route[0],at=z?.b??raid.target;
+ const start=z?.at??raid.t*8,reach=z?.reach??(z?z.arrive:start+5);
+ const arrive=z?.arrive??start+16,end=z?.end??arrive;
+ // Some daytime attacks arrive immediately. Show the preparations on the
+ // receiving side during the last steps of approach without delaying combat.
+ const planStart=Math.max(start,Math.min(reach,arrive-6));
+ let ph,t0,t1;
+ if(i===from&&time<reach){ph='go';t0=start;t1=reach}
+ else if(i===at&&time>=planStart&&time<arrive){ph='plan';t0=planStart;t1=arrive}
+ else if(i===at&&time>=arrive&&time<end){ph='fight';t0=arrive;t1=end}
+ else return null;
+ if(book.war!==war){
+  book.war=war;
+  const script=SIM.script(st,raid||{kind:'war',war});
+  book.phases={};
+  for(const b of script?.beats||[])(book.phases[b.ph]??=[]).push(b);
+ }
+ return beatAt(book.phases[ph]||[],t0,t1,time,{war,from,at:i,ph,kind:'war'});
+}
+function localTimeline(book,i){
+ // Keep only the observed town. A new feed or load replaces the derived index.
+ const recent=[],times=new Map(world.news.filter(e=>e.eventId).map(e=>[e.eventId,e.t]));
+ for(let j=st.log.length-1;j>=0;j--){
+  const e=st.log[j];
+  if(st.t-e.t>6)break;
+  if(!e.t||e.id>world.lastId||e.kind==='war')continue;
+  // Native trade, building and prayer already have actors. Plague and revolt
+  // are marked shadow by the external engine but still carry their own scenes.
+  if(SIM.SHADOW.has(e.kind)&&!['revolt','plague'].includes(e.kind))continue;
+  const peace=e.kind==='peace';
+  const w=peace&&book.recent.get(e.war);
+  const source=peace&&st.log.find(x=>x.kind==='war'&&x.war===e.war);
+  const at=e.prov??(peace?(w?.target??source?.target):undefined)??st.lords[e.lords?.[0]]?.seat;
+  if(at!==i)continue;
+  const t=times.get(e.id)??e.t*8;
+  const priority=book.spots.find(x=>x.event===e.id)?.pri??(e.big?45:10);
+  const hint=book.brewing.find(x=>x.at===i&&x.k===e.kind);
+  const start=e.kind==='sabotage'&&!darkAt(t)?t+(26-dayTime(t)+dayLength)%dayLength:t;
+  recent.push({e,w,source,start,priority:peace?110:priority+(hint?.pct||0)/100});
+ }
+ const list=[];
+ for(const x of recent.sort((a,b)=>a.start-b.start||b.priority-a.priority||a.e.id-b.e.id)){
+  const {e,w,source}=x,from=source?.route?.[0]??st.lords[e.lords?.[0]]?.seat;
+  let start=x.start;
+  const push=(beats,ph)=>{
+   if(!beats?.length)return;
+   const end=start+beats.length*beatSeconds;
+   list.push({start,end,beats,priority:x.priority,event:e.id,kind:e.kind,at:i,from,ph});
+   start=end;
+  };
+  if(w&&w.over){
+   const result={att:'attacker',def:'defender',none:'draw'}[w.over];
+   const full=SIM.script({...st,wars:[w]},source||{kind:'war',war:e.war},result);
+   push(full?.beats.filter(b=>b.ph==='end'),'end');
+  }
+  // No negotiation after an uncontested raid.
+  if(e.field)continue;
+  if(e.kind==='sabotage'||e.kind==='peace'||e.big||!SIM.QUIET.has(e.kind)||e.fx?.length){
+   push(SIM.script(st,e)?.beats,e.kind==='peace'?'terms':'local');
+  }
+ }
+ return list.sort((a,b)=>b.priority-a.priority||b.start-a.start);
+}
+function currentScene(time=clock()+acc){
+ if(view)return null;
+ const book=sceneBooks.get(world);
+ if(!book)return null;
+ const active=campaignScene(book,chosen,time);
+ if(active)return active;
+ if(book.town!==chosen){book.town=chosen;book.list=localTimeline(book,chosen)}
+ const entry=book.list.find(x=>x.start<=time&&time<x.end);
+ return entry?beatAt(entry.beats,entry.start,entry.end,time,entry):null;
+}

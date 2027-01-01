@@ -63,15 +63,20 @@ function wallPost(x,y,gate,stone,watch){
   path('M-11 -9h8m-4 0v5M6 -13l6 -1',1.16)
  })
 }
-function queueWalls(d,layer){
+function queueWalls(d,layer,visible){
  const stone=!!s.b.wall;
  if(!stone&&!s.b.fence)return;
- for(const seg of d.segments)layer((seg[1]+seg[3])/2,()=>curtain(seg,stone));
+ for(const seg of d.segments){
+  const [x,y,u,v]=seg;
+  if(visible((x+u)/2,(y+v)/2,Math.abs(x-u)/2+32,Math.abs(y-v)/2+64))
+   layer((y+v)/2,()=>curtain(seg,stone));
+ }
  if(stone)for(const [j,run] of d.walls.entries()){
   const A=run.at(-1),B=d.walls[(j+1)%d.walls.length][0];
   const mainGate=dist(A,d.gate)<57;
   if(Math.abs(A[0]-B[0])<38||d.i===5)continue;
   const [[x,y],[u,v]]=A[0]<B[0]?[A,B]:[B,A],m=(x+u)/2,h=(y+v)/2;
+  if(!visible(m,h,Math.abs(x-u)/2+66,Math.abs(y-v)/2+120))continue;
   const lift=mainGate?12:0;
   layer(h,()=>{
    const crest=h-35-lift;
@@ -86,7 +91,7 @@ function queueWalls(d,layer){
  }
  for(const run of d.walls)for(const [idx,pt] of run.entries()){
   const end=idx===0||idx===run.length-1,gate=dist(pt,d.gate)<57,watch=pt===closest&&s.b.tower;
-  if(end||stone){
+  if((end||stone)&&visible(...pt,66,136)){
    const depth=Math.max(pt[1],...run.filter((_,i)=>Math.abs(idx-i)===1).map(a=>(a[1]+pt[1])/2));
    layer(depth+1,()=>{
     if(end||chosen===6)wallPost(...pt,gate,stone,watch);

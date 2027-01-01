@@ -39,6 +39,7 @@ function treaty(a,b){return st.tr[SIM.key(a,b)]}
 function bonded(t){return !!t&&(t.ally>st.t||!!t.marriage)}
 function refreshLimits(){
   const snapshot=SIM.view(st);
+  if(typeof indexScenes==='function')indexScenes(snapshot);
   for(const v of world.v){
     const info=snapshot.villages[v.i];
     landLimits.set(v,Math.round(info.living.cap));
