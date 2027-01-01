@@ -190,10 +190,10 @@ function drawTravelers(){
   if(r.trip)drawCart(units[0]);
   else if(clock()<r.war.arrive){
    for(const {x,y,dir,s,i} of units)local(x,y,.88,()=>{
-    c.scale(dir,1);troop(0,0,false,false,i,s*.27);
+    c.scale(dir,1);troop(0,0,false,false,i,s*.27,armsOf(r.war.a));
    });
   }else{
-   units.forEach(({x,y},i)=>troop(x,y,!!i,true,i));
+   units.forEach(({x,y},i)=>troop(x,y,!!i,true,i,undefined,armsOf(i?r.war.a:r.war.b)));
    if(sin((clock()+acc)*10)>0)local(...journeyPoint(r),1,()=>path('M0 -42l1 -10M-6 -40l-6 -6M6 -39l7 -6',2.4))
   }
  }

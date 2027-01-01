@@ -27,7 +27,7 @@ function water(){
  for(let x=-50;x<55;x+=10){let y=x*x/430;line([x,-20+y,x+1,9+y],1)}
  for(let y of [-13,17]){path('M-60 '+(y-12)+'q55 -18 120 0',2);for(let x of [-58,-30,0,30,58]){let b=y-9+x*x/390;line([x,b,x+.6,b-17],3)}}})
 }
-function flag(x,y,t,z=1){local(x,y,z,()=>{line([0,0,.7,-42],2.3);let u=sin(t*3)*3;path('M1 -39Q13 -45 25 -38T47 '+(-38+u)+'L43 '+(-30+u)+'L47 '+(-23+u)+'Q36 -18 24 -23T1 -23Z',2,paper);dot(0,-44,2)})}
+function flag(x,y,t,z=1){standard(armsOf(chosen),x,y,z,t)}
 function keep(x,y,z=1){local(x,y,z,()=>{
  path('M-29 -37L-30 -95L29 -95L28 -32Z M-35 -94L-22 -108L0 -136L32 -95Z',2.45,paper)
  path('M0 -135L13 -95M13 -95L14 -51M-22 -90L-21 -52M-26 -54L-26 -66L-16 -66L-16 -57L-7 -57L-7 -67L5 -67L5 -57L15 -57L15 -67L26 -67L26 -50L65 -44L65 0Q0 -3 -66 1L-65 -52Z',2.2,paper)
@@ -53,9 +53,10 @@ function house(x,y,size=1,kind=''){local(x,y,size,()=>{
  if(forge)path('M6 -31L5 -66L19 -66L20 -34Z M3 -66L22 -67L22 -61L3 -60Z',1.9,paper)
 })}
 function altar(){local(...estate().shrine,1,()=>{
- path('M-38 1L-32 -5L-20 -6L-19 -13L18 -14L19 -7L33 -7L39 0Z M-11 -15L-8 -50L0 -58L9 -52L11 -15Z',2,paper)
- path('M0 -43L0 -23M-6 -32L6 -33M-27 -6L-28 -33M28 -7L28 -36M-32 -31Q-28 -36 -29 -42Q-22 -36 -26 -31Z M25 -34Q24 -36 28 -44L31 -35Z',1.8)
- for(let i=0;i<8;i++)dot(cos(i*.785)*51,sin(i*.785)*12+4,1.9)
+ path('M-31 0L-31 -24L-18 -40L16 -41L34 -27V-3L-4 1ZM-37 -22L-19 -44L17 -45L38 -26L-4 -23L-19 -44L-4 -24V0',1.95,paper);
+ path('M-7 -39L-7 -62L8 -62V-40ZM-11 -61L0 -78L12 -61Z',1.9,paper);
+ path('M0 -77V-88M-5 -83H5M3 -24V-4M15 -18V-10M25 -19V-11',1.7);
+ path('M-23 0V-10L-18 -17L-13 -10V0ZM-2 -49L-2 -55L1 -58L4 -55V-49Z',1.5,ink);
 })}
 function blade(x,y){local(x,y,1,()=>{
  path('M-24 0L-15 -64L14 -64L23 -1Z M-20 -62L0 -86L21 -61Z',2,paper)
@@ -95,13 +96,13 @@ function build(k){
  if(k==='tower')return local(x,y,1,()=>path('M-18 1L-12 -57L13 -57L18 0M-17 -6L11 -52M14 -6L-12 -52M-16 -54L-16 -75L16 -75L16 -54Z M-23 -74L0 -95L23 -75Z M-6 -64L6 -65',2,paper))
  if(k==='market')return local(x,y,1,()=>{path('M-32 -34L-31 0M30 -35L29 -1M-35 -16L34 -16L34 0L-35 0Z M-38 -31L-26 -51L26 -51L38 -31Z',1.9,paper);for(let j=-3;j<=3;j++)line([j*10,-32,j*7,-50],j%2?4:1);for(let j=-2;j<3;j++)dot(j*9,-19,3.7)})
  if(k[0]==='h'){
-  if(chosen===2)return tent(x,y,.9);
+  if(chosen===2)return croft(x,y,.91);
   if(chosen===3)return lodge(x,y,.82);
   if(chosen===5)return stilts(x,y,.96);
   if(chosen===6)path('M'+(x-33)+' '+y+'l-2 8 37 4 32 -6v-10',1.6,paper);
  }
  if(chosen===2&&(k==='barn'||k==='book')){
-   tent(x,y,1.09);if(k==='book')flag(x-3,y-67,s.t,.62);return;
+   house(x,y,1.03,k);return;
  }
  if(chosen===3&&k==='barn')return lodge(x,y,1.05);
  house(x,y,k[0]==='h'?.93:1.09,k)
@@ -134,9 +135,7 @@ function villager(p){
  c.scale(dir,1);let kneel=pr?7+sin(t*3)*2:0;
  line([-5,-8+kneel*.6,-6+ang*4,0],2.35);line([4,-9+kneel*.55,4-ang*4,0],2.25)
  c.translate(0,kneel-Math.abs(ang)*2);c.rotate(f&&[0,1,2,4,7,12].includes(j)?.13+work*.11:0)
- path('M-8 -8L-6 -26L6 -27L9 -8Z',2,paper)
- path('M-6 -26Q-5 -18 3 -22L6 -26',1.6)
- path('M-12 -26L-1 -37L12 -27Q0 -25 -12 -26Z',2,j===3?ink:paper)
+ civilian(p.home,p.id);
  line([-6,-22,-12,-14+ang*3],1.95)
  line([6,-22,12,-14-work*4+ang*2],2)
  if(p.phase===2){path('M-8 -25Q-20 -27 -18 -13L-10 -12Z',1.7,paper);line([-17,-21,-10,-18],1.3)}
@@ -148,7 +147,7 @@ function villager(p){
  })
 }
 // Feet are the pivot. The dark party faces the defenders across the bridge.
-function troop(x,y,enemy,hit,i,phase=(s.t+acc)*9){
+function troop(x,y,enemy,hit,i,phase=(s.t+acc)*9,arm=armsOf(chosen)){
  const t=phase+i*1.6,step=sin(t),push=hit?Math.max(0,step)*6:0;
  local(x,y,1,()=>{
   if(enemy)c.scale(-1,1);
@@ -160,9 +159,8 @@ function troop(x,y,enemy,hit,i,phase=(s.t+acc)*9){
   c.translate(push,hit?0:-Math.abs(step)*1.8);
   c.rotate(hit?.045*push:step*.05);
   path('M-8 -27L7 -28L9 -8L-9 -7Z',2.3,coat);
-  line([-7,-9,6,-24],1.9,trim);
-  path(enemy?'M-10 -26Q-7 -40 -1 -42Q6 -41 11 -27Z':'M-10 -27L1 -46L9 -27Z',2.4,coat);
-  line([1,-24,6,-24],2,trim);
+  helm(arm,coat,trim);
+  line([-6,-15,7,-15],1.5,trim);
   line([6,-21,13,-16,16,-19],2.2);
   if(hit){
    line([12,-14,24+push,-34],2.7);
@@ -170,9 +168,12 @@ function troop(x,y,enemy,hit,i,phase=(s.t+acc)*9){
   }else{
    line([14,-4,18,-47],2);
    path('M15 -43L19 -52L21 -43Z',1,ink);
-   if(i%3===0)path('M18 -42Q25 -44 32 -38L25 -38L29 -33L18 -36Z',1.4,ink);
+   if(i%3===0){
+    path('M18 -43Q29 -45 40 -41L35 -36L39 -30L18 -32Z',1.45,coat);
+    device(arm,26,-37,.46,trim);
+   }
   }
-  path('M-13 -22L-4 -23Q-2 -15 -9 -10Q-14 -15 -13 -22Z',2,coat);
+  shield(arm,-8,-16,.53,enemy);
  })
 }
 function deer(x,y,size){local(x,y,size,()=>{let walk=sin(s.t*2.7+x)*2;
@@ -196,15 +197,16 @@ function localRender(factor){
  }
  for(let i=0;i<3;i++)deer(d.hunt[0]-55+i*50+sin(s.t*.32+i)*17,d.hunt[1]+i%2*24,.63+i*.08)
  for(let i=0;i<4;i++)local((s.t*12+i*37+272)%1550,122+sin(s.t*.7+i)*13+i*4,.85,()=>{let v=sin(s.t*3+i)*4;path('M-12 '+(v-3)+'Q-5 -7 0 0Q4 -6 12 '+(v-4),1.7)})
+ if(leader(chosen).seat===chosen)local(...stewardPosition(d),1.05,()=>lordFigure(armsOf(chosen),s.t));
  for(let p of s.people.slice().sort((a,b)=>a.y-b.y))villager(p)
  if(s.feud>s.t){local(...offset(d.square,0,-30),1,()=>path('M0 -1L-2 -12M7 1L13 -6M-10 0L-17 -7',2.1))}
- if(s.ritual>s.t){for(let j=0;j<12;j++){let f=(s.t*.37+j*.33)%1;c.globalAlpha=.89-f*.8;dot(d.shrine[0]+sin(j*32+f*4)*19,d.shrine[1]-48-f*70,1.9)}c.globalAlpha=1}
+ 
  if(s.raid)drawAssault(d);
- if(season()===3||s.bless==='rain'&&s.t<s.until){let snow=season()===3;
- if(snow){c.fillStyle='#e4eef52b';c.fillRect(0,0,W,H)}
- for(let i=0;i<190;i++){let x=(i*71.42+sin(i*31)*7+sin(s.t+i)*15)%W,y=(i*i*71.37+s.t*(snow?29:199))%H;c.globalAlpha=.3;if(snow)dot(x,y,1.9,'#797e82');else line([x,y,x-3,y+11],1,'#817866')}
+ if(season()===3){
+ c.fillStyle='#e4eef52b';c.fillRect(0,0,W,H)
+ for(let i=0;i<190;i++){let x=(i*71.42+sin(i*31)*7+sin(s.t+i)*15)%W,y=(i*i*71.37+s.t*29)%H;c.globalAlpha=.3;dot(x,y,1.9,'#797e82')}
  c.globalAlpha=1}
- if(focus>=0){let p=s.people.find(p=>p.id===focus);if(p){c.textAlign='center';c.font='21px Book';c.fillStyle=paper;c.fillRect(p.x-69,p.y-78,138,32);c.fillStyle=ink;c.fillText(p.name+' · '+jobs[p.job],p.x,p.y-55)}}
+ if(focus>=0){let p=s.people.find(p=>p.id===focus);if(p){c.textAlign='center';c.font='21px Book';c.fillStyle=paper;c.fillRect(p.x-101,p.y-85,202,32);c.fillStyle=ink;c.fillText(p.name+' · '+jobs[p.job],p.x,p.y-62,196)}}
 }
 function bound(){cx=limit(cx,W/(2*zoom),W-W/(2*zoom));cy=limit(cy,H/(2*zoom),H-H/(2*zoom))}
 function resize(){

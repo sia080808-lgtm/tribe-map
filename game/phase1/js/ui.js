@@ -15,7 +15,7 @@ function init(){
 }
 function date(t){
  const m=Math.floor(t/8)+2;
- return (Math.floor(m/12)+1)+'년 '+(m%12+1)+'월 · '+seasons[Math.floor(t/24)%4]
+ return (Math.floor(m/12)+firstYear)+'년 '+(m%12+1)+'월 · '+seasons[Math.floor(t/24)%4]
 }
 const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 function notice(x){flash=x;flashUntil=performance.now()+3200;hud()}
@@ -25,11 +25,11 @@ function hud(){
  let scope=view?'atlas':'town';
  if($('tools').dataset.scope!==scope){
  $('tools').dataset.scope=scope;
- let controls=view?[['people','people','전체 인구'],['sales','cart','이동 중인 상단'],['wars','troop','전쟁']]:[['people','people','주민'],['food','grain','식량'],['coin','coin','금화']];
+ let controls=view?[['people','people','전체 인구'],['sales','cart','교역 수레'],['wars','troop','전쟁']]:[['people','people','주민'],['food','grain','식량'],['coin','coin','금화']];
  $('stats').innerHTML=controls.map(([id,ico,title])=>button(id,ic(ico)+'<span></span>').replace('<button','<button aria-label="'+title+'"')).join('')+button('eye',ic('eye'));
- $('tools').innerHTML=view?button('atlasList',ic('map')+'부족')+button('prayer',ic('pray')+'기도')+button('network',ic('book')+'소식'):button('continent',ic('map')+'세계')+button('home',ic('home')+'마을')+button('prayer',ic('pray')+'기도')+button('log',ic('book'))
+ $('tools').innerHTML=view?button('atlasList',ic('map')+'영지')+button('prayer',ic('pray')+'기도')+button('network',ic('book')+'소식'):button('continent',ic('map')+'세계')+button('home',ic('home')+'마을')+button('prayer',ic('pray')+'기도')+button('log',ic('book'))
  }
- $('crest').querySelector('strong').textContent=view?'일곱 부족':villages[chosen];
+ $('crest').querySelector('strong').textContent=view?'웨일스 변경':villages[chosen];
  for(let [k,v] of (view?[['people',world.v.reduce((n,v)=>n+count(v),0)],['sales',world.roads.filter(r=>r.trip).length],['wars',world.roads.filter(r=>r.war).length+world.pending.length]]:[['people',pop()],['food',s.food],['coin',s.gold]]))$(k).lastElementChild.textContent=v;
  $('prayer').className=(view?world.v.some(v=>v.pray):s.pray)?'mark':'';
  $('speed').textContent=speed+'×';$('pause').innerHTML=ic((paused||panelName)?'play':'pause');
@@ -45,9 +45,15 @@ function openPane(k,extra=''){
  panelName=k;$('pane').hidden=false;$('pane').scrollTop=0;
  let t='',name='',b=s.b;
  if(k==='atlasList'){
- name='일곱 부족';t='<small>마을을 눌러 들어가거나 두 손가락을 펼쳐 보세요. 마을에서 손가락을 오므리면 지도로 돌아옵니다.</small>'+world.v.map(v=>row(ic(marks[v.i])+' '+villages[v.i],count(v)+'명 · '+items[v.i]+' '+stock(v,v.i)+'　›','enter'+v.i)).join('')+wide('labels',atlasMode?'지도에 주민 수 표시':'지도에 특산물 재고 표시')+wide('network','교역과 전쟁 소식')+wide('new','새 세계 시작')
+ name='일곱 영지';
+ t='<small>1380년 3월 개막 · 잉글랜드 서부와 웨일스의 경계</small><p>와이강과 세번강 하구에서 영감을 얻은 가상의 일곱 영지입니다. 영주와 수비대는 같은 문장을 쓰고 주민은 지역에 따라 다른 옷을 입습니다.</p>';
+ for(const h of houses){
+  const i=h.i,l=leader(i);
+  t+='<button class="roll" data-do="enter'+i+'"><canvas width="354" height="152" data-plate="'+i+'"></canvas><span>'+h.name+'　'+count(V(i))+'명<small>'+esc(SIM.nm(l))+'</small><small>'+h.dress+'</small></span></button>';
+ }
+ t+=wide('labels',atlasMode?'지도에 주민 수 표시':'지도에 특산물 재고 표시')+wide('network','교역과 전쟁 소식')+wide('new','새 세계 시작')
  }else if(k==='network'){
- name='대륙 소식';
+ name='변경 소식';
  t='<small>교역 '+world.trades+'회 · 동맹 체결 '+world.pacts+'회 · 전투 종료 '+world.fights+'회</small>';
  t+='<p>'+esc(SIM.WX[st.wx.type].n)+' · 수레나 군대를 누르면 목적지로 이동합니다.</p>';
  for(const e of world.pending)t+=row(e.route.map(i=>villages[i]).join(' → '),'출정 준비　›','enter'+e.target);
@@ -64,10 +70,13 @@ function openPane(k,extra=''){
  }
  t+='<h3>연대기</h3>'+world.news.slice(0,70).map(e=>'<div class=log><small>'+date(e.t)+'　'+esc(e.kind)+'</small>'+esc(e.text)+'</div>').join('')
  }else if(k==='prayers'){
- name='일곱 마을의 기도';let a=world.v.filter(v=>v.pray);t=a.length?a.map(v=>row(villages[v.i],esc(v.pray.voice)+' · '+favors[v.pray.ask]+'　›','hear'+v.i)).join(''):'<p>여름과 겨울에 마을마다 제사를 올립니다.</p>'
+ name='일곱 마을의 기도';let a=world.v.filter(v=>v.pray);t=a.length?a.map(v=>row(villages[v.i],esc(v.pray.voice)+' · '+favors[v.pray.ask]+'　›','hear'+v.i)).join(''):'<p>여름과 겨울에 마을마다 예배당에 모입니다.</p>'
  }else if(k==='home'){
- name=villages[chosen]+' · '+estate().name;let next=s.build?.key||s.goal;
- t='<small>'+date(s.t)+'　·　'+esc(s.weather)+'　·　평온 '+s.order+'</small><p>당신은 이 마을이 섬기는 신입니다. 사람들은 스스로 살아갑니다. 마을과 주민을 눌러 살펴보고, 제단에 기도가 올라오면 응답할 수 있습니다.</p>';
+ name=villages[chosen];let next=s.build?.key||s.goal;
+ const h=houses[chosen],lord=houses[armsOf(chosen)];
+ t='<small>'+h.en+'　·　'+estate().name+'　·　'+esc(s.weather)+'　·　평온 '+s.order+'</small>';
+ t+='<div class="roll"><canvas width="354" height="152" data-plate="'+chosen+'"></canvas><span>'+lord.device+' 문장<small>'+h.dress+'</small><small>통치자 · 주민 · 수비대</small></span></div>';
+ t+='<p>'+h.story+'</p>';
  const ruler=leader(chosen);
  t+=row(esc(SIM.nm(ruler)),ruler.gen+'대 · '+ruler.age+'세'+(ruler.regent?' · 섭정':''));
  if(ruler.liege!=null)t+=row('주군',esc(SIM.nm(st.lords[ruler.liege])));
@@ -79,7 +88,7 @@ function openPane(k,extra=''){
  t+='<h3>창고</h3><p>'+[1,2,4,5].map(g=>items[g]+' '+stock(s,g)).join('　')+'</p><small>철은 공격과 방어에, 말은 원정에 쓰입니다. 소금은 한 계절 식량 소비를 3 줄이고 약초는 평온을 8 높입니다. 대장간이 있으면 원정 때 나무와 돌로 공성 장비를 만듭니다.</small>';
  t+='<p>계절마다 주민 수만큼 식량을 먹고, 겨울을 날 때는 약 1.45배와 땔감을 씁니다. 세금은 주민 다섯 명당 금화 1입니다. 돌 성벽을 유지하려면 매년 금화 8이 듭니다.</p>';
  if(next){let [label,x,y,w,r,g]=buildings[next];t+='<h3>'+label+(s.build?' 공사 중':' 건축 준비')+'</h3><p>'+(s.build?'공정 '+s.build.done+' / '+s.build.need:'필요한 자재　나무 '+w+' · 돌 '+r+' · 금화 '+g)+'</p>'}
- t+='<h3>마을 시설</h3><p>민가 '+cap()/4+'채 · '+(Object.keys(b).filter(j=>j[0]!=='h').map(j=>buildings[j][0]).join(' · ')||'성채 · 제단')+'</p>'+wide('archive','기술과 기록')+wide('continent','세계 지도 보기')
+ t+='<h3>마을 시설</h3><p>민가 '+cap()/4+'채 · '+(Object.keys(b).filter(j=>j[0]!=='h').map(j=>buildings[j][0]).join(' · ')||'성채 · 예배당')+'</p>'+wide('archive','기술과 기록')+wide('continent','세계 지도 보기')
  }else if(k==='folks'){
  name='마을 사람들';t='<small>주민 '+pop()+'명 · 빈자리 '+(cap()-pop())+'명</small><p>이름을 누르면 그 주민을 따라갑니다.</p>'+s.people.map(p=>row(esc(p.name),jobs[p.job]+'　›','watch'+p.id)).join('')
  }else if(k==='archive'){
@@ -88,15 +97,17 @@ function openPane(k,extra=''){
  }else if(k==='log'){
  name='마을 연대기';t=wide('archive','기록 보관소　·　지식 '+s.lore)+s.log.map(e=>'<div class=log><small>'+date(e.t)+'　'+esc(e.kind)+'</small>'+esc(e.text)+'</div>').join('')
  }else if(k==='pray'){
- name='제단';let a=s.pray;
- t='<small>신앙 '+s.faith+'　·　여름과 겨울에 제사를 올립니다.</small>';
- if(a){t+='<h3>'+esc(a.voice)+'의 기도</h3><p>“'+prayers[a.ask]+'”</p><small>응답에 신앙 1을 씁니다. 지켜보기만 해도 됩니다.</small>'+wide('favor'+a.ask,favors[a.ask]+'의 축복','dark')+'<p>'+({food:'식량을 최대 '+pop()*2+'만큼 보냅니다.',rain:'가뭄을 끝내고 이삭을 늘립니다. 여름 동안 파종량도 늘어납니다.',peace:'다툼을 끝내고 평온을 27 높입니다.',shield:'115초 동안 수비력이 9 오릅니다.'})[a.ask]+'</p>'+wide('dismiss','조용히 지켜보기')}
- else t+='<p>지금은 제단이 고요합니다. 주민들이 제사를 올리면 이곳에서 기도를 들을 수 있습니다.</p>';
- if(s.until>s.t)t+='<p>'+favors[s.bless]+'의 축복이 남아 있습니다.</p>';
- t+=s.log.filter(e=>['제사','응답'].includes(e.kind)).slice(0,8).map(e=>'<div class=log><small>'+date(e.t)+'</small>'+esc(e.text)+'</div>').join('')
+ name='예배당';let a=s.pray;
+ t='<small>신앙 '+s.faith+'　·　여름과 겨울에 예배당에 모입니다.</small>';
+ if(a){t+='<h3>'+esc(a.voice)+'의 기도</h3><p>“'+prayers[a.ask]+'”</p><small>응답에 신앙 1을 씁니다. 지켜보기만 해도 됩니다.</small>'+wide('favor'+a.ask,favors[a.ask],'dark')+'<p>'+({food:'식량을 최대 '+pop()*2+'만큼 보냅니다.',rain:'물을 대어 가뭄 피해를 줄이고 이삭을 늘립니다. 여름 동안 파종량도 늘어납니다.',peace:'다툼을 끝내고 평온을 27 높입니다.',shield:'115초 동안 수비력이 9 오릅니다.'})[a.ask]+'</p>'+wide('dismiss','조용히 지켜보기')}
+ else t+='<p>지금은 예배당이 고요합니다. 주민들이 예배를 드리면 이곳에서 기도를 들을 수 있습니다.</p>';
+ if(s.until>s.t)t+='<p>'+favors[s.bless]+' 효과가 남아 있습니다.</p>';
+ t+=s.log.filter(e=>['예배','응답'].includes(e.kind)).slice(0,8).map(e=>'<div class=log><small>'+date(e.t)+'</small>'+esc(e.text)+'</div>').join('')
  }else if(k==='new'){name='새 세계 시작';t='<p>현재 일곱 마을의 주민과 연대기가 모두 사라집니다. 처음부터 시작할까요?</p>'+wide('reset','새로 시작','dark')+wide('home','돌아가기')}
  else if(k==='place'){name=extra==='farm'?'밀밭':extra==='bridge'?estate().entrance:buildings[extra][0];t='<p>'+(extra==='farm'?'봄과 여름에 씨를 뿌리고 가을에 거둡니다. 밭의 이삭 '+s.crops+' · 올해 수확 '+s.harvest:extra==='bridge'?'교역 수레와 원정대가 드나드는 길목입니다. 침입자가 보이면 주민들이 이곳에 모입니다. 방어 성공 '+s.def+'회.':extra[0]==='h'?'한 집에 네 명이 삽니다. 봄에는 아기가 태어나고 가을에는 새 주민을 맞습니다.':effects[extra])+'</p>'+wide('home','마을 살펴보기')}
- $('content').innerHTML='<h2>'+name+'</h2>'+t;hud()
+ $('content').innerHTML='<h2>'+name+'</h2>'+t;
+ for(const el of $('content').querySelectorAll('[data-plate]'))insigniaCanvas(el,Number(el.dataset.plate));
+ hud()
 }
 function watch(id){hide();focus=id;zoom=1.85;follow();hud()}
 function follow(){let p=s.people.find(p=>p.id===focus);if(p?.station){focus=-1;setView(true);return}if(p){cx=p.x;cy=p.y-42;bound()}else focus=-1}
@@ -105,7 +116,8 @@ function tap(x,y){
  if(bare)return;
  let pt=[cx+(x-w/2)/sc/zoom,cy+(y-h/2)/sc/zoom],near=s.people.map(p=>[p.id,dist(pt,[p.x,p.y-16])]).sort((a,b)=>a[1]-b[1])[0];
  const d=estate();
- if(dist(pt,offset(d.shrine,0,-26))<45)return openPane('pray');
+ if(leader(chosen).seat===chosen&&dist(pt,offset(stewardPosition(d),0,-25))<25)return openPane('home');
+ if(dist(pt,offset(d.shrine,0,-30))<48)return openPane('pray');
  if(near[1]<31)return focus===near[0]?(focus=-1,zoom=1,bound(),hud()):watch(near[0])
  if(dist(pt,offset(d.hall,0,-54))<74)return openPane('home');
  if(dist(pt,d.touch)<48||dist(pt,d.gate)<34)return openPane('place','bridge');

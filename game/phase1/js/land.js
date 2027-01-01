@@ -15,12 +15,8 @@ function drawLand(){
   }finally{c=pen;seed=oldSeed}
  }
  c.drawImage(atlasPaper,0,0,aw,ah);
- for(const [i,x,y] of [[0,768,373],[1,252,270],[2,870,164],[3,1467,226],[4,1207,592],[5,454,687],[6,196,459]]){
-  local(x,y,.86,()=>{
-   line([0,0,.4,-33],2);dot(0,-34,2);
-   const wave=sin(clock()*3+i)*3;
-   path('M1 -31Q10 -35 21 -30T37 '+(wave-30)+'l-7 6 5 7Q24 -15 17 -19T1 -18Z',1.9,conflict(i)?'#983d29':paper);
-  })
+ for(const [i,x,y] of [[0,768,373],[1,252,270],[2,870,165],[3,1467,226],[4,1207,592],[5,454,687],[6,196,459]]){
+  standard(armsOf(i),x,y,.85,clock()+acc,!!conflict(i));
  }
 }
 function grove(x,y,rx,ry,n,z=1){
@@ -96,7 +92,7 @@ function settlements(){
   path('M-23 -1V-27L0 -38L22 -27V0M-9 -5l-13 17M9 -5l14 16M-14 5L18 4',2.4);
  });
  house(236,363,.55,'forge');house(347,364,.49);
- tent(872,219,.9);tent(812,236,.54);tent(926,232,.61);horse(970,254,.5);horse(1001,263,.34);
+ manor(872,219,.61);croft(812,236,.54);croft(926,232,.61);horse(970,254,.5);horse(1001,263,.34);
  house(1386,298,1.05,'book');house(1327,322,.69);house(1445,316,.6,'barn');
  local(1467,279,.88,()=>path('M-14 0l3 -37H13L17 0M-14 0l26 -36M17 0l-27 -36M-19 -36V-50L0 -61L18 -50V-36ZM-17 -49H18M0 -49V-36',2.4,paper));
  local(1207,710,.89,()=>{

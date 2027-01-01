@@ -7,3 +7,9 @@
  #event{bottom:4%;max-width:35%}
  #tools button,#tempo button,#stats button{min-height:34px;min-width:30px}
 }
+#pane .roll{display:flex;align-items:center;width:100%;gap:1em;padding:.45em 0;border-bottom:1px solid #cfc5b4;text-align:left;line-height:1.5}
+.roll canvas{width:40%;max-width:11em;height:auto;flex:none}
+.roll span{flex:1;min-width:0}
+.roll small{display:block;font-size:.87em;line-height:1.4}
+#crest strong{letter-spacing:.06em;font-size:1.4em}
+@media(max-height:445px){#date{font-size:.94em}#crest strong{font-size:1.28em}}

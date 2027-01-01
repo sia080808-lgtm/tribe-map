@@ -1,4 +1,4 @@
-const villages=['여울목','쇠울','바람벌','솔고개','소금포','물안개','돌재'],items=['밀','철','말','목재','소금','약초','석재','가죽'],places=['강변 평야','북서 광산','북쪽 초원','침엽수림','해안 염전','남쪽 습지','서쪽 채석장'];
+const items=['밀','철','말','목재','소금','약초','석재','가죽'],places=['강변 곡창','철광산','말 목장','왕실림','하구 무역항','습지 약초밭','석회암 채석장'];
 
 const routes=[[0,1],[0,2],[0,3],[0,4],[0,5],[0,6],[1,2],[2,3],[3,4],[4,5],[5,6],[6,1]];
 const stockKeys=['food',null,null,'wood',null,null,'stone','hides'];
@@ -13,11 +13,11 @@ function broadcast(text,kind,a,b){
 }
 function createWorld(seed=9243){
  chosen=0;
- world={version:4,estates:1,seed,v:[],roads:routes.map(([a,b],id)=>({a,b,id,trust:0,last:-100,ally:false,trip:null,war:null})),
+ world={version:4,marches:1,estates:1,seed,v:[],roads:routes.map(([a,b],id)=>({a,b,id,trust:0,last:-100,ally:false,trip:null,war:null})),
    news:[],trades:0,fights:0,pacts:0,nextSale:4,lastId:0,pending:[],bonds:[]};
  for(let i=0;i<7;i++){
    start(Math.floor(chance()*1e9)+1,i);
-   for(let p of s.people)p.name=names[(p.id+i*6)%names.length];
+
    s.log.at(-1).text=places[i]+'에 열 사람이 정착했다.';
    s.food=[59,32,39,38,35,42,31][i];s.gold+=i===4?12:0;
    Object.assign(s,{i,stores:Array(8).fill(0),exported:0,imported:0,raids:0,raidAt:1e12,risk:0});

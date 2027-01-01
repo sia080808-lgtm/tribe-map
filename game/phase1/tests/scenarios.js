@@ -1,6 +1,14 @@
 createWorld();
 assert.equal(st.scale,20);
 assert.equal(st.ext,true);
+assert.equal(new Set(villages).size,7);
+assert.equal(new Set(houses.map(h=>h.device)).size,7);
+for(const h of houses){
+ assert.equal(st.prov[h.i].n,h.name);
+ assert.equal(armsOf(h.i),h.i);
+ assert.equal(leader(h.i).nm,h.names[0]);
+ assert.equal(SIM.D.CULTURE[leader(h.i).cul].faith,'church');
+}
 assert.equal(SIM.D.ITEMS[7],'furs');
 assert.deepEqual(st.edges.map(e=>[e.a,e.b]),routes);
 assert.equal(decodeGame(JSON.stringify({world:{version:3}})),null);

@@ -1,4 +1,21 @@
-function tent(x,y,z){local(x,y,z,()=>{path('M-42 -4V-33L-4 -63L44 -33V-4Q4 8 -42 -4Z M-42 -33Q0 -25 44 -33M-1 -60L-20 -30M-1 -60L17 -30',2,paper);path('M-8 0V-21H7V0Z',2,ink)})}
+function croft(x,y,z){
+ local(x,y,z,()=>{
+  path('M-34 -23V-1L-5 1L35 -3V-26L-19 -42Z',2,paper);
+  path('M-40 -20L-18 -53L18 -54L42 -24L-4 -20L-18 -52L-4 -21V0Z',2,paper);
+  path('M-30 -20L-9 -2M-12 -20L-28 -2M-2 -17L14 -4M15 -18L0 -2M33 -20L17 -4M15 -21V-1',1.65);
+  path('M-24 -1V-14H-15V0ZM22 -15H28V-9H22Z',1.2,ink)
+ })
+}
+function manor(x,y,z){
+ local(x,y,z,()=>{
+  path('M-66 -45V0L66 -2L67 -45ZM-75 -45L-45 -87L44 -89L76 -46Z',2.1,paper);
+  path('M24 -81V-102H34V-74ZM-52 -46V-3M-39 -45V-3M44 -45V-3M-70 -38L73 -39M-67 -16L66 -17',1.8,paper);
+  for(const k of [-34,-20,21,35,52])local(k,-22,1,()=>path('M0 0V-10L4 -15L8 -10V0Z',1.3,ink));
+  path('M-15 1V-41H17V1ZM-22 -40L2 -67L24 -40Z',2.05,paper);
+  path('M-7 0V-19Q1 -34 9 -19V0Z',1.8,ink);
+  path('M-53 -54l11 -16M-46 -54l8 -11M46 -64l8 10M31 -100v-10',1.45)
+ })
+}
 function horse(x,y,z){local(x,y,z,()=>{path('M-31 -12Q-21 -44 12 -33L24 -52L28 -61L32 -52L43 -43L38 -37L29 -40L20 -17L-12 -15L-18 -24Q-23 -24 -31 -12Z',1.7,paper);path('M-13 -22L-18 -1M-8 -18L-3 0M11 -16L10 0M17 -19L23 -2M17 -32L25 -50',2)})}
 function stones(x,y,z=1){
  local(x,y,z,()=>path('M-24 0L-14 -17L0 -20L15 -4L12 0Z M-12 -16L-4 -3L-8 0M8 -2L14 -12L23 -14L34 -1Z',1.6,paper))
@@ -49,10 +66,12 @@ function estuary(d){
  }
  ship(1436,475,1.67);ship(1285,708,1.05);ship(1393,269,.92);
  path('M1305 341q10 -10 22 -2q4 -11 15 -11M1331 355q7 -9 14 -1q6 -9 13 -5',2);
- for(const [x,y] of [[492,712],[590,732],[692,752],[536,768],[635,786]]){
-  local(x,y,.94,()=>path('M-65 5L-24 -28L65 -8L22 26ZM-20 -8l28 6M5 9l16 4M-15 -14l8 1',1.5,'#f3f3ed'))
- }
- for(let k=0;k<3;k++)local(703+55*k,737+11*k,.88,()=>path('M-33 0L0 -40L35 0Q5 8 -33 0ZM-11 -26L-4 -17L3 -24L14 -21',1.9,paper))
+ // Salt arrives by water. Store the barrels in a quayside warehouse.
+ croft(581,695,1.21);
+ for(const [x,y] of [[490,730],[519,735],[546,739],[620,738],[648,742],[674,750],[508,705]])local(x,y,1,()=>{
+  path('M-10 -25Q-15 -12 -10 -1Q0 4 10 -1Q15 -12 10 -25Q0 -31 -10 -25Z',1.7,paper);
+  path('M-10 -25Q0 -19 10 -25M-11 -18Q0 -13 11 -18M-11 -7Q0 -2 11 -7M0 -22V0',1.45)
+ })
 }
 function wetlands(){
  for(const [u,v,w] of wetChannels){
@@ -135,9 +154,9 @@ function lodge(x,y,z){
  local(x,y,z,()=>{
   path('M-48 -31L-46 -1L-7 2L46 -4L48 -35L-18 -58Z',2,paper);
   for(let j=0;j<5;j++)line([-46,-4-j*5,-7,-1-j*5,45,-7-j*5],1.2);
-  path('M-57 -27Q-32 -50 -30 -65L23 -66Q35 -40 57 -32L-6 -26L-29 -61L-51 -26ZM-8 -24V1M-33 0L-33 -17L-21 -18L-20 0Z',2,paper);
+  path('M-57 -27L-29 -65L28 -68L55 -32L-6 -26L-29 -59L-51 -26ZM-8 -24V1M-33 0L-33 -17L-21 -18L-20 0Z',2,paper);
   path('M-31 -2V-16H-23V-1ZM12 -20L21 -21V-12L12 -11Z',1,ink);
-  path('M-35 -72l12 16M-26 -69l-9 14M21 -71l7 14M-14 -53L1 -34M-17 -48L-7 -35',1.6);
+  path('M-28 -56V-29M-43 -29H-12M-12 -53L1 -34M-17 -48L-7 -35M24 -28V-3L46 -30M24 -28L45 -4',1.6);
  })
 }
 function stilts(x,y,z){
@@ -157,10 +176,8 @@ function townCenter(i){
    smoke(22,-115);smoke(87,-57);flag(-32,-87,s.t,.82)
   }
   if(i===2){
-   tent(0,0,1.63);
+   manor(0,0,1.03);flag(2,-91,s.t,.9);
    for(const x of [762,838])flag(x-d.hall[0],745-d.hall[1],s.t,1.12);
-   for(const x of [-74,74]){line([x,2,x,-76],2.4);flag(x,-75,s.t,.68)}
-   path('M-66 -33Q-1 -17 68 -35M-45 -83L-30 -52M43 -83L30 -53',1.7)
   }
   if(i===3){lodge(0,0,1.66);flag(-48,-112,s.t,.82)}
   if(i===4){
@@ -183,7 +200,7 @@ function drawAssault(d){
   const u=ex+(x-ex)*q,v=ey+(y-ey)*q;
   local(u-dy*side*(1-q),v+dx*side*(1-q),1,()=>{
    if(dx<0)c.scale(-1,1);
-   troop(0,0,true,age>10,i)
+   troop(0,0,true,age>10,i,undefined,armsOf(s.raid.from))
   });
  }
  if(age>10)for(let i=0;i<3;i++)local(...front(d,14,(i-1)*23),1,()=>{if(sin(s.t*9+i)>0)path('M0 -32v-8M4 -30l7 -6M-5 -32l-6 -5',1.9)})

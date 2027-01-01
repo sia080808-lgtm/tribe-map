@@ -2,7 +2,7 @@
 let st;
 const warGoals={raid:'약탈',subjugate:'굴복',conquer:'정복',claim:'영지 계승권',rebel:'반란 진압'};
 const topics={war:'선전포고',peace:'강화',ally:'동맹',marriage:'혼인',betray:'파기',vassal:'봉신',
-  rebel:'독립',tribute:'조공',succ:'계승',weather:'날씨',demand:'요구',spy:'첩보',omen:'점괘',fall:'몰락'};
+  rebel:'독립',tribute:'조공',succ:'계승',weather:'날씨',demand:'요구',spy:'첩보',church:'교회',omen:'점괘',fall:'몰락'};
 function startPolitics(seed){
   st=SIM.create(seed,'seven');
   st.ext=true;
@@ -47,7 +47,7 @@ function readEvents(){
     const target=e.kind==='war'?e.target:b;
     if(e.kind==='war'&&liveWar(e.war))world.pending.push(e);
     if(['ally','marriage','betray'].includes(e.kind))changes.add(SIM.key(...e.lords));
-    broadcast(e.text,topics[e.kind],a,target);
+    broadcast(chronicleText(e.text),topics[e.kind],a,target);
     Object.assign(world.news[0],{eventId:e.id,warId:e.war});
   }
   // A dead ruler or reunification can close a war without a peace event.
@@ -117,6 +117,6 @@ function decodeGame(raw){
   const engine=SIM.load(data.engine);
   if(!engine.ext||engine.world!=='seven'||engine.t!==Math.floor(data.world.v[0].t/8)||
      data.world.lastId>=engine.nextEv)return null;
-  world=data.world;st=engine;chosen=data.chosen;s=V(chosen);restoreEstates();
+  world=data.world;st=engine;chosen=data.chosen;s=V(chosen);restoreEstates();adaptNames();
   return data;
 }

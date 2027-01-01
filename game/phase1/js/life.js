@@ -1,6 +1,5 @@
-const names='여울 다래 산들 온유 가람 누리 하늬 새봄 도담 아라 윤슬 마루 보리 소담 노을 겨울 나루 다온 이솔 해담 초롱 이랑 한결 고운 나래 라온 두리 소리 초아 별하 가온 미르 반디 연우 서리 다솜 이든 서우 모래 하제 이음 새별 은결 바다 해나 잎새'.split(' ');
-const seasons=['봄','여름','가을','겨울'], jobs=['농사','벌목','채석','사냥','건축','장사','기록','제사','경비','휴식','다툼','놀이','장작 패기','원정','특산물 생산'];
-const techs=[[5,'돌날','사냥과 채석 수확이 1 늘어난다.'],[12,'물길 내기','농사 한 번당 씨앗을 1 더 심는다.'],[23,'수차','방앗간을 지을 수 있다.'],[36,'석공술','돌 성벽을 쌓을 수 있다.'],[56,'철기','벌목과 경비대의 힘이 늘어난다.'],[88,'활판','서기가 더 빨리 기록한다.']];
+const seasons=['봄','여름','가을','겨울'], jobs=['농사','벌목','채석','사냥','건축','장사','기록','예배','경비','휴식','다툼','놀이','장작 패기','원정','특산물 생산'];
+const techs=[[5,'강철 끌','사냥과 채석 수확이 1 늘어난다.'],[12,'물길 내기','농사 한 번당 씨앗을 1 더 심는다.'],[23,'수차','방앗간을 지을 수 있다.'],[36,'석공술','돌 성벽을 쌓을 수 있다.'],[56,'숯가마','벌목과 경비대의 힘이 늘어난다.'],[88,'양피지 필사','서기가 더 빨리 기록한다.']];
 const buildings={
  h1:['민가',605,427,0,0,0],h2:['민가',698,546,0,0,0],h3:['민가',871,572,0,0,0],
  h4:['민가',977,472,5,1,2],h5:['민가',583,551,7,1,3],h6:['민가',937,620,8,2,4],h7:['민가',679,323,10,3,5],h8:['민가',620,618,12,3,6],
@@ -11,7 +10,7 @@ const season=()=>Math.floor(s.t/24)%4,year=()=>Math.floor(s.t/96)+1,pop=()=>s.pe
 function random(){s.seed=(1664525*s.seed+1013904223)>>>0;return s.seed/4294967296}
 function add(text,kind='생활'){s.log.unshift({text,kind,t:s.t});s.log.length=Math.min(180,s.log.length)}
 function person(child=false){
- const base=estate().square;let id=s.id++,p={id,home:s.i,name:names[id%names.length],x:base[0]-36+random()*72,y:base[1]-24+random()*48,job:9,phase:0,until:s.t+.2,child:child?s.t+96:0,born:s.t,work:0,aim:base,path:[base],task:'',action:''};s.people.push(p);return p
+ const base=estate().square;let id=s.id++,p={id,home:s.i,name:givenName(s.i,id),x:base[0]-36+random()*72,y:base[1]-24+random()*48,job:9,phase:0,until:s.t+.2,child:child?s.t+96:0,born:s.t,work:0,aim:base,path:[base],task:'',action:''};s.people.push(p);return p
 }
 function start(seed,i){
  s={seed,i,stores:Array(8).fill(0),t:0,id:0,people:[],b:{h1:1,h2:1,h3:1},gold:16,food:48,wood:7,stone:2,order:81,lore:0,faith:0,crops:0,log:[],build:null,pray:null,bless:'',until:0,ritual:0,raid:null,feud:0,risk:0,miss:0,records:[],years:[],harvest:0,sold:0,hides:0,def:0,weather:'온화한 봄',factor:1,raidAt:250,history:[],hunger:0};
@@ -91,19 +90,19 @@ function rite(){
  s.ritual=s.t+14;s.faith=Math.min(9,s.faith+1);
  let poor=s.food<pop()*1.6,ask=s.order<57||s.feud>s.t?'peace':poor?'food':s.raidAt-s.t<50||s.risk?'shield':season()===3?'food':'rain';
  let voice=s.people[Math.floor(random()*pop())].name;
- s.pray={ask,voice,at:s.t};add(voice+'의 기도 · “'+prayers[ask]+'”','제사');
+ s.pray={ask,voice,at:s.t};add(voice+'의 기도 · “'+prayers[ask]+'”','예배');
  for(let p of s.people.filter(p=>!p.mission&&p.child<=s.t&&p.job!==5&&p.job!==8).sort((a,b)=>dist([a.x,a.y],shrine)-dist([b.x,b.y],shrine)).slice(0,Math.min(5,Math.floor(pop()*.45))))assign(p);
  s.order+=4
 }
-const prayers={rain:'신이시여, 메마른 밭에 비를 내려 주소서.',peace:'우리 이웃이 다시 한솥밥을 먹게 해 주소서.',food:'아이들이 이번 겨울을 무사히 나게 해 주소서.',shield:'적군의 창끝에서 저희를 지켜 주소서.'};
-const favors={rain:'단비',peace:'화해',food:'양식',shield:'가호'};
+const prayers={rain:'신이시여, 메마른 밭에 물을 보낼 수 있게 하소서.',peace:'이웃들이 다툼을 멈추고 화해하게 하소서.',food:'아이들이 이번 겨울을 무사히 나게 해 주소서.',shield:'적군의 창끝에서 저희를 지켜 주소서.'};
+const favors={rain:'관개 수로 정비',peace:'마을 중재',food:'구휼 곡물 배급',shield:'경비대 증원'};
 function answer(k){
  if(!s.faith||!s.pray)return;
- s.faith--;s.pray=null;if(k==="rain"){s.factor=Math.max(1,s.factor);s.weather="단비";s.crops+=pop()}
+ s.faith--;s.pray=null;if(k==="rain"){s.factor=Math.max(1,s.factor);s.weather="관개 수로 가동";s.crops+=pop()}
  if(k==='food')s.food=Math.min(155,s.food+pop()*2);
  if(k==='peace'){s.order=Math.min(100,s.order+27);s.feud=0}
  if(k==='rain'||k==='shield'){s.bless=k;s.until=s.t+(k==='rain'?Math.max(6,48-s.t%96):115)}
- add('신의 응답 · '+favors[k]+'의 축복이 내렸다.','응답')
+ add('기도에 응답했다. '+favors[k],'응답')
 }
 function defense(){let b=s.b;return (s.raid?.extra||0)+s.people.filter(p=>p.job===8&&dist([p.x,p.y],estate().gate)<108).length+(b.fence?2:0)+(b.wall?5:0)+(b.tower?2:0)+(b.forge?3:0)+(s.until>s.t&&s.bless==='shield'?9:0)}
 function turn(){
@@ -117,7 +116,7 @@ function turn(){
  else s.hunger=0;
  if(f===0){
  let lack=Math.max(0,Math.ceil(n/3)-s.wood);s.wood=Math.max(0,s.wood-Math.ceil(n/3));s.order-=lack*3;
- let text=(year()-1)+'년 · 수확 '+s.harvest+' · 장터 수입 '+s.sold+' · 주민 '+n+'명';
+ let text=(year()+firstYear-2)+'년 · 수확 '+s.harvest+' · 장터 수입 '+s.sold+' · 주민 '+n+'명';
  s.years.unshift(text);s.years.length=Math.min(36,s.years.length);s.harvest=0;s.sold=0;s.crops=0;
  add('겨울을 났다. 다시 밭을 갈기 시작한다.','새해')
  }else if(f===1){add('밭을 돌보며 사냥꾼이 겨울 가죽을 모은다.','여름')}

@@ -5,13 +5,13 @@ const read = f => fs.readFileSync(path.resolve(__dirname, f), 'utf8');
 const engine = ['data','core','economy','politics','war','ai','view'];
 const sources = [
   ...engine.map(name => '../../sim/' + name + '.js'),
-  'js/estates.js','js/life.js','js/realm.js','js/diplomacy.js',
-  'js/region.js','js/atlas.js','js/art.js','js/land.js','../js/icons.js','js/ui.js'
+  'js/marches.js','js/estates.js','js/life.js','js/realm.js','js/diplomacy.js',
+  'js/region.js','js/livery.js','js/atlas.js','js/art.js','js/land.js','../js/icons.js','js/ui.js'
 ];
 if (require.main === module) {
   const html = read('../page.tpl')
-    .replace('FONTDATA', fs.readFileSync(path.join(__dirname,'../assets/type.woff')).toString('base64'))
-    .replace('CREST', () => read('../crest.txt'))
+    .replace('일곱 부족','웨일스 변경').replace('FONTDATA', fs.readFileSync(path.join(__dirname,'../assets/type.woff')).toString('base64'))
+    .replace('CREST', () => read('../crest.txt').replace('일곱 부족','웨일스 변경'))
     .replace('CODE', () => sources.map(read).join('\n;\n'))
     .replace('</style>', () => read('screen.css') + '</style>');
   if (process.argv.includes('--check')) {
