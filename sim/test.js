@@ -46,4 +46,28 @@ for (const world of ['seven', 'feudal']) {
   st.faith = 0; SIM.faithStep(st); const p2 = st.prayers[0]; if (p2) assert.equal(SIM.command(st, { type: 'answer', prayer: p2.id }).why, 'faith');
   run(st, 20); sane(st); ok('기도와 응답 (' + Object.keys(seen).join(', ') + ')');
 }
+// 7. 사건 번호는 겹치지 않고, 저장했다 불러와도 이어진다
+{
+  let st = run(SIM.create(5, 'seven'), 30); const ev = SIM.feed(st), last = ev[ev.length - 1].id;
+  assert.equal(new Set(ev.map(e => e.id)).size, ev.length); assert.equal(SIM.feed(st, 0, last).length, 0);
+  st = SIM.load(SIM.save(st)); run(st, 5); const more = SIM.feed(st, 0, last);
+  assert(more.length > 0 && more.every(e => e.id > last)); assert.equal(more[0].id, last + 1);
+  const w = SIM.feed(run(SIM.create(5, 'seven'), 60)).find(e => e.kind == 'war'); assert(w && w.route.length >= 2 && w.roads.length == w.route.length - 1 && w.route[w.route.length - 1] == w.target);
+  ok('사건 번호와 전쟁의 길');
+}
+
+// 8. 1단계 연결: 싸움은 밖에서 치르고 결과만 한 번 받는다. 마을 형편은 밖에서 알려 준다
+{
+  const st = SIM.create(9, 'seven'); st.ext = true; const seen = {}, res = { attacker: 0, defender: 0, draw: 0 }; let lastId = 0, n = 0;
+  for (let i = 0; i < 12 * 150; i++) {
+    for (let v = 0; v < 7; v++) SIM.sync(st, v, { people: 10 + (i + v * 5) % 20, foodMonths: 6 + (v + i) % 9, order: 40 + (i * 7 + v * 11) % 55, fort: v % 3 });
+    SIM.step(st); assert(st.lords.every(l => !l.army), '바깥 싸움 모드에서는 군대를 모으지 않는다');
+    for (const e of SIM.feed(st, 0, lastId)) { lastId = e.id; seen[e.kind] = 1; assert(!['battle', 'siege', 'raid'].includes(e.kind), e.kind + ' 사건이 나왔다');
+      if (e.kind == 'war') { const win = ['attacker', 'defender', 'draw'][n++ % 3], r = SIM.resolve(st, e.war, { win }); assert(r.ok, r.why); res[win]++; assert.equal(SIM.resolve(st, e.war, { win }).why, 'over'); assert(!SIM.view(st).wars.some(w => w.id == e.war)); } }
+  }
+  sane(st); assert(res.attacker > 3 && res.defender > 3, JSON.stringify(res));
+  SIM.sync(st, 0, { people: 12, foodMonths: 5, order: 70, fort: 2 }); const v0 = SIM.view(st).villages[0]; assert.equal(v0.pop, 240); assert.equal(v0.foodMonths, 5); assert.equal(v0.order, 70); assert.equal(v0.fort, 2);
+  for (const k of ['war', 'peace', 'succ']) assert(seen[k], k + ' 사건이 없다');
+  ok('바깥 싸움 모드 (전쟁 ' + n + '번: ' + JSON.stringify(res) + ')');
+}
 console.log('모두 통과');

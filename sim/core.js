@@ -19,7 +19,7 @@ SIM.date = st => `${st.year}년 ${st.m + 1}월`;
 // 조사 고르기: 앞 글자에 받침이 있는지 보고 이/가, 을/를, 은/는, 과/와, 으로/로를 고른다
 const JOSA = { '이(가)': ['이', '가'], '을(를)': ['을', '를'], '은(는)': ['은', '는'], '과(와)': ['과', '와'], '(으)로': ['으로', '로'] };
 SIM.josa = text => text.replace(/([가-힣])(\)?)(이\(가\)|을\(를\)|은\(는\)|과\(와\)|\(으\)로)/g, (m, ch, par, j) => { const jong = (ch.charCodeAt(0) - 0xAC00) % 28; return ch + par + JOSA[j][j == '(으)로' ? (jong && jong != 8 ? 0 : 1) : jong ? 0 : 1]; });
-SIM.log = (st, kind, text, o = {}) => { text = SIM.josa(text); st.log.push({ t: st.t, y: st.year, m: st.m, kind, text, ...o }); if (st.log.length > 900) st.log.splice(0, 200); st.stat[kind] = (st.stat[kind] || 0) + 1; };
+SIM.log = (st, kind, text, o = {}) => { text = SIM.josa(text); st.log.push({ id: st.nextEv++, t: st.t, y: st.year, m: st.m, kind, text, ...o }); if (st.log.length > 900) st.log.splice(0, 200); st.stat[kind] = (st.stat[kind] || 0) + 1; };
 
 const virt = (st, base, spread = 2) => { const o = {}; for (const k of ['ji', 'sin', 'in', 'yong', 'eom']) o[k] = SIM.clamp(Math.round((base ? base[k] * .5 + 2.7 : 5.4) + (SIM.rnd(st) + SIM.rnd(st) - 1) * spread * 1.6), 1, 10); return o; };
 SIM.virt = virt;
@@ -58,7 +58,7 @@ const makeProv = (st, d) => {
 
 SIM.create = (seed = 1, world = 'feudal') => {
   const Wd = D.WORLDS[world] || D.WORLDS.feudal;
-  const st = { seed, world, rs: seed | 0, t: 0, year: 1, m: 2, wx: { type: 'normal', mast: 1 }, prov: [], lords: [], edges: [], wars: [], tr: {}, log: [], stat: {}, nextWar: 1, houses: Wd.lords.length, faith: 20, prayers: [], nextPray: 1 };
+  const st = { seed, world, rs: seed | 0, t: 0, year: 1, m: 2, wx: { type: 'normal', mast: 1 }, prov: [], lords: [], edges: [], wars: [], tr: {}, log: [], stat: {}, nextWar: 1, houses: Wd.lords.length, faith: 20, prayers: [], nextPray: 1, nextEv: 1, ext: false, scale: 20 };
   st.edges = Wd.edges.map(([a, b, type], id) => ({ id, a, b, type, flow: 0 }));
   st.lords = Wd.lords.map(l => makeLord(st, l));
   st.prov = Wd.prov.map(p => makeProv(st, p));
@@ -73,9 +73,13 @@ SIM.create = (seed = 1, world = 'feudal') => {
 };
 
 // 그림 쪽이 읽어 갈 사건 목록. '일곱 마을' 세계에서는 마을 번호와 길 번호가 game/js/realm.js와 같다
-SIM.feed = (st, since = 0) => st.log.filter(e => e.t > since).map(e => {
+// 바깥 싸움 모드(st.ext)에서 엔진의 살림 계산은 우두머리들의 판단을 위한 어림일 뿐이다. 거기서 나온 사건은 shadow로 표시하니 화면에 내지 않는다
+SIM.SHADOW = new Set(['famine', 'relief', 'build', 'trade', 'plague', 'revolt', 'charter', 'merc', 'tech', 'pray', 'answer', 'culture', 'church', 'desert']);
+//   SIM.feed(st, 달)            그 달 뒤에 생긴 사건
+//   SIM.feed(st, 0, 사건 id)    그 사건 뒤에 생긴 사건. id는 다시 쓰이지 않고 저장해도 남으므로, 불러온 뒤 같은 사건을 두 번 처리하지 않는다
+SIM.feed = (st, since = 0, afterId = 0) => st.log.filter(e => e.t > since && e.id > afterId).map(e => {
   const seats = (e.lords || []).map(i => st.lords[i].seat), r = seats.length == 2 ? st.edges.find(x => (x.a == seats[0] && x.b == seats[1]) || (x.a == seats[1] && x.b == seats[0])) : null;
-  return { t: e.t, year: e.y, month: e.m + 1, kind: e.kind, text: e.text, big: !!e.big, lords: e.lords || [], villages: seats, road: r ? r.id : -1, place: e.prov ?? -1, hub: e.prov != null ? SIM.hub(st, st.prov[e.prov]) : -1, war: e.war ?? 0 };
+  return { id: e.id, t: e.t, year: e.y, month: e.m + 1, kind: e.kind, shadow: !!st.ext && SIM.SHADOW.has(e.kind), ...(e.route ? { goal: e.goal, target: e.target, route: e.route, roads: e.route.slice(1).map((b, i) => st.adj[e.route[i]].find(x => x.to == b).e.id) } : {}), text: e.text, big: !!e.big, lords: e.lords || [], villages: seats, road: r ? r.id : -1, place: e.prov ?? -1, hub: e.prov != null ? SIM.hub(st, st.prov[e.prov]) : -1, war: e.war ?? 0 };
 });
 
 SIM.step = st => {

@@ -88,7 +88,41 @@ SIM.command = (st, c) => {
   return { ok: true, k: q.k, village: p.id, cost: A.cost, faith: r1(st.faith) };
 };
 
-// 4. 저장과 불러오기 ─────────────────────────────────────────
+// 4. 1단계 연결: 마을 살림과 싸움은 화면 쪽이 맡고, 규칙 엔진은 우두머리들의 결정만 맡는다 ─────────────
+//   st.ext = true;                       이때부터 엔진은 군대를 움직이지 않고 싸움의 결과를 기다린다
+//   SIM.sync(st, 마을 번호, { … })       달마다, SIM.step 앞에. 화면 쪽 마을의 형편을 엔진에 알린다. 준 칸만 덮어쓴다
+//     people     주민 수 (화면의 6~32명). 엔진 인구 = people x st.scale
+//     foodMonths 먹을 것이 몇 달 치 남았나
+//     order      질서 0~100
+//     fort       성벽 0~4 (울타리 1, 돌 성벽 2, 망루나 대장간이 있으면 +1씩)
+//     silver     우두머리의 은 (엔진 단위. 화면의 금화에 곱할 값은 화면 쪽이 정한다)
+//     market, shrine, granary, mill      건물 단계 0~3
+//     hungry     이번 달 굶었는가
+SIM.sync = (st, i, o) => {
+  const p = st.prov[i], l = st.lords[p.owner]; if (!p) return false;
+  if (o.people != null) p.pe = Math.max(20, o.people * st.scale - p.bu - p.cl);
+  if (o.foodMonths != null) p.food = o.foodMonths * pop(p);
+  if (o.hungry != null) p.hunger = o.hungry ? .1 : 0;
+  if (o.order != null) p.unrest = clamp(100 - o.order, 0, 100);
+  if (o.fort != null) p.fort = clamp(Math.round(o.fort), 0, 4);
+  if (o.silver != null && l.seat == p.id) l.tre = Math.max(0, o.silver);
+  for (const k of ['market', 'shrine', 'granary', 'mill']) if (o[k] != null) p.bld[k] = clamp(Math.round(o[k]), 0, 3);
+  return true;
+};
+// 화면 쪽에서 치른 싸움의 결과를 한 번만 받는다. 같은 전쟁에 두 번 부르면 두 번째는 { ok: false, why: 'over' }
+//   SIM.resolve(st, 전쟁 id, { win: 'attacker' | 'defender' | 'draw' })  → { ok, over, goal, text }
+//   이기면 전쟁의 목적대로 엔진이 매듭짓는다: 약탈은 돌아가고, 굴복은 봉신이나 조공으로, 정복은 땅의 주인이 바뀐다
+SIM.resolve = (st, id, r) => {
+  const w = st.wars.find(w => w.id == id); if (!w) return { ok: false, why: 'unknown' }; if (w.over) return { ok: false, why: 'over' };
+  const A = st.lords[w.a], Dn = st.lords[w.d], n0 = st.log.length;
+  if (r.win == 'attacker') { w.score = 60; A.wex += 4; Dn.wex += 8; SIM.grudge(st, Dn, A.id, 15, `${A.nm}에게 싸움에서 졌다`);
+    if (w.goal == 'raid') { A.pres = clamp(A.pres + 4, 0, 100); SIM.endWar(st, w, 'att', `${SIM.nm(A)}의 무리가 ${st.prov[w.target].n}을(를) 털고 돌아갔다.`); } else SIM.settle(st, w); }
+  else if (r.win == 'defender') { w.score = -60; A.wex += 8; Dn.wex += 4; SIM.repel(st, w); }
+  else SIM.endWar(st, w, 'none', `${SIM.nm(A)}와(과) ${SIM.nm(Dn)}은(는) 승부를 내지 못하고 싸움을 그만두었다.`);
+  return { ok: true, over: w.over, goal: w.goal, attacker: w.a, defender: w.d, text: st.log.length > n0 ? st.log[st.log.length - 1].text : '' };
+};
+
+// 5. 저장과 불러오기 ─────────────────────────────────────────
 SIM.save = st => JSON.stringify(st, (k, v) => k == 'adj' ? undefined : v);
 SIM.load = json => { const st = JSON.parse(json); st.adj = st.prov.map(() => []); for (const e of st.edges) { st.adj[e.a].push({ to: e.b, e }); st.adj[e.b].push({ to: e.a, e }); } return st; };
 }

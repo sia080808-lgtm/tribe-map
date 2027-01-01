@@ -73,8 +73,9 @@ SIM.declare = (st, A, Dn, goal, target, cb) => {
     } else if (SIM.allied(st, o.id, A.id) && goal != 'raid' && goal != 'rebel' && !SIM.allied(st, o.id, Dn.id) && !SIM.truce(st, o.id, Dn.id) && o.op[A.id] + o.v.yong * 3 > 70 && !SIM.atWar(st, o)) w.al.push(o.id);
   }
   const G = { raid: '약탈하러', conquer: `${st.prov[target].n}을(를) 빼앗으러`, subjugate: '무릎 꿇리려고', rebel: '맹세를 깬 봉신을 벌하러', claim: '물려받을 권리를 내세워' }[goal];
-  log(st, 'war', `${nm(A)}이(가) ${nm(Dn)}에게 ${G} 군대를 일으켰다. 명분: ${cb}.`, { lords: [A.id, Dn.id], big: goal != 'raid', war: w.id });
+  log(st, 'war', `${nm(A)}이(가) ${nm(Dn)}에게 ${G} 군대를 일으켰다. 명분: ${cb}.`, { lords: [A.id, Dn.id], big: goal != 'raid', war: w.id, goal, target, route: [A.seat, ...(SIM.path(st, A, A.seat, target) || [])] });
   SIM.grudge(st, Dn, A.id, goal == 'raid' ? 15 : 25, `${A.nm}이(가) 쳐들어왔다`);
+  if (st.ext) return w;                                                                      // 싸움은 화면 쪽이 치른다: 군대를 모으지 않고 SIM.resolve를 기다린다
   for (const id of [w.a, ...w.al]) { const a = SIM.muster(st, st.lords[id], w, .25); a.mode = 'march'; a.war = w.id; }
   for (const id of [w.d, ...w.dl]) { const l = st.lords[id]; if (!l.army) { const a = SIM.muster(st, l, w, .15); a.mode = 'hold'; } }
   return w;
@@ -120,6 +121,12 @@ const endWar = (st, w, how, text) => {
   if (text) log(st, 'peace', text, { lords: [w.a, w.d], big: w.goal != 'raid', war: w.id });
 };
 SIM.endWar = endWar;
+// 친 쪽이 졌다: 배상하고 체면을 잃는다. 맹세를 깬 봉신을 벌하러 갔다가 지면 그 봉신은 홀로 선다
+const repel = (st, w) => { const A = st.lords[w.a], Dn = st.lords[w.d];
+  const rep = Math.round(Math.min(A.tre * .3, 100)); A.tre -= rep; Dn.tre += rep; A.pres = clamp(A.pres - 10, 0, 100); A.legit = clamp(A.legit - 6, 0, 100); Dn.pres = clamp(Dn.pres + 12, 0, 100);
+  if (w.goal == 'rebel') { Dn.exLiege = null; for (const id of w.dl) st.lords[id].exLiege = null; return endWar(st, w, 'def', `${nm(Dn)}이(가) ${nm(A)}을(를) 물리치고 홀로 섰다.`); }
+  return endWar(st, w, 'def', `${nm(A)}이(가) 빈손으로 물러났다. ${Dn.nm}은(는) 땅을 지켰다.`); };
+SIM.repel = repel;
 
 // 강화 조건을 실제로 옮긴다
 const settle = (st, w) => {
@@ -143,7 +150,10 @@ const settle = (st, w) => {
   }
 };
 
+SIM.settle = settle;
+
 SIM.warStep = st => {
+  if (st.ext) { for (const w of st.wars) if (!w.over) { const A = st.lords[w.a], Dn = st.lords[w.d]; if (!A.alive || !Dn.alive) endWar(st, w, 'fall'); else if (SIM.sameRealm(st, A, Dn)) endWar(st, w, 'none'); else if (st.t - w.start > 12) endWar(st, w, 'none', `${nm(A)}와(과) ${nm(Dn)}의 싸움은 흐지부지 끝났다.`); } return; }
   const winter = st.m == 11 || st.m < 2, harvest = st.m == 6 || st.m == 7;
   for (const l of st.lords) { const a = l.army; if (!l.alive || !a) continue;
     const w = st.wars.find(w => w.id == a.war && !w.over), C = D.CULTURE[l.cul], here = st.prov[a.at], mine = SIM.top(st, st.lords[here.owner]).id == l.id; a.months++;
@@ -241,9 +251,7 @@ const peace = (st, w) => {
   // 돈으로 산 평화 (데인겔드)
   if (w.score > 25 && mo >= 3 && Dn.tre > 120 && w.goal != 'rebel' && (D.CULTURE[A.cul].raid > .4 || A.wex > 30) && !w.bought) { const pay = Math.round(Math.min(Dn.tre * .6, 80 + A.upk * 6)); w.bought = 1;
     if (Dn.v.ji + (10 - Dn.v.yong) >= 9) { Dn.tre -= pay; A.tre += pay; A.pres = clamp(A.pres + 6, 0, 100); Dn.pres = clamp(Dn.pres - 6, 0, 100); return endWar(st, w, 'att', `${nm(Dn)}이(가) 은 ${pay}닢을 주고 ${nm(A)}의 군대를 돌려보냈다.`); } }
-  if (w.score < -35 && (!A.army || aArmy < 20 || A.wex > 45)) { const rep = Math.round(Math.min(A.tre * .3, 100)); A.tre -= rep; Dn.tre += rep; A.pres = clamp(A.pres - 10, 0, 100); A.legit = clamp(A.legit - 6, 0, 100); Dn.pres = clamp(Dn.pres + 12, 0, 100);
-    if (w.goal == 'rebel') { Dn.exLiege = null; for (const id of w.dl) st.lords[id].exLiege = null; return endWar(st, w, 'def', `${nm(Dn)}이(가) ${nm(A)}을(를) 물리치고 홀로 섰다.`); }
-    return endWar(st, w, 'def', `${nm(A)}이(가) 빈손으로 물러났다. ${Dn.nm}은(는) 땅을 지켰다.`); }
+  if (w.score < -35 && (!A.army || aArmy < 20 || A.wex > 45)) return repel(st, w);
   if (mo > 30 || (A.wex > 60 && Dn.wex > 50) || (mo > 8 && !A.army)) { if (w.goal == 'rebel' && w.score <= 10) { Dn.exLiege = null; for (const id of w.dl) st.lords[id].exLiege = null; return endWar(st, w, 'def', `오랜 싸움 끝에 ${nm(Dn)}은(는) 홀로 섰다.`); } endWar(st, w, 'none', `${nm(A)}과(와) ${nm(Dn)}은(는) 지쳐서 싸움을 그만두었다. 얻은 것은 없다.`); }
 };
 }
