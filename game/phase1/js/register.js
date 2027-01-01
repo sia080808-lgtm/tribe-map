@@ -12,16 +12,17 @@ function kinRow(label,id){
 function roomShelf(key){
  const left='<canvas id="roomPlate" width="880" height="448" data-key="'+key+'"></canvas>'+
   '<nav><button data-do="previousRoom" aria-label="이전 집">‹</button><span id="roomLine"></span><button data-do="nextRoom" aria-label="다음 집">›</button></nav>';
- return [roomNames[key]?villages[chosen]+' · '+roomNames[key]:key==='hall'?villages[chosen]+' · '+estate().name:key==='chapel'?villages[chosen]+' · 예배당':homeName(key),bookSpread(left,'<div id="roomList"></div>')]
+ return [roomNames[key]?villages[chosen]+' · '+roomNames[key]:key==='hall'?villages[chosen]+' · '+estate().name:key==='chapel'?villages[chosen]+' · 예배당':placeName(key),bookSpread(left,'<div id="roomList"></div>')]
 }
 function roomRoster(key,life){
- if(life.shop)return workshopList(life);
+ if(life.shop)return (s.damage?.[key]?guestRows(key):'')+workshopList(life);
  if(key==='chapel')return chapelRoster(life);
  const hall=key==='hall',family=life.group;
  const chief=leader(chosen),present=chief.seat===chosen;
- let right='';
+ let right=guestRows(key);
+ if(s.damage?.[key])return right;
  if(hall){
-  right='<h3>성 안의 하루</h3>'+row('성주와 관리','<span id="hostDuty"></span>')+row('경비','<span id="guardDuty"></span>')+
+  right+='<h3>성 안의 하루</h3>'+row('성주와 관리','<span id="hostDuty"></span>')+row('경비','<span id="guardDuty"></span>')+
    '<h3>평의회 · <span id="agenda"></span></h3>'+row('세 모임이 아홉 표를 나눠 가져요.','기록　›','rule'+chosen)+'<h3>'+(present?'이 성의 주인':'이곳을 다스리는 가문')+'</h3>'+
    row(esc(SIM.nm(chief)),chief.gen+'대 · '+Math.floor(chief.age)+'세')+
    (chief.heir?row('후계자',Math.floor(chief.heir.age)+'세'):row('후계자','아직 정해지지 않음'))+
@@ -30,8 +31,8 @@ function roomRoster(key,life){
   if(!s.lodging)right+='<p>망루가 생기고 땅에 여유가 있으면 성 안에 주민 숙소를 열어요.</p>'
  }
  if(!hall||s.lodging||family.length){
-  right+='<h3>'+(hall?'성 안 숙소':'이 집에 사는 사람')+'　'+family.length+(family.some(p=>p.house!==key)?'':' / '+beds(s,key))+'명</h3>';
-  right+=family.map(p=>'<div class="roomMember"><canvas width="78" height="100" data-resident="'+p.id+'"></canvas>'+registerRow(p)+'</div>').join('');
+  right+='<h3>'+(hall||family.some(p=>p.house!==key)?'함께 지내는 사람':'이 집에 사는 사람　'+spaceLine(key))+'</h3>';
+  right+=family.map(p=>(p.house===key?'':'<small>'+rankName(p)+' · '+homeName(p.house)+'에서 피난</small>')+'<div class="roomMember"><canvas width="78" height="100" data-resident="'+p.id+'"></canvas>'+registerRow(p)+'</div>').join('');
   if(family.length)right+='<small>이름을 누르면 가족과 살아온 이야기가 보여요.</small>'
  }
  right+=row('마을 사람들','전체 보기　›','folks')+row('옷과 장신구','이곳의 유행　›','fashion');
@@ -48,8 +49,8 @@ function residentsPage(){
   if(p)right+=row(esc(p.name),traits[p.trait]+'　›','bio'+p.id)
  }
  right+=row('이곳의 유행',jewelNames[s.styles.jewel]+'　›','fashion');
- const list=homeKeys(s).concat(s.lodging?['hall']:[]);
- right+='<h3>집과 가족</h3><small>결혼 '+s.weddings+'쌍 · 출생 '+s.births+'명 · 세상을 떠난 이 '+s.deaths+'명</small>'+list.map(k=>row(homeName(k),s.abandoned[k]?'폐가　›':occupants(s,k).length+' / '+beds(s,k)+'명　›','room'+k)).join('');
+ const list=homeKeys(s).concat(['hall',...camps(s)]);
+ right+='<h3>집과 가족</h3><small>결혼 '+s.weddings+'쌍 · 출생 '+s.births+'명 · 세상을 떠난 이 '+s.deaths+'명</small>'+list.map(k=>row(placeName(k),s.abandoned[k]?'폐가　›':s.damage?.[k]?'피난 중　›':spaceLine(k)+'　›','room'+k)).join('');
  right+='<small>집에는 '+housing(s)+'명까지 살 수 있어요. 이 땅에서 먹고살 수 있는 사람은 '+landLimit(s)+'명이에요.</small>';
  if(s.past.length)right+='<details><summary>떠난 사람들</summary>'+s.past.slice(0,20).map(p=>row(esc(p.name)+' · '+p.age+'세',p.year+'년 '+p.reason)).join('')+'</details>';
  const left='<h3>어른 '+adults+'명 · 아이 '+(pop()-adults)+'명</h3>'+s.people.map(p=>
@@ -61,7 +62,7 @@ function personalPage(p){
  const left='<canvas id="portrait" width="592" height="228" data-id="'+p.id+'"></canvas>'+
   '<div class="triptych"><span>'+(age<12?'아이 옷':p.sex==='여'?veils[z.women]:doublets[z.men])+'</span><span>'+bladeNames[z.blade]+'</span><span>'+jewelNames[z.jewel]+'</span></div>'+
   '<p>'+p.sex+' · '+age+'세　'+traits[p.trait]+' · '+duty(p)+'</p>'+
-  '<small>가문 '+p.generation+'대　금화 '+p.coins+'닢　'+(standing(p)>=53?'이웃의 신뢰가 두터워요.':standing(p)>=34?'이웃에 잘 알려져 있어요.':'아직 친한 이웃이 적어요.')+'</small>'+
+  '<small>'+rankName(p)+' · 가문 '+p.generation+'대　금화 '+p.coins+'닢　'+(standing(p)>=53?'이웃의 신뢰가 두터워요.':standing(p)>=34?'이웃에 잘 알려져 있어요.':'아직 친한 이웃이 적어요.')+'</small>'+
   '<div class="bookNav">'+wide('room'+p.house,'사는 집')+(postOf(p)?wide('room'+postOf(p),'일터'):wide('watch'+p.id,'따라가기'))+'</div>';
  const children=world.v.flatMap(v=>v.people).filter(q=>q.parents.includes(p.uid));
  const siblings=s.people.filter(q=>q!==p&&q.parents.some(id=>p.parents.includes(id)));
@@ -69,7 +70,7 @@ function personalPage(p){
   children.map(q=>kinRow('자녀',q.uid)).join('')+siblings.map(q=>kinRow('형제자매',q.uid)).join('');
  const relations=kinRow('가까운 친구',p.friend)+kinRow('마음에 둔 사람',p.crush)+kinRow('같은 사람을 좋아해요',p.rival)+
   s.people.filter(q=>q.crush===p.uid&&p.crush!==q.uid).map(q=>kinRow('나를 좋아해요',q.uid)).join('');
- let right='<h3>가족</h3>'+(family||'<small>아직 마을에 가족이 없어요.</small>')+(relations?'<h3>마음이 가는 이웃</h3>'+relations:'');
+ let right=(staying(s,p)!==p.house?row('오늘 잘 곳',placeName(staying(s,p))+'　›','room'+staying(s,p)):'')+'<h3>가족</h3>'+(family||'<small>아직 마을에 가족이 없어요.</small>')+(relations?'<h3>마음이 가는 이웃</h3>'+relations:'');
  right+='<h3>살아온 이야기</h3>'+p.memories.map(([y,line])=>'<p><small>'+y+'년　</small>'+esc(line)+'</p>').join('')+row('이웃 만나기','주민 명부　›','folks');
  return [esc(p.name),bookSpread(left,right)]
 }

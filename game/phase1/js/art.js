@@ -101,6 +101,10 @@ function localRender(factor){
    if(k==='tower')flag(...offset(d.tower,0,-95),s.t,.77)
   })
  }
+ for(const k of camps(s)){
+  const [x,y]=tentSite(s,k);
+  if(visible(x,y,48,62))layer(y,()=>tentMark(x,y,s.t+acc))
+ }
  if(s.build&&visible(s.build.x,s.build.y,50,60)){
   let {x,y,done,need}=s.build;layer(y,()=>local(x,y,1,()=>{path('M-32 -2L-32 -31M30 -4L30 -39M-31 -23L31 -26M-30 -2L30 -4M-20 -1L-18 -29M25 -4L-16 -21',1.7);for(let j=0;j<done/need*6;j++)line([-31,-3-j*4,29,-4-j*4],2)}))
  }

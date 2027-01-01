@@ -20,7 +20,7 @@ function date(t){
 const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 function notice(x){flash=x;flashUntil=performance.now()+3200;hud()}
 function hide(){readingPane('');director.last=performance.now();panelName='';$('pane').hidden=true;focus=-1;save();hud();render()}
-function duty(p){if(p.rescue)return p.rescue;if(postOf(p))return atPost(p)?jobs[p.job]:'출근 중';if(inChapel(p))return '예배 중';if(p.job===7&&p.phase===0)return '예배당 가는 길';if(s.damage?.[p.house]&&p.job===15)return returned(p)?'성에 대피':'대피 중';return indoors(s,p)?roomDuty(s,p,s.t):p.job===8&&darkAt(clock())?'야간 순찰':jobs[p.job]}
+function duty(p){if(p.rescue)return p.rescue;if(postOf(p))return atPost(p)?jobs[p.job]:'출근 중';if(inChapel(p))return '예배 중';if(p.job===7&&p.phase===0)return '예배당 가는 길';if(s.damage?.[p.house]&&p.job===15)return returned(p)?sleeping(p)?'취침 중':'피난 중':'대피 중';return indoors(s,p)?roomDuty(s,p,s.t):p.job===8&&darkAt(clock())?'야간 순찰':jobs[p.job]}
 function hud(){
  lightHUD();
  $('doors').hidden=!!view;
@@ -51,7 +51,7 @@ function hud(){
  let detail=focus>=0?s.people.find(p=>p.id===focus):null;
  let war=conflict(chosen)?.war;
  let latest=world.news.find(o=>o.major&&clock()-o.t<7)||world.news.find(o=>o.kind!=='교역'&&clock()-o.t<7)||world.news[0];
- let msg=detail?detail.name+' · '+duty(detail)+'　'+(atPost(detail)?roomNames[postOf(detail)]:inChapel(detail)?'예배당':indoors(s,detail)?'집 안':detail.mission?villages[world.roads[detail.route].war?.b??partner(world.roads[detail.route],chosen)]+' 방면':detail.phase===2?'돌아오는 길':detail.phase===1?'일하는 중':'이동 중'):performance.now()<flashUntil?flash:view?(latest?.text||'수레나 군대를 누르면 목적지로 이동합니다.'):s.raid?villages[s.raid.from]+' · '+(tactics[s.raid.plan?.a]||'침공')+'　수비 '+defense()+' / 공격 '+s.raid.size:war?villages[war.a]+' 군대 · '+campaignLabel(war):s.log[0]?.text;
+ let msg=detail?detail.name+' · '+duty(detail)+'　'+(atPost(detail)?roomNames[postOf(detail)]:inChapel(detail)?'예배당':indoors(s,detail)?placeName(staying(s,detail)):detail.mission?villages[world.roads[detail.route].war?.b??partner(world.roads[detail.route],chosen)]+' 방면':detail.phase===2?'돌아오는 길':detail.phase===1?'일하는 중':'이동 중'):performance.now()<flashUntil?flash:view?(latest?.text||'수레나 군대를 누르면 목적지로 이동합니다.'):s.raid?villages[s.raid.from]+' · '+(tactics[s.raid.plan?.a]||'침공')+'　수비 '+defense()+' / 공격 '+s.raid.size:war?villages[war.a]+' 군대 · '+campaignLabel(war):s.log[0]?.text;
  if(!$('latest'))$('event').innerHTML=button('latest','');$('latest').textContent=msg
 }
 function row(a,b,act=''){return '<'+(act?'button data-do="'+act+'"':'div')+' class=row><span>'+a+'</span><span>'+b+'</span></'+(act?'button':'div')+'>'}
@@ -121,6 +121,7 @@ function openPane(k,extra=''){
  const h=houses[chosen],lord=houses[armsOf(chosen)];
  t='<small>'+h.en+'　·　'+estate().name+'　·　'+esc(s.weather)+'　·　평온 '+s.order+'</small>';
  t+='<div class="roll"><canvas width="354" height="152" data-plate="'+chosen+'"></canvas><span>'+lord.device+' 문장<small>'+h.dress+'</small><small>통치자 · 주민 · 수비대</small></span></div>';
+ t+=row('집과 살림',s.relief?'피난처와 수리비　›':'잠자리와 공사비　›','roomhousing');
  t+=row('성 안 보기','주인과 무기고　›','roomhall')+row('옷과 장신구','유행 살펴보기　›','fashion');
  t+=row('영지 정무','평의회 · 경비 · 첩보　›','rule'+chosen);
  t+='<p>'+(ruins.has(s)?'마을이 불탔어요. 남은 사람들이 함께 버티고 있어요.':h.story)+'</p>';
@@ -169,6 +170,7 @@ function tap(x,y){
  if(bare)return;
  let pt=[cx+(x-w/2)/sc/zoom,cy+(y-h/2)/sc/zoom],near=s.people.filter(p=>!p.station&&!atPost(p)&&!inChapel(p)&&!indoors(s,p)).map(p=>[p.id,dist(pt,[p.x,p.y-16])]).sort((a,b)=>a[1]-b[1])[0];
  const d=estate();
+ for(const k of camps(s))if(dist(pt,offset(tentSite(s,k),0,-16))<32)return openPane('room',k);
  if(dist(pt,offset(d.hall,0,-54))<70)return openPane('home','hall');
  for(const k of homeKeys(s))if(dist(pt,offset(site(k),0,-29))<36)return openPane('room',k);
  if(!darkAt(clock())&&leader(chosen).seat===chosen&&dist(pt,offset(stewardPosition(d),0,-25))<25)return openPane('home');
@@ -183,7 +185,7 @@ function tap(x,y){
 }
 function command(k){
  if(k==='insideHouse'){
-  const weight=k=>s.damage?.[k]?-1:occupants(s,k).reduce((n,p)=>n+(indoors(s,p)?20:1),0);
+  const weight=k=>s.damage?.[k]?-1:sleepersAt(s,k).reduce((n,p)=>n+(indoors(s,p)?20:1),0);
   return openPane('room',homeKeys(s).sort((a,b)=>weight(b)-weight(a))[0]||'hall')
  }
  if(k==='watchRaid')return followRaid(chosen);

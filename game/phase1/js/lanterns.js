@@ -41,7 +41,7 @@ function twilight(map,visible){
   const d=estate(),i=chosen;
   for(const [key,[x,y]] of Object.entries(d.sites)){
    if(s.abandoned[key]||!s.b[key]||key[0]!=='h'||!visible(x,y,60,64))continue;
-   const n=Number(key.slice(1)),family=s.people.filter(p=>p.house===key&&indoors(s,p));
+   const n=Number(key.slice(1)),family=sleepersAt(s,key).filter(p=>indoors(s,p));
    if(!family.length)continue;
    const sleepingHouse=family.every(p=>homeAct(s,p,t)==='sleep');
    const [dx,dy]=i===5?[12,-26]:i===3?[13,-14]:i===2?[23,-11]:[13,-12];

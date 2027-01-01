@@ -5,7 +5,7 @@ const homeName=k=>k==='hall'?'성 안 숙소':({2:'오두막',4:'민가',6:'큰 
 const homeKeys=v=>Object.keys(v.b).filter(k=>/^h[1-8]$/.test(k)&&v.b[k]);
 const occupants=(v,k)=>v.people.filter(p=>p.house===k);
 const beds=(v,k)=>v.abandoned?.[k]?0:capacities[k];
-const freeBeds=(v,k)=>beds(v,k)-occupants(v,k).length;
+const freeBeds=(v,k)=>v.damage?.[k]?0:beds(v,k)-sleepersAt(v,k).length;
 const housing=v=>homeKeys(v).reduce((n,k)=>n+beds(v,k),v.lodging?8:0);
 const ageOf=(p,t=s.t)=>Math.max(0,Math.floor((t-p.birth)/96));
 const traits=['다정함','용감함','사교적','꼼꼼함','야심가','느긋함'];
@@ -67,6 +67,7 @@ function inheritKin(p,a,b){
  p.parents=[a.uid,b.uid];
  p.ancestors=[...new Set([...p.parents,...a.parents,...b.parents,...a.ancestors.slice(0,6),...b.ancestors.slice(0,6)])];
  p.generation=Math.max(a.generation,b.generation)+1;
+ if(rankOf(a)===2||rankOf(b)===2)p.noble=true;
  p.taste=p.id%2?a.taste:b.taste
 }
 function related(a,b){
@@ -74,7 +75,7 @@ function related(a,b){
 }
 function receiveResident(v,p,infant,migrant){
  if(migrant){
-  for(const k of ['uid','sex','name','birth','child','lifespan','trait','charm','taste','coins','renown','parents','ancestors','generation','memories'])
+  for(const k of ['uid','noble','sex','name','birth','child','lifespan','trait','charm','taste','coins','renown','parents','ancestors','generation','memories'])
    p[k]=migrant[k];
   p.spouse=p.crush=p.rival=p.friend=null;v.past=v.past.filter(q=>q.uid!==p.uid)
  }else giveIdentity(v,p,infant?0:19+Math.floor(rollLife(v)*17));
@@ -125,8 +126,9 @@ function storyBeat(v,kind,a,b,text,at){
  }
 }
 function coupleHome(v,a,b){
+ if(v.damage?.[a.house]||v.damage?.[b.house])return null;
  if(a.house===b.house)return a.house;
- const vacant=homeKeys(v).find(k=>beds(v,k)&&!occupants(v,k).length);
+ const vacant=homeKeys(v).find(k=>freeBeds(v,k)>=2&&!sleepersAt(v,k).length);
  if(vacant)return vacant;
  return [a.house,b.house].find(k=>freeBeds(v,k)>0)||freeHome(v,2)
 }
@@ -208,13 +210,13 @@ function cradle(v){
 }
 function maintainHouses(v){
  for(const key of homeKeys(v)){
-  if(occupants(v,key).length){delete v.emptySince[key];continue}
+  if(v.damage?.[key]||sleepersAt(v,key).length){delete v.emptySince[key];continue}
   v.emptySince[key]??=v.t;
   if(v.t-v.emptySince[key]>=96*5&&!v.abandoned[key]&&housing(v)-capacities[key]>=count(v)+3){
    v.abandoned[key]=true;add(homeName(key)+'에 오래도록 사람이 없어 지붕이 내려앉았다.','건축')
   }
  }
- if(v.b.tower&&!v.lodging&&count(v)>=16&&housing(v)<landLimit(v)){
+ if(!v.relief&&v.b.tower&&!v.lodging&&count(v)>=16&&housing(v)<landLimit(v)){
   v.lodging=true;
   const staff=v.people.filter(p=>!p.spouse&&ageOf(p,v.t)>=18&&!p.mission).sort((a,b)=>b.renown-a.renown);
   for(const p of staff.slice(0,2)){setAddress(v,p,'hall');noteLife(p,'성 안 숙소로 옮겼다.')}
@@ -236,7 +238,7 @@ function seasonsOfLife(v,f){
   for(const p of [...v.people]){
    if(p.rescue||p.mission||ageOf(p,v.t)<p.lifespan)continue;
    leaveResident(v,p,'별세');v.deaths++;
-   if(count(v)<6||v.people.filter(q=>ageOf(q,v.t)>=18).length<4){
+   if(freeHome(v)&&(count(v)<6||v.people.filter(q=>ageOf(q,v.t)>=18).length<4)){
     const helper=person();add(helper.name+' · 빈 일자리를 찾아 이사 왔다.','이주')
    }
    storyBeat(v,'farewell',p,null,p.name+'이(가) '+ageOf(p,v.t)+'세로 세상을 떠났다.','church')
@@ -247,7 +249,7 @@ function seasonsOfLife(v,f){
  maintainHouses(v);
  if(f===2)villageVoice(v);
  if(f===1||f===3)neighbours(v);
- if(v.raid||count(v)>=capacity(v))return;
+ if(v.raid||count(v)>=capacity(v)||!freeHome(v))return;
  const fed=v.food>=count(v)*1.15&&v.order>=38;
  const adults=v.people.filter(p=>ageOf(p,v.t)>=18).length;
  if(f===0&&fed&&adults>=Math.max(6,count(v)*.70))cradle(v);
@@ -306,7 +308,7 @@ function moveOn(v){
  delete p.moveAfter;
  if(count(v)<=8||v.people.some(q=>q.parents.includes(p.uid)&&ageOf(q,v.t)<18))return;
  const dest=world.roads.filter(r=>involved(r,v.i)&&!blocked(r)).map(r=>V(partner(r,v.i)))
-  .filter(q=>!q.raid&&!ruins.has(q)&&q.food>count(q)*1.6&&q.order>=50&&count(q)<capacity(q))
+  .filter(q=>!q.raid&&!ruins.has(q)&&q.food>count(q)*1.6&&q.order>=50&&count(q)<capacity(q)&&freeHome(q))
   .sort((a,b)=>b.order-a.order)[0];
  if(!dest)return;
  leaveResident(v,p,'이주');atVillage(dest.i,()=>person(false,p));

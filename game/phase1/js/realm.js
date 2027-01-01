@@ -36,11 +36,13 @@ const price=[3,4,4,3,3,3,3,2],bundle=[7,2,2,6,3,3,6,3];
 const freePeople=v=>v.people.filter(p=>p.child<=v.t&&!p.mission&&!p.rescue&&![7,10].includes(p.job)).sort((a,b)=>Number(!!postOf(a))-Number(!!postOf(b)));
 function surplus(v,g){
  let keep=g===0?Math.ceil(count(v)*(activeLaw(v,"bread")?2.4:1.85)):g===3||g===6?4:g===7?1:0;
+ if(g===3||g===6)keep+=constructionNeed(v)[g===3?0:1];
  return stock(v,g)-keep>=bundle[g]
 }
 function demand(v,g){
  let q=stock(v,g),n=count(v);
  if(!g)return q<1.5*n?15:q<n*2.8?8:q<n*4?3:0;
+ if((g===3||g===6)&&missingMaterial(v,g))return 32;
  if(g===3||g===6)return q<8?8:q<24?4:q<38?1:0;
  if(g===7)return q<2&&working(v,'market')?3:0;
  return Math.max(0,([0,6,5,0,7,6][g])-q*1.55+(conflict(v.i)&&g<3?3:0))
@@ -76,7 +78,9 @@ function exchange(){
  for(let a of [r.a,r.b]){
  let b=partner(r,a),u=V(a),v=V(b);
  if(u.raid||v.raid||u.people.filter(p=>p.mission==='cart').length>=(working(u,'market')?2:1))continue;
- for(let g of new Set([a,0,7])){
+ const orders=[3,6].filter(g=>missingMaterial(v,g)>0);
+ for(let g of new Set([a,0,7,...orders])){
+ if((g===3||g===6)&&world.roads.some(o=>o.trip?.b===b&&o.trip.g===g))continue;
  if(g===7&&!working(u,'market')||!surplus(u,g)||v.gold<price[g]+2||!demand(v,g))continue;
  let score=demand(v,g)+(g===a?3:0)+r.trust*.28+(clock()-r.last>40?2:0)+chance()*5;
  choices.push({r,a,b,g,score})

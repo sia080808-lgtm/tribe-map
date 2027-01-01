@@ -53,7 +53,9 @@ function sleeping(p){
  return hour>=bed&&hour<riseFrom(p)
 }
 function doorOf(v,p){
- const d=estates[v.i],base=p.house==='hall'||v.damage?.[p.house]?d.hall:d.sites[p.house];
+ const d=estates[v.i],k=staying(v,p);
+ if(refugeKey(k))return tentSite(v,k);
+ const base=k==='hall'?d.hall:d.sites[k];
  return offset(base,v.i===3?-22:-16,16)
 }
 function wakeAt(p){
@@ -79,6 +81,7 @@ function nightShift(p){
 function watchTick(p,a){
  if(p.mission)return false;
  if(p.job===15){
+  if(s.damage?.[p.house]&&!s.damage[p.house].out)return returned(p);
   if(s.raid||s.raidAt-s.t<6||a<19||a>=wakeAt(p)){assign(p);return true}
   return returned(p)
  }

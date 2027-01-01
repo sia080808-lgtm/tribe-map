@@ -12,7 +12,8 @@ function depart(v,n,caravan=[]){
 function settlePeople(i,n,from=-1){
   const dest=V(i);
   if(!dest||from===i)return;
-  n=Math.max(0,Math.min(n,capacity(dest)-count(dest)));
+  const available=[...homeKeys(dest),...(dest.lodging?['hall']:[])].reduce((n,k)=>n+Math.max(0,freeBeds(dest,k)),0);
+  n=Math.max(0,Math.min(n,capacity(dest)-count(dest),available));
   const caravan=[];if(from>=0)n=depart(V(from),n,caravan);
   atVillage(i,()=>{for(let j=0;j<n;j++)person(false,caravan[j])});
 }

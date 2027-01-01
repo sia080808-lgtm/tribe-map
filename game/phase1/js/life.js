@@ -35,7 +35,9 @@ function plan(){
  let key=opts.find(([ok,k])=>ok&&(!b[k]||s.abandoned[k]))?.[1];s.goal=key||'';
  if(!key)return;
  let [name,,,w,r,g]=buildings[key],[x,y]=site(key);
- if(s.wood<w||s.stone<r||s.gold<g)return;
+ const [wood,stone,coins]=constructionNeed(s);
+ if(s.wood<w+wood||s.stone<r+stone||s.gold<g+coins)return;
+ recordBuild(s,key,'신축',[w,r,g]);
  s.wood-=w;s.stone-=r;s.gold-=g;s.build={key,x,y,done:0,need:key==='wall'?10:key==='fence'?6:key[0]==='h'?3:5};
  add(name+' 터에 자재를 모아 공사를 시작했다.','건축')
 }
@@ -53,6 +55,8 @@ function assign(p){
  else if(s.council&&num(8)<s.council.guards&&!risk){j=8;pt=front(d,-25,num(8)*25-24)}
  else if(s.ritual>s.t&&num(7)<Math.min(6,Math.floor(n*.45))){j=7;pt=offset(d.shrine,-53+num(7)*23,27+num(7)%2*18)}
  else if(s.feud>s.t&&num(10)<2){j=10;pt=offset(d.square,-18+num(10)*36,20)}
+ else if(s.damage&&constructionNeed(s)[0]>s.wood&&!num(1)){j=1;pt=around(d.wood,93,49)}
+ else if(s.damage&&constructionNeed(s)[1]>s.stone&&!num(2)){j=2;pt=around(d.ore,88,43)}
  else if(f<2&&num(0)<Math.ceil(n*(risk?.42:.29))&&s.crops<Math.min(n*5,144)){j=0}
  else if(f===2&&s.crops>0&&num(0)<Math.ceil(n*.38)){j=0}
  else if(num(3)<(risk||f===3?Math.ceil(n*.28):Math.max(1,Math.floor(n*.12)))){j=3;pt=around(d.hunt,117,48)}
@@ -64,7 +68,7 @@ function assign(p){
  else if(f===3&&num(12)<2){j=12;pt=offset(d.barn,random()*42-21,24)}
  else if(f<2&&s.crops<n*6){j=0}
  else if(risk&&num(3)<6){j=3;pt=around(d.hunt,117,48)}
- else{let z=p.house==="hall"?d.hall:site(p.house);pt=offset(z,random()*60-30,14+random()*12)}
+ else{let z=s.damage?.[p.house]?doorOf(s,p):p.house==="hall"?d.hall:site(p.house);pt=offset(z,random()*60-30,14+random()*12)}
  if(j===0){let o=num(0),a=fields[(o+Math.floor(i/4))%4];for(let k=0;k<9;k++){pt=[a[0]+random()*80-40,a[1]+random()*45-10];if(s.people.every(q=>q.job!==0||dist(q.aim,pt)>30))break;a=fields[(o+k)%4]}}
  p.job=j;walkTo(p,pt)
 }

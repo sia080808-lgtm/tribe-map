@@ -116,10 +116,7 @@ function ignite(v,key,secondary=false){
  const well=nav.snap(d.square),door=nav.snap(offset(roof,0,20));
  const f=(v.damage??={})[key]={key,at:t,water:0,need:secondary?2:3,secondary,work:0,well,door,team:[]};
  if(secondary)tallyRaid('spread');
- // When their own roof catches, occupants run to the hall until repairs finish.
- for(const p of occupants(v,key))if(!p.mission&&!p.rescue&&(p.job===15||p.job===9||p.job===11)){
-  p.job=15;p.phase=0;walkTo(p,doorOf(v,p))
- }
+ reliefPlan(v);
  for(let i=0;i<(secondary?1:2);i++){
   const p=crew(v,well,'물 긷기');if(!p)break;
   const draw=nav.snap(offset(well,i?23:-23,7)),spot=nav.snap(offset(door,i?24:-24,0));
@@ -162,27 +159,27 @@ function fireTick(v,f){
   return
  }
  if(ruins.has(v)||!v.b[f.key]){
-  releaseCrew(v,kin(v,f.builder));delete v.damage[f.key];return
+  releaseCrew(v,kin(v,f.builder));delete v.damage[f.key];reliefPlan(v);return
  }
- // Work stops overnight. Salvaging usable beams takes longer than fresh timber.
+ // Pause at night. The village pays once, even across several work days.
  if(t-f.out<1||curfew(t)||v.raid){
   if(f.builder){releaseCrew(v,kin(v,f.builder));delete f.builder}
   return
  }
+ if(!payForRepair(v,f))return;
  let p=kin(v,f.builder);
  if(!p){
   p=crew(v,f.door,'목재 운반');if(!p)return;
   f.builder=p.uid;f.began=t;
   f.route=footway(d,[p.x,p.y],f.door);
   f.ready=t+Math.max(.85,f.route.total/93);
-  if(!f.paid&&v.wood>=2){v.wood-=2;f.paid=true}
  }
  setFoot(p,tread(f.route,(t-f.began)/(f.ready-f.began)));
  if(t<f.ready)return;
- p.rescue='수리 중';f.work+=.1*(f.paid?1:.67)/(f.burnt?48:f.secondary?14:28);
+ p.rescue='수리 중';f.work+=.1/(f.burnt?48:f.secondary?14:28);
  if(f.work>=1){
   releaseCrew(v,p);delete v.damage[f.key];tallyRaid('rebuilt');
-  for(const p of occupants(v,f.key))if(p.job===15&&!p.mission&&!p.rescue){p.phase=0;walkTo(p,doorOf(v,p))}
+  reliefPlan(v);
   atVillage(v.i,()=>add(buildings[f.key][0]+' 수리를 마쳤다.','건축'))
  }
 }
@@ -278,6 +275,7 @@ function incidentTick(){
  if(hour===12&&t>40&&covertRoll()<.48)chooseRaid(true);
  for(const v of world.v){
   if(v.incident)raidTick(v,v.incident);
-  if(v.damage)for(const f of Object.values(v.damage))fireTick(v,f)
+  if(v.damage)for(const f of Object.values(v.damage))fireTick(v,f);
+  if(v.relief)reliefPlan(v)
  }
 }

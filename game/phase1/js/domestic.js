@@ -21,13 +21,14 @@ function homeAct(v,p,t){
 }
 function roomDuty(v,p,t){
  const act=homeAct(v,p,t);
- if(act==='talk'&&!v.people.some(q=>q!==p&&q.house===p.house&&indoors(v,q)&&['eat','talk','rest'].includes(homeAct(v,q,t))))return '쉬는 중';
+ if(act==='talk'&&!v.people.some(q=>q!==p&&staying(v,q)===staying(v,p)&&indoors(v,q)&&['eat','talk','rest'].includes(homeAct(v,q,t))))return '쉬는 중';
  return {enter:'막 귀가',sleep:'취침 중',bed:'잠자리 준비',eat:'식사 중',talk:'이야기 중',play:'놀이 중',rise:'기상',rest:'쉬는 중'}[act]
 }
 function atTable(a){return a==='eat'||a==='talk'||a==='rest'}
 function familyLine(f,t){
  const {group,people,awake,voice}=f;
- if(s.damage?.[f.key])return s.damage[f.key].out?'지붕을 고치는 동안 성에서 지내요.':'불이 나서 식구들이 성으로 피하고 있어요.';
+ if(s.damage?.[f.key])return repairLine(s.damage[f.key]);
+ if(refugeKey(f.key))return !group.length?'피난을 마치고 천막을 걷었어요.':!people.length?'낮에는 마을로 일하러 나가요.':f.asleep?'천막 안에서 잠이 들었어요.':'집이 고쳐질 때까지 이곳에 머물러요.';
  if(s.abandoned[f.key])return '오래 비어 지붕이 내려앉았어요.';
  if(!group.length)return '새 식구를 기다리는 빈집이에요.';
  if(!people.length){
@@ -62,6 +63,14 @@ function councilScene(t){
  const result=(phase,line,extra={})=>({phase,line,present,host,...extra});
  if(ruins.has(s))return result('ruins','사람들이 성을 다시 세울 날을 기다려요.');
  if(s.raid||s.raidAt>=t&&s.raidAt-t<6)return result('alarm','성문을 지킬 사람을 정하고 있어요.');
+ const vote=s.relief?.vote;
+ if(vote&&t>=vote.t&&t-vote.t<8){
+  const elapsed=t-vote.t,speaker=Math.min(2,Math.floor(elapsed/1.5));
+  const extra={age:elapsed+2.3,speaker,ballot:vote};
+  if(elapsed<4.5)return result('debate',estatesOfPower[chosen][speaker]+(vote.votes[speaker]?'　“아이와 어르신부터 받읍시다.”':'　“귀족과 유공자를 먼저 받읍시다.”'),extra);
+  if(elapsed<6.9)return result('vote','아이와 어르신이 먼저라는 쪽이 손을 들어요.',extra);
+  return result('seal','찬성 '+vote.yes+'표 · 반대 '+(9-vote.yes)+'표 · '+vote.rule,extra)
+ }
  const rest=keepSchedule(t);
  if(rest){
   const subject=SIM.josa(host+'이(가) ');
@@ -91,8 +100,8 @@ function councilScene(t){
 function roomLife(key,t){
  if(trades[key])return workshopLife(key,t);
  if(key==='chapel')return chapelLife(t);
- const group=occupants(s,key);
- if(key==='hall')group.push(...s.people.filter(p=>s.damage?.[p.house]&&returned(p)));
+ if(key==='housing')return housingLife(t);
+ const group=sleepersAt(s,key);
  const people=group.filter(p=>!s.damage?.[key]&&indoors(s,p)).map(p=>({p,slot:group.indexOf(p),act:homeAct(s,p,t)}));
  const awake=people.filter(a=>atTable(a.act));
  const voice=awake.length>=2&&awake.some(a=>a.act==='talk')?awake[Math.floor(t/2.15)%awake.length]:null;
@@ -304,7 +313,7 @@ function roomText(el,value){if(el.textContent!==value)el.textContent=value}
 function flipRoom(dir){
  const key=activeRoom()?.dataset.key;
  if(!key)return;
- const keys=trades[key]&&!s.b[key]?shops:['hall',...homeKeys(s),'chapel',...shops.filter(k=>s.b[k])];
+ const keys=trades[key]&&!s.b[key]?shops:['hall',...homeKeys(s),'chapel',...shops.filter(k=>s.b[k]),'housing',...camps(s)];
  openPane('room',keys[(keys.indexOf(key)+dir+keys.length)%keys.length])
 }
 function roomMemberArt(){
@@ -315,12 +324,13 @@ function roomMemberArt(){
 }
 function updateRoomList(el,life,t){
  const l=leader(chosen);
- const signature=[life.demo,life.worker?.house,s.styles.wave,s.lodging,s.abandoned[life.key],!!s.damage?.[life.key],...life.group.map(p=>p.uid+'/'+p.id+'/'+ageOf(p)),holder(chosen),l.gen,l.seat,Math.floor(l.age),Math.floor(l.heir?.age)].join('|');
+ const info=life.key==='housing'?aidList():'';
+ const signature=[info,s.relief?.stamp,s.relief?.vote.t,s.b.wall,s.damage?.[life.key]?.out,s.damage?.[life.key]?.paid,life.demo,life.worker?.house,s.styles.wave,s.lodging,s.abandoned[life.key],!!s.damage?.[life.key],...life.group.map(p=>p.uid+'/'+p.id+'/'+ageOf(p)),holder(chosen),l.gen,l.seat,Math.floor(l.age),Math.floor(l.heir?.age)].join('|');
  if(el.members!==signature){
   // Do not replace an active touch target just as a birth or departure occurs.
   if(director.held.size&&el.members)return;
   el.members=signature;
-  $('roomList').innerHTML=roomRoster(life.key,life);
+  $('roomList').innerHTML=info||roomRoster(life.key,life);
   roomMemberArt()
  }
  for(const p of life.group){
@@ -335,7 +345,7 @@ function updateRoomList(el,life,t){
  }
  if(life.court){
   const q=s.council;
-  const msg=life.court.phase==='alarm'?'긴급 회의':life.court.phase==='hearing'?'분쟁 중재':
+  const msg=life.court.ballot?.rule?'피난 순서 정하기':life.court.phase==='alarm'?'긴급 회의':life.court.phase==='hearing'?'분쟁 중재':
    life.court.phase==='gather'?'회의 준비':life.court.phase==='debate'?'의견 나누기':
    life.court.phase==='vote'?'표결 중':life.court.phase==='seal'?'결정 기록':
    life.court.phase==='ruins'?'휴회 중':'다음 회의까지 '+Math.max(1,q.next-st.t)+'개월';
@@ -357,5 +367,5 @@ function refreshRoom(el,force=false){
  }
  roomText($('roomLine'),life.line);
  updateRoomList(el,life,t);
- sketch(el,()=>life.shop?workshopPlate(t,life):key==='hall'?keepInterior(t,life):key==='chapel'?chapelPlate(t,life):housePlate(key,t,life))
+ sketch(el,()=>key==='housing'?housingPlate(t,life):refugeKey(key)?tentInterior(t,life):life.shop?workshopPlate(t,life):key==='hall'?keepInterior(t,life):key==='chapel'?chapelPlate(t,life):housePlate(key,t,life))
 }
