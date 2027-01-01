@@ -36,6 +36,7 @@ const resolve=SIM.resolve;
 let checkCart=false,checkBattle=false,checkLeg=false;
 for(const seed of [9243,17,231]){
  createWorld(seed);
+ const draws=new Set();
  const resolved=new Set(),restored=new Set();
  const restore=stage=>{
   if(restored.has(stage))return;
@@ -49,6 +50,7 @@ for(const seed of [9243,17,231]){
   assert(!resolved.has(id),'repeated war '+id);
   const out=resolve(state,id,result);
   assert(out.ok);
+  if(result.win==='draw')draws.add(id);
   resolved.add(id);
   return out;
  };
@@ -60,6 +62,7 @@ for(const seed of [9243,17,231]){
    assert.equal(new Set(world.news.filter(e=>e.eventId).map(e=>e.eventId)).size,world.news.filter(e=>e.eventId).length);
    for(const v of world.v){
     assert.equal(v.t,clock());
+    assert.equal(v.council.seats.reduce((n,x)=>n+x),9);assert(v.council.anger.every(x=>x>=0&&x<=100));assert(v.council.drill>=0&&v.council.drill<=9);assert(leader(v.i).alive);
     assert(v.food>=0&&v.gold>=0&&count(v)>=6);
     assert.equal(!!v.raid,!!world.roads.find(r=>r.war?.b===v.i&&clock()>=r.war.arrive));
     for(const p of v.people.filter(p=>p.mission)){
@@ -90,10 +93,11 @@ for(const seed of [9243,17,231]){
  const marching=world.roads.filter(r=>r.war).map(r=>r.war.id);
  assert.deepEqual(open.slice().sort(),[...marching,...world.pending.map(e=>e.war)].sort());
  assert.equal(st.stat.war,resolved.size+open.length);
- assert.equal(world.fights,resolved.size);
+ assert.equal(world.standoffs||0,draws.size);
+ assert.equal(world.fights,resolved.size-draws.size);
  assert(world.trades>0&&world.pacts>0);
 
- console.log({seed,months:st.t,wars:resolved.size,trades:world.trades,pacts:world.pacts,open:open.length,restored:[...restored]});
+ console.log(JSON.stringify(world.politics.stats));console.log({seed,months:st.t,wars:resolved.size,draws:draws.size,trades:world.trades,pacts:world.pacts,open:open.length,restored:[...restored]});
  for(let step=0;step<1040&&open.some(id=>!resolved.has(id));step++)worldTick();
  assert(open.every(id=>resolved.has(id)), 'Every unfinished campaign should resolve within its deadline');
 }

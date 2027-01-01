@@ -26,6 +26,7 @@ function villageInput(v){
 function advanceMonth(){
   for(const v of world.v)SIM.sync(st,v.i,villageInput(v));
   SIM.step(st);
+  politicsMonth();
   if(st.m===2)applyClimate(); // even normal years have a new local yield
   readEvents();
 }
@@ -101,7 +102,11 @@ function dispatchPending(){
       world.roads.some(r=>r.war?.roads.includes(id)));
     const duration=36+5*(e.roads.length-1);
     if(!valid||clock()+duration>(war.start+12)*8){
-      SIM.resolve(st,war.id,{win:'draw'});
+      const result=SIM.resolve(st,war.id,{win:'draw'});
+      if(result.ok){
+        world.standoffs=(world.standoffs||0)+1;
+        minute(a,'회군',villages[b]+' 원정 중단 · '+(!valid?'경로 단절':busy?'행군로 정체':'병력이나 군량 부족'),b,true)
+      }
       settled=true;
     }else if(busy||!march(e,war))waiting.push(e);
   }
@@ -117,6 +122,6 @@ function decodeGame(raw){
   const engine=SIM.load(data.engine);
   if(!engine.ext||engine.world!=='seven'||engine.t!==Math.floor(data.world.v[0].t/8)||
      data.world.lastId>=engine.nextEv)return null;
-  world=data.world;st=engine;chosen=data.chosen;s=V(chosen);restoreEstates();adaptNames();
+  world=data.world;st=engine;chosen=data.chosen;s=V(chosen);restoreEstates();adaptNames();polityInit();
   return data;
 }

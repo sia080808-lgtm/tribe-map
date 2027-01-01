@@ -27,7 +27,7 @@ function hud(){
  $('tools').dataset.scope=scope;
  let controls=view?[['people','people','전체 인구'],['sales','cart','교역 수레'],['wars','troop','전쟁']]:[['people','people','주민'],['food','grain','식량'],['coin','coin','금화']];
  $('stats').innerHTML=controls.map(([id,ico,title])=>button(id,ic(ico)+'<span></span>').replace('<button','<button aria-label="'+title+'"')).join('')+button('eye',ic('eye'));
- $('tools').innerHTML=view?button('atlasList',ic('map')+'영지')+button('prayer',ic('pray')+'기도')+button('network',ic('book')+'소식'):button('continent',ic('map')+'세계')+button('home',ic('home')+'마을')+button('prayer',ic('pray')+'기도')+button('log',ic('book'))
+ $('tools').innerHTML=view?button('atlasList',ic('map')+'영지')+button('prayer',ic('pray')+'기도')+button('network',ic('book')+'소식')+button('affairs',ic('crown')+'정무'):button('continent',ic('map')+'세계')+button('home',ic('home')+'마을')+button('prayer',ic('pray')+'기도')+button('log',ic('book'))
  }
  $('crest').querySelector('strong').textContent=view?'웨일스 변경':villages[chosen];
  for(let [k,v] of (view?[['people',world.v.reduce((n,v)=>n+count(v),0)],['sales',world.roads.filter(r=>r.trip).length],['wars',world.roads.filter(r=>r.war).length+world.pending.length]]:[['people',pop()],['food',s.food],['coin',s.gold]]))$(k).lastElementChild.textContent=v;
@@ -44,7 +44,7 @@ const wide=(a,b,c='')=>'<button class="wide '+c+'" data-do="'+a+'">'+b+'</button
 function openPane(k,extra=''){
  panelName=k;$('pane').hidden=false;$('pane').scrollTop=0;
  let t='',name='',b=s.b;
- if(k==='atlasList'){
+ if(/^(affairs|sealed|agent[0-9]+|(?:rule|forces|spies)[0-6])$/.test(k)){[name,t]=legislature(k)}else if(k==='atlasList'){
  name='일곱 영지';
  t='<small>1380년 3월 개막 · 잉글랜드 서부와 웨일스의 경계</small><p>와이강과 세번강 하구에서 영감을 얻은 가상의 일곱 영지입니다. 영주와 수비대는 같은 문장을 쓰고 주민은 지역에 따라 다른 옷을 입습니다.</p>';
  for(const h of houses){
@@ -54,7 +54,7 @@ function openPane(k,extra=''){
  t+=wide('labels',atlasMode?'지도에 주민 수 표시':'지도에 특산물 재고 표시')+wide('network','교역과 전쟁 소식')+wide('new','새 세계 시작')
  }else if(k==='network'){
  name='변경 소식';
- t='<small>교역 '+world.trades+'회 · 동맹 체결 '+world.pacts+'회 · 전투 종료 '+world.fights+'회</small>';
+ t='<small>교역 '+world.trades+'회 · 동맹 체결 '+world.pacts+'회 · 전투 종료 '+world.fights+'회 · 회군 '+(world.standoffs||0)+'회</small>';
  t+='<p>'+esc(SIM.WX[st.wx.type].n)+' · 수레나 군대를 누르면 목적지로 이동합니다.</p>';
  for(const e of world.pending)t+=row(e.route.map(i=>villages[i]).join(' → '),'출정 준비　›','enter'+e.target);
  for(const r of world.roads.filter(r=>r.war||r.trip)){
@@ -62,7 +62,7 @@ function openPane(k,extra=''){
   const desc=r.war?z.reason+' · '+(s.t>=z.arrive?'교전 중':'행군 중'):items[z.g]+' '+z.n+' · '+Math.ceil(z.end-s.t)+'초';
   t+=row(heading,desc+'　›','enter'+z.b)
  }
- t+='<h3>동맹과 통치</h3>';
+ t+=wide('affairs','영지 정무 · 밀서와 판결')+'<h3>동맹과 통치</h3>';
  for(const bond of world.bonds)t+=row(villages[bond.a]+' · '+villages[bond.b],bond.married?'혼인 동맹':'방어 동맹');
  for(const v of world.v){
   const l=leader(v.i),top=SIM.top(st,l);
@@ -76,6 +76,7 @@ function openPane(k,extra=''){
  const h=houses[chosen],lord=houses[armsOf(chosen)];
  t='<small>'+h.en+'　·　'+estate().name+'　·　'+esc(s.weather)+'　·　평온 '+s.order+'</small>';
  t+='<div class="roll"><canvas width="354" height="152" data-plate="'+chosen+'"></canvas><span>'+lord.device+' 문장<small>'+h.dress+'</small><small>통치자 · 주민 · 수비대</small></span></div>';
+ t+=row('영지 정무','평의회 · 경비 · 첩보　›','rule'+chosen);
  t+='<p>'+h.story+'</p>';
  const ruler=leader(chosen);
  t+=row(esc(SIM.nm(ruler)),ruler.gen+'대 · '+ruler.age+'세'+(ruler.regent?' · 섭정':''));
@@ -148,7 +149,14 @@ function wire(){
  $('tools').innerHTML=button('home',ic('home')+'마을')+button('prayer',ic('pray')+'기도')+button('log',ic('book')+'연대기');
  $('tempo').innerHTML=button('minus',ic('minus'))+button('plus',ic('plus'))+'<i></i>'+button('speed','1×')+button('pause',ic('pause'));
  $('close').innerHTML=ic('close');$('return').innerHTML=ic('eye');$('return').onclick=()=>command('back');
- main.onclick=e=>{let b=e.target.closest('button');if(b&&b.id!=='return')command(b.dataset.do||b.id)}
+ // A tap on the map can open a sheet before Android sends its synthetic click.
+ let pressed;
+ main.addEventListener('pointerdown',e=>{pressed=e.target.closest('button')},true);
+ main.onclick=e=>{
+  const b=e.target.closest('button');
+  if(e.detail&&pressed!==b)return;
+  if(b&&b.id!=='return')command(b.dataset.do||b.id)
+ }
  gestures();
  window.onresize=resize;window.onpagehide=save;document.onvisibilitychange=()=>{save();now=performance.now()};window.onkeydown=e=>{if(e.key==='Escape'){if(panelName)hide();else if(!view)setView(true)}}
 }

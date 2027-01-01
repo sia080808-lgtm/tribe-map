@@ -42,6 +42,7 @@ function assign(p){
  p.phase=0;p.task='';p.job=-1;
  if(p.child>s.t){j=11;pt=around(d.square,127,52)}
  else if(s.raid&&num(8)<Math.min(8,Math.ceil(n*.35))){j=8;pt=front(d,-9-Math.floor(num(8)/3)*30,(num(8)%3-1)*26)}
+ else if(s.council&&num(8)<s.council.guards&&!risk){j=8;pt=front(d,-25,num(8)*25-24)}
  else if(s.ritual>s.t&&num(7)<Math.min(6,Math.floor(n*.45))){j=7;pt=offset(d.shrine,-53+num(7)*23,27+num(7)%2*18)}
  else if(s.feud>s.t&&num(10)<2){j=10;pt=offset(d.square,-18+num(10)*36,20)}
  else if(f<2&&num(0)<Math.ceil(n*(risk?.42:.29))&&s.crops<Math.min(n*5,144)){j=0}
@@ -52,7 +53,7 @@ function assign(p){
  else if([1,2,4,5].includes(s.i)&&num(14)<1&&stock(s,s.i)<18){j=14;pt=d.work.slice()}
  else if(num(1)<Math.ceil(n*.13)&&(s.wood<35||s.wood<s.stone)){j=1;pt=around(d.wood,93,49)}
  else if(num(2)<Math.ceil(n*.11)&&s.stone<40){j=2;pt=around(d.ore,88,43)}
- else if(b.fence&&num(8)<2){j=8;pt=front(d,-30,random()*64-32)}
+ else if(b.fence&&num(8)<1){j=8;pt=front(d,-30,random()*64-32)}
  else if(f===3&&num(12)<2){j=12;pt=offset(d.barn,random()*42-21,24)}
  else if(f<2&&s.crops<n*6){j=0}
  else if(risk&&num(3)<6){j=3;pt=around(d.hunt,117,48)}
@@ -104,7 +105,7 @@ function answer(k){
  if(k==='rain'||k==='shield'){s.bless=k;s.until=s.t+(k==='rain'?Math.max(6,48-s.t%96):115)}
  add('기도에 응답했다. '+favors[k],'응답')
 }
-function defense(){let b=s.b;return (s.raid?.extra||0)+s.people.filter(p=>p.job===8&&dist([p.x,p.y],estate().gate)<108).length+(b.fence?2:0)+(b.wall?5:0)+(b.tower?2:0)+(b.forge?3:0)+(s.until>s.t&&s.bless==='shield'?9:0)}
+function defense(){let b=s.b;return drillBonus(s)+(s.raid?.extra||0)+s.people.filter(p=>p.job===8&&dist([p.x,p.y],estate().gate)<108).length+(b.fence?2:0)+(b.wall?5:0)+(b.tower?2:0)+(b.forge?3:0)+(s.until>s.t&&s.bless==='shield'?9:0)}
 function turn(){
  let f=season(),n=pop(),b=s.b;s.gold+=Math.floor(n/5);if(b.wall&&f===0)s.gold=Math.max(0,s.gold-8);learn(1);
  if(stock(s,5)>0&&s.order<95){change(s,5,-1);s.order=Math.min(100,s.order+8)}

@@ -198,6 +198,7 @@ function localRender(factor){
  for(let i=0;i<3;i++)deer(d.hunt[0]-55+i*50+sin(s.t*.32+i)*17,d.hunt[1]+i%2*24,.63+i*.08)
  for(let i=0;i<4;i++)local((s.t*12+i*37+272)%1550,122+sin(s.t*.7+i)*13+i*4,.85,()=>{let v=sin(s.t*3+i)*4;path('M-12 '+(v-3)+'Q-5 -7 0 0Q4 -6 12 '+(v-4),1.7)})
  if(leader(chosen).seat===chosen)local(...stewardPosition(d),1.05,()=>lordFigure(armsOf(chosen),s.t));
+ visitors();
  for(let p of s.people.slice().sort((a,b)=>a.y-b.y))villager(p)
  if(s.feud>s.t){local(...offset(d.square,0,-30),1,()=>path('M0 -1L-2 -12M7 1L13 -6M-10 0L-17 -7',2.1))}
  

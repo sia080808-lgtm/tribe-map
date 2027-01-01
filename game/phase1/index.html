@@ -59,6 +59,19 @@ small{font-size:.82em;color:#695e51;line-height:1.65}
 .roll small{display:block;font-size:.87em;line-height:1.4}
 #crest strong{letter-spacing:.06em;font-size:1.4em}
 @media(max-height:445px){#date{font-size:.94em}#crest strong{font-size:1.28em}}
+.benchTabs{display:flex;margin:.35em 0 .8em;border-bottom:1px solid #baae99;clear:both}
+.benchTabs button{flex:1;font-size:.96em;white-space:nowrap}
+.benchTabs .selected{box-shadow:inset 0 -2px #8a4428;color:#703720;font-weight:bold}
+.seats{display:flex;gap:4px;margin:.85em 0 .3em}
+.seats i{flex:1;height:.38em}
+.key{display:inline-block;width:.58em;height:.58em;margin-right:.55em;vertical-align:.08em}
+.party0{background:#382e25}.party1{background:#a05331}.party2{background:#94836c}
+#pane .row span{word-break:keep-all}
+#pane .row small{letter-spacing:0}
+#event{max-width:34%}
+@media(max-aspect-ratio:17/10){#event{max-width:30%}}
+#pane .protest{color:#873e29}
+#event{bottom:1.75%}
 </style><main id=main><canvas id=land></canvas><div id=hud><button id=crest title="게임 방법"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="20"/><path d="M16 16l32 32M48 16L16 48M32 1L37 27L60 32L37 37L32 63L27 37L4 32L27 27Z" fill="#fcf7ef"/><path d="M32 1L32 32L27 27Z M60 32L32 32L37 27Z M32 63V32L37 37Z M4 32H32L27 37Z" fill="currentColor"/><circle cx="32" cy="32" r="2.6" fill="#fcf7ef"/></svg><div><small>TRIBE MAP</small><strong>웨일스 변경</strong></div></button>
 
 <div id=date></div><div id=stats></div><div id=tools></div><div id=event></div><div id=tempo></div>
@@ -1499,6 +1512,7 @@ function assign(p){
  p.phase=0;p.task='';p.job=-1;
  if(p.child>s.t){j=11;pt=around(d.square,127,52)}
  else if(s.raid&&num(8)<Math.min(8,Math.ceil(n*.35))){j=8;pt=front(d,-9-Math.floor(num(8)/3)*30,(num(8)%3-1)*26)}
+ else if(s.council&&num(8)<s.council.guards&&!risk){j=8;pt=front(d,-25,num(8)*25-24)}
  else if(s.ritual>s.t&&num(7)<Math.min(6,Math.floor(n*.45))){j=7;pt=offset(d.shrine,-53+num(7)*23,27+num(7)%2*18)}
  else if(s.feud>s.t&&num(10)<2){j=10;pt=offset(d.square,-18+num(10)*36,20)}
  else if(f<2&&num(0)<Math.ceil(n*(risk?.42:.29))&&s.crops<Math.min(n*5,144)){j=0}
@@ -1509,7 +1523,7 @@ function assign(p){
  else if([1,2,4,5].includes(s.i)&&num(14)<1&&stock(s,s.i)<18){j=14;pt=d.work.slice()}
  else if(num(1)<Math.ceil(n*.13)&&(s.wood<35||s.wood<s.stone)){j=1;pt=around(d.wood,93,49)}
  else if(num(2)<Math.ceil(n*.11)&&s.stone<40){j=2;pt=around(d.ore,88,43)}
- else if(b.fence&&num(8)<2){j=8;pt=front(d,-30,random()*64-32)}
+ else if(b.fence&&num(8)<1){j=8;pt=front(d,-30,random()*64-32)}
  else if(f===3&&num(12)<2){j=12;pt=offset(d.barn,random()*42-21,24)}
  else if(f<2&&s.crops<n*6){j=0}
  else if(risk&&num(3)<6){j=3;pt=around(d.hunt,117,48)}
@@ -1561,7 +1575,7 @@ function answer(k){
  if(k==='rain'||k==='shield'){s.bless=k;s.until=s.t+(k==='rain'?Math.max(6,48-s.t%96):115)}
  add('기도에 응답했다. '+favors[k],'응답')
 }
-function defense(){let b=s.b;return (s.raid?.extra||0)+s.people.filter(p=>p.job===8&&dist([p.x,p.y],estate().gate)<108).length+(b.fence?2:0)+(b.wall?5:0)+(b.tower?2:0)+(b.forge?3:0)+(s.until>s.t&&s.bless==='shield'?9:0)}
+function defense(){let b=s.b;return drillBonus(s)+(s.raid?.extra||0)+s.people.filter(p=>p.job===8&&dist([p.x,p.y],estate().gate)<108).length+(b.fence?2:0)+(b.wall?5:0)+(b.tower?2:0)+(b.forge?3:0)+(s.until>s.t&&s.bless==='shield'?9:0)}
 function turn(){
  let f=season(),n=pop(),b=s.b;s.gold+=Math.floor(n/5);if(b.wall&&f===0)s.gold=Math.max(0,s.gold-8);learn(1);
  if(stock(s,5)>0&&s.order<95){change(s,5,-1);s.order=Math.min(100,s.order+8)}
@@ -1646,7 +1660,7 @@ function createWorld(seed=9243){
    world.v.push(s);
  }
  s=V(0);
- startPolitics(seed);
+ startPolitics(seed);polityInit();
  for(let i of [0,8,10]){let r=world.roads[i];dispatch(r,r.a,r.b,r.a)}
 }
 const involved=(r,i)=>r.a===i||r.b===i,partner=(r,i)=>r.a===i?r.b:r.a;
@@ -1655,7 +1669,7 @@ const allies=i=>world.bonds.filter(r=>involved(r,i)).map(r=>partner(r,i));
 const price=[3,4,4,3,3,3,3,2],bundle=[7,2,2,6,3,3,6,3];
 const freePeople=v=>v.people.filter(p=>p.child<=v.t&&!p.mission&&![7,10].includes(p.job));
 function surplus(v,g){
- let keep=g===0?Math.ceil(count(v)*1.85):g===3||g===6?4:g===7?1:0;
+ let keep=g===0?Math.ceil(count(v)*(activeLaw(v,"bread")?2.4:1.85)):g===3||g===6?4:g===7?1:0;
  return stock(v,g)-keep>=bundle[g]
 }
 function demand(v,g){
@@ -1677,16 +1691,17 @@ function dispatch(r,a,b,g){
  const u=V(a),v=V(b),fee=price[g]-(r.ally?1:0),p=freePeople(u).find(p=>p.job===9)||freePeople(u)[0];
  if(!p||blocked(r)||r.trip||!surplus(u,g)||v.gold<fee+2)return false;
  let n=bundle[g];change(u,g,-n);v.gold-=fee;
- let duration=(u.b.market?13:17)+(r.id>5?2:0);
+ let duration=(u.b.market?13:17)+(r.id>5?2:0)-(activeLaw(u,"fair")?3:0)-(a===4&&g===4?2:0);
  r.trip={a,b,g,n,fee,at:clock(),end:clock()+duration,worker:p.id};send(u,p,'cart',r.id);
  return true
 }
 function arrive(r){
  let {a,b,g,n,fee}=r.trip,u=V(a),v=V(b);
- u.gold+=fee;u.sold+=fee;u.exported++;v.imported++;change(v,g,n);
+ const proceeds=fee+Number(activeLaw(u,'fair'));
+ u.gold+=proceeds;u.sold+=proceeds;u.exported++;v.imported++;change(v,g,n);
  release(u,'cart',r.id);
  r.trip=null;r.last=clock();world.trades++;
- broadcast(villages[a]+' → '+villages[b]+' · '+items[g]+' '+n+' / 금화 '+fee,'교역',a,b);
+ broadcast(villages[a]+' → '+villages[b]+' · '+items[g]+' '+n+' / 금화 '+proceeds,'교역',a,b);
 }
 function exchange(){
  const choices=[];
@@ -1708,7 +1723,7 @@ function march(event,war){
  const {route,roads,target:b,goal}=event,a=route[0],r=world.roads[roads[0]];
  const u=V(a),v=V(b),troops=freePeople(u).slice(0,Math.min(nArmy(u),u.food,count(u)-2));
  if(troops.length<2)return false;
- let size=troops.length+2+Math.floor(chance()*4)+(u.b.forge?2:0);
+ let size=drillBonus(u)+Number(!!reportAt(a,b))+troops.length+2+Math.floor(chance()*4)+(u.b.forge?2:0);
  const siege=u.b.forge&&u.wood>=10&&u.stone>=6&&u.gold>=6&&v.b.wall;
  if(siege){size+=6;u.wood-=10;u.stone-=6;u.gold-=6}
  for(let [g,n] of [[1,2],[2,2]])if(stock(u,g)>0){size+=n;change(u,g,-1)}
@@ -1718,12 +1733,12 @@ function march(event,war){
  u.food-=troops.length;u.raids++;for(let p of troops)send(u,p,'army',r.id);
  const arrive=clock()+15+5*(roads.length-1);
  r.war={id:war.id,route,roads,a,b,goal,size,siege,at:clock(),arrive,end:arrive+21,
-   support:support??-1,extra:iron+(support!==undefined?2:0),reason:warGoals[goal]||'원정',n:troops.length};
+   support:support??-1,extra:iron+Number(!!reportAt(b,a))+(support!==undefined?2:0),reason:warGoals[goal]||'원정',n:troops.length};
  v.risk=1;v.raidAt=arrive;
  if(support!==undefined)atVillage(support,()=>add(villages[b]+' 수비대에 군량 3을 보냈다.','지원'))
  return true
 }
-function nArmy(v){return Math.min(8,Math.max(3,Math.floor(count(v)*.29)))}
+function nArmy(v){return Math.min(8,Math.max(3,Math.floor(count(v)*.29)+Number(activeLaw(v,"levy"))))}
 function clash(r){
  let z=r.war;
  atVillage(z.b,()=>{s.raid={at:clock(),size:z.size,extra:z.extra,from:z.a};for(let p of freePeople(s).slice(0,8))assign(p)});
@@ -1739,6 +1754,7 @@ function finish(r){
  loser.gold-=gold;winner.gold+=gold;loser.food-=grain;winner.food+=grain;
  loser.order=Math.max(0,loser.order-12);winner.order=Math.min(100,winner.order+6);
  if(held)v.def++;
+ for(const side of [u,v])side.council.drill=Math.max(0,side.council.drill-(side===loser?3:1));
  recall(r);world.fights++;
  broadcast(villages[winner.i]+(held?' 방어 성공':' 승전')+' · 금화 '+gold+(grain?'과 식량 '+grain:'')+' 획득','전투',a,b);
  readEvents(); // includes the peace treaty generated by resolve, exactly once
@@ -1790,6 +1806,7 @@ function villageInput(v){
 function advanceMonth(){
   for(const v of world.v)SIM.sync(st,v.i,villageInput(v));
   SIM.step(st);
+  politicsMonth();
   if(st.m===2)applyClimate(); // even normal years have a new local yield
   readEvents();
 }
@@ -1865,7 +1882,11 @@ function dispatchPending(){
       world.roads.some(r=>r.war?.roads.includes(id)));
     const duration=36+5*(e.roads.length-1);
     if(!valid||clock()+duration>(war.start+12)*8){
-      SIM.resolve(st,war.id,{win:'draw'});
+      const result=SIM.resolve(st,war.id,{win:'draw'});
+      if(result.ok){
+        world.standoffs=(world.standoffs||0)+1;
+        minute(a,'회군',villages[b]+' 원정 중단 · '+(!valid?'경로 단절':busy?'행군로 정체':'병력이나 군량 부족'),b,true)
+      }
       settled=true;
     }else if(busy||!march(e,war))waiting.push(e);
   }
@@ -1881,8 +1902,349 @@ function decodeGame(raw){
   const engine=SIM.load(data.engine);
   if(!engine.ext||engine.world!=='seven'||engine.t!==Math.floor(data.world.v[0].t/8)||
      data.world.lastId>=engine.nextEv)return null;
-  world=data.world;st=engine;chosen=data.chosen;s=V(chosen);restoreEstates();adaptNames();
+  world=data.world;st=engine;chosen=data.chosen;s=V(chosen);restoreEstates();adaptNames();polityInit();
   return data;
+}
+
+;
+// Local institutions share the engine's ruler identities and diplomatic relations.
+// Their budgets, guard duty and training come out of the visible settlements.
+const estatesOfPower=[
+ ['자유농 연합','제분 조합','나루 수비대','넓은 밀밭 덕에 구휼 때 곡식을 더 나눈다.',[4,3,2],'bread'],
+ ['광산 지주','대장장이 조합','갱도 경비대','철을 써서 신병의 훈련을 앞당긴다.',[2,3,4],'levy'],
+ ['목장 지주','마상인 조합','기마 가신단','말을 보유하면 밀사가 한 달 일찍 도착한다.',[3,2,4],'watch'],
+ ['삼림 지주','목수 조합','숲지기단','목재가 풍부한 숲에서는 첩보원이 덜 눈에 띈다.',[3,2,4],'levy'],
+ ['부두 지주','소금 상인회','항구 수비대','소금 수출로 상단의 발언권이 커지고 수레가 빨라진다.',[2,5,2],'fair'],
+ ['소작농 연합','약초상 조합','둑 수비대','약초를 쓰면 습격으로 다친 통치자가 살아날 수 있다.',[4,3,2],'court'],
+ ['성채 지주','석공 조합','성문 수비대','석재가 넉넉하면 성문의 검문이 강화된다.',[3,2,4],'watch']
+];
+const ordinances={
+ bread:['구휼령',2,'창고에 곡식을 들이고 평온을 회복한다. 밀 수출용 비축량도 늘린다.'],
+ fair:['장시 특허장',1,'수레가 빨라지고 수출 계약마다 금화 1을 더 받는다.'],
+ watch:['야경 조례',2,'순찰 인원을 늘리고 침입자를 더 잘 가려낸다.'],
+ levy:['소집령',2,'훈련에 우선 투자하고 원정에 한 명을 더 소집할 수 있다.'],
+ tax:['특별 징세령',0,'금화 5를 걷는다. 평온이 6 낮아지고 지주층의 불만이 커진다.'],
+ court:['재판 개혁령',1,'사건 심리를 강화하고 마을 다툼을 중재한다.']
+};
+function holder(i){
+ const l=leader(i);return [l.id,l.house,l.gen,l.nm].join('/');
+}
+function polityInit(){
+ if(world.politics)return;
+ world.politics={rng:(world.seed^976831)>>>0,agents:[],stats:{},serial:0,history:[]};
+ for(const v of world.v){
+  const i=v.i,d=estatesOfPower[i];
+  v.council={ruler:holder(i),weight:d[4].map(x=>x*10),anger:[18,20,20],seats:d[4].slice(),
+   law:'',until:0,ballot:null,next:st.t+1+i%3,guards:0,drill:0,alarm:0,
+   budget:0,clerk:'집행 대기',intel:{},cases:[],links:[],minutes:[],office:null,
+   nextSpy:st.t+1+i*2,lastTrade:v.exported,contest:0,lastAttack:-100};
+ }
+}
+function rollCourt(){
+ const z=world.politics;z.rng=(Math.imul(1664525,z.rng)+1013904223)>>>0;
+ return z.rng/4294967296
+}
+function tally(k){const h=world.politics.stats;h[k]=(h[k]||0)+1}
+function minute(i,kind,text,other=-1,publicEvent=false){
+ const e={t:clock(),kind,text:SIM.josa(text),i,other};
+ for(const j of [i,other])if(j>=0&&V(j)){
+  const list=V(j).council.minutes;list.unshift(e);if(list.length>32)list.pop();
+ }
+ const all=world.politics.history;all.unshift(e);if(all.length>90)all.pop();
+ if(publicEvent)broadcast(villages[i]+' · '+e.text,kind,i,other)
+}
+function calm(v,n){v.order=limit(v.order+n,0,100)}
+function activeLaw(v,k){return v.council?.law===k&&v.council.until>st.t}
+function watchmen(v){return v.people.filter(p=>p.job===8&&p.phase===1).length}
+function watchStrength(v){
+ const q=v.council;
+ return Math.min(8,watchmen(v)+Number(!!v.b.tower)+Number(!!v.b.wall)+
+  Number(q.alarm>st.t)+Number(activeLaw(v,'watch'))+(v.i===6&&v.stone>=6?1:0))
+}
+function drillBonus(v){return Math.floor(v.council.drill/3)}
+function successionRisk(l){
+ const dynastic=['primo','partition'].includes(SIM.D.CULTURE[l.cul].succ);
+ if(l.regent>0)return '섭정 중';
+ if(dynastic&&!l.heir)return '후계 공백';
+ if(dynastic&&l.heir.age<16)return '어린 후계자';
+ if(l.legit<46)return '정통성 논란';
+ return ''
+}
+function successionLabel(l){
+ const law=SIM.D.CULTURE[l.cul].succ;
+ return ({primo:'장자 상속',partition:'분할 상속',tanistry:'가문 선출',elect:'가신 선출',council:'원로 선출',order:'기사 선출'})[law]+
+  (['primo','partition'].includes(law)?(l.heir?' · 후계자 '+l.heir.age+'세':' · 후계 미정'):'')+(l.regent?' · 섭정 '+l.regent+'년':'')
+}
+function seatsFor(w){
+ const sum=w.reduce((a,b)=>a+b),ratio=w.map(x=>x*9/sum),seats=ratio.map(Math.floor);
+ let n=9-seats.reduce((a,b)=>a+b);
+ while(n-->0){const r=ratio.map((x,k)=>x-seats[k]);seats[r.indexOf(Math.max(...r))]++}
+ return seats
+}
+function shiftBenches(v){
+ const i=v.i,q=v.council,l=leader(i),n=count(v),sales=v.exported-q.lastTrade;
+ q.lastTrade=v.exported;
+ const base=estatesOfPower[i][4],links=q.links;
+ const economy=[v.food>2*n?7:0,Math.min(16,sales*(i===4?5:3))+(v.b.market?4:0),q.drill+(conflict(i)?13:0)+watchmen(v)];
+ const strain=[(v.food<n||v.feud>clock()?13:0)+(v.hunger?8:0),sales?0:6,conflict(i)||q.alarm>st.t?8:0];
+ for(let k=0;k<3;k++){
+  const patron=links.filter(x=>x.party===k).length;
+  q.anger[k]=limit(Math.round(q.anger[k]*.88+strain[k]+Math.max(0,76-v.order)*.16+patron*4+(l.regent?4:0)),4,95);
+  q.weight[k]=Math.round(.45*q.weight[k]+.55*(base[k]*8+economy[k]+patron*20+(q.office?.party===k?13:0)+q.anger[k]*.16));
+ }
+ q.seats=seatsFor(q.weight)
+}
+function councilVote(v){
+ const i=v.i,q=v.council,l=leader(i),n=count(v);
+ const urgent=conflict(i)||q.alarm>st.t;
+ const scores={bread:v.food<n*1.65?13:1,fair:2+(v.b.market?2:0),watch:urgent?12:1,
+  levy:q.drill<4?4:1,tax:v.gold<7?16:0,court:v.order<62||v.feud>clock()||q.cases.length?11:1};
+ scores[estatesOfPower[i][5]]+=3;
+ const preference=['bread','fair',urgent?'watch':'levy'];
+ const candidates=[...Object.keys(scores)];
+ for(const key of candidates){
+  scores[key]+=rollCourt()*4+(key===q.ballot?.key?-3:0);
+  for(let k=0;k<3;k++)if(preference[k]===key)scores[key]+=q.seats[k]*.55+(q.office?.party===k?4:0)
+ }
+ const key=candidates.sort((a,b)=>scores[b]-scores[a])[0],law=ordinances[key];
+ const support={bread:[1,.4,.36],fair:[.55,1,.28],watch:[.5,.32,1],levy:[.22,.49,1],tax:[.16,.51,.78],court:[.8,.7,.26]}[key];
+ const votes=support.map((x,k)=>rollCourt()<x+(scores[key]>10?.29:0)+(l.legit-50)/240-q.anger[k]/185);
+ const yes=q.seats.reduce((s,x,k)=>s+(votes[k]?x:0),0);
+ const outcome=yes<5?'부결':v.gold<law[1]+2?'예산 부족':'시행';
+ const reason={bread:'겨울 식량 확보',fair:'교역 확대',watch:'침입 경계',levy:'병력 양성',tax:'금고 보충',court:'내분 중재'}[key];
+ q.ballot={t:clock(),key,yes,votes,seats:q.seats.slice(),outcome,reason};
+ q.next=st.t+(outcome==='시행'?6:3);q.budget=0;
+ if(outcome==='시행'){
+  q.law=key;q.until=st.t+6;q.budget=law[1];v.gold-=q.budget;tally('enacted');
+  q.clerk=law[0]+' · '+(key==='tax'?'금화 5 징수':'금화 '+q.budget+' 집행');
+  if(key==='tax'){v.gold+=5;calm(v,-6);q.anger[0]=Math.min(95,q.anger[0]+20)}
+  if(key==='bread'){v.food+=i===0?14:9;calm(v,6)}
+  if(key==='court'){calm(v,8);v.feud=0;for(let k=0;k<3;k++)q.anger[k]=Math.max(0,q.anger[k]-12)}
+  if(key==='watch')q.alarm=st.t+6;
+ }else{
+  q.clerk=outcome==='부결'?'의결 실패 · 지출 없음':'잔고 부족 · 집행 보류';
+  tally(yes<5?'rejected':'held');calm(v,-2);
+ }
+ for(let k=0;k<3;k++)q.anger[k]=limit(q.anger[k]+(votes[k]===(outcome==='시행')?-4:7),0,100);
+ minute(i,'평의회',law[0]+' '+outcome+' · 찬성 '+yes+' / 9석 · '+reason);
+}
+function garrison(v){
+ const i=v.i,q=v.council,danger=conflict(i)||q.alarm>st.t,levy=activeLaw(v,'levy');
+ const desired=Math.min(Math.floor(count(v)/6),1+Number(!!danger)+Number(activeLaw(v,'watch')));
+ q.guards=v.gold>=5?desired:0;
+ if(q.guards)v.gold-=1;
+ q.pay=q.guards?1:0;
+ if(v.food>count(v)*1.4&&v.gold>8&&q.drill<9&&(levy||v.b.forge||danger||rollCourt()<.4)){
+  v.gold-=2;v.food-=2;q.pay+=2;
+  const iron=i===1&&stock(v,1)>0;
+  if(iron)change(v,1,-1);
+  q.drill=Math.min(9,q.drill+1+Number(iron)+Number(levy));tally('drills')
+ }else if(!q.guards||st.t%12===0)q.drill=Math.max(0,q.drill-1)
+}
+function transferOffice(v){
+ const i=v.i,q=v.council,l=leader(i);
+ if(q.ruler===holder(i))return;
+ q.challenge=null;q.ruler=holder(i);q.contest=st.t+12;q.next=st.t+1;
+ const rank=q.seats.map((n,k)=>n+q.links.filter(x=>x.party===k).length*2+rollCourt());
+ const party=rank.indexOf(Math.max(...rank)),backer=q.links.find(x=>x.party===party);
+ const name=estatesOfPower[i][party];
+ q.office={party,until:st.t+(l.regent?l.regent*12:12)};
+ let text=SIM.nm(l)+' 취임 · '+name+'이(가) '+(l.regent?'섭정단':'집사직')+'을(를) 맡았다.';
+ if(backer&&leader(backer.a)!==l){
+  const patron=leader(backer.a);
+  SIM.like(l,patron.id,22);SIM.like(patron,l.id,9);
+  l.legit=limit(l.legit-8,0,100);calm(v,-10);tally('backed');
+  text+=' 후원자 '+villages[backer.a]+'에 우호적인 정권이 들어섰다.';
+ }else if(l.regent||Math.max(...q.anger)>50){calm(v,-10);q.anger[(party+1)%3]=Math.min(100,q.anger[(party+1)%3]+12);text+=' 반대파가 승복을 거부했다.'}
+ minute(i,'권력 이양',text,backer?.a??-1,true);tally('transfer');
+}
+function politicsMonth(){
+ for(const v of world.v){
+  const q=v.council;
+  q.links=q.links.filter(x=>x.until>st.t&&holder(x.a)===x.source&&leader(x.a)!==leader(v.i));
+  if(q.office?.until<=st.t)q.office=null;
+  transferOffice(v);hearCases(v);
+  if(st.t%3===0){shiftBenches(v);garrison(v)}
+  contestOffice(v);
+  if(st.t>=q.next)councilVote(v)
+ }
+ moveAgents();
+ for(const v of world.v)if(st.t>=v.council.nextSpy)planMission(v)
+}
+// A faction may force a vote on the steward. Succession of the actual landowner
+// always stays in SIM, even when a foreign-backed council wins the regency.
+function contestOffice(v){
+ const i=v.i,q=v.council,l=leader(i),d=estatesOfPower[i];
+ if(q.challenge){
+  if(st.t<q.challenge.due)return;
+  const k=q.challenge.party;
+  const seats=q.seats.reduce((sum,n,j)=>sum+(j===k||(q.anger[j]>42&&j!==q.office?.party)?n:0),0);
+  const ally=q.links.find(x=>x.party===k&&leader(x.a)!==l);
+  let outcome;
+  if(seats>=5){
+   q.office={party:k,until:st.t+12};q.next=st.t;
+   q.anger[k]=12;calm(v,6);l.legit=Math.max(0,l.legit-5);
+   outcome='가결 · 집사 교체, 조례 재심의';
+   if(ally){SIM.like(l,leader(ally.a).id,16);outcome+=' · '+villages[ally.a]+'에 우호적'}
+   tally('ousted');
+  }else{
+   q.anger[k]=Math.max(0,q.anger[k]-24);calm(v,-10);
+   if(!v.raid&&v.feud<=clock())v.feud=clock()+14;
+   outcome='부결 · 반대파가 광장에 모였다.';
+   tally('unrest');
+  }
+  minute(i,'내분',d[k]+'의 집사 불신임안 '+seats+' / 9석 · '+outcome,-1,true);
+  q.challenge=null;q.cool=st.t+24;return
+ }
+ if(q.cool>st.t||st.t%3!==0)return;
+ const pressure=q.anger.map((a,k)=>k===q.office?.party?-1:a+(q.links.some(x=>x.party===k)?17:0)+(q.contest>st.t||l.regent?15:0));
+ const k=pressure.indexOf(Math.max(...pressure));
+ if(pressure[k]<71||q.seats[k]<2)return;
+ q.challenge={party:k,due:st.t+3};
+ minute(i,'내분',d[k]+'이(가) 집사 교체를 요구했다. 석 달 뒤 표결한다.',-1,true);
+ tally('motions');
+}
+
+;
+// Only the observer sees private journeys. Rulers get reports on arrival, and
+// diplomatic penalties are applied by the court after discovery, not at dispatch.
+const agentTypes={scout:'정보 수집',fund:'파벌 후원',strike:'암살 시도'};
+const agentFees={scout:1,fund:3,strike:5};
+const agentTitles={scout:'정탐꾼',fund:'밀사',strike:'암살자'};
+function reportAt(a,b){
+ const r=V(a).council.intel[b];
+ return r&&r.until>st.t&&r.target===holder(b)&&r.source===holder(a)?r:null
+}
+function sourceLink(a,b){return V(b).council.links.find(x=>x.a===a&&x.source===holder(a)&&x.until>st.t)}
+function connection(a,b){
+ const l=leader(a),m=leader(b);
+ if(l===m)return '같은 영주';
+ if(SIM.hostile(st,l.id,m.id))return '교전';
+ if(bonded(treaty(l.id,m.id)))return '동맹';
+ if(SIM.sameRealm(st,l,m))return '같은 봉건권';
+ return l.op[m.id]>28?'우호':l.op[m.id]<0?'적대':'중립'
+}
+function planMission(v){
+ const a=v.i,l=leader(a),q=v.council;
+ q.nextSpy=st.t+4;
+ if(l.seat!==a||v.gold<7||v.food<count(v)||l.regent||world.politics.agents.length>=3||
+  world.politics.agents.some(z=>z.a===a))return;
+ const options=[];
+ for(const road of world.roads.filter(r=>involved(r,a))){
+  const b=partner(road,a),m=leader(b),u=V(b),t=u.council;
+  if(l===m||m.seat!==b||world.politics.agents.some(z=>z.b===b))continue;
+  const relation=connection(a,b),risk=successionRisk(m),intel=reportAt(a,b),link=sourceLink(a,b);
+  const dispute=!!risk||t.contest>st.t||u.feud>clock()||u.order<68||Math.max(...t.anger)>39;
+  const rivalry=l.grudge[m.id]>16||l.op[m.id]<12||relation==='교전'||l.claims[m.id];
+  const ambitious=l.v.yong>=7||l.v.ji>=7;
+  const friendly=relation==='동맹'||relation==='우호';
+  let kind='scout',cause=rivalry?'국경 동향 확인':risk||'교역로 조사',score=rollCourt()*5+(rivalry?2:0)+(dispute?1:0);
+  if(intel){
+   if(link&&m.age>=18&&!SIM.atWar(st,m)&&t.lastAttack+48<=st.t&&(rivalry||(dispute&&ambitious))&&rollCourt()<.52){
+    kind='strike';score+=9;cause=rivalry?'영주 간 원한':risk||'후원 파벌의 집권 요구';
+   }else if(!link&&(dispute||rivalry||ambitious)){
+    kind='fund';score+=4+(friendly&&dispute?3:0);cause=risk||(u.feud>clock()?'마을 분쟁':rivalry?'정적 견제':'상권 확보');
+   }else continue;
+  }
+  if(v.gold<agentFees[kind]+5)continue;
+  const power=t.anger.map((n,k)=>n/10+(k===1&&friendly?4:0)+(k===2&&rivalry?4:0)+rollCourt()*3);
+  options.push({a,b,road:road.id,kind,cause,relation,score,party:link?.party??power.indexOf(Math.max(...power))})
+ }
+ const pick=options.sort((x,y)=>y.score-x.score)[0];
+ if(pick)launchAgent(pick)
+}
+function launchAgent(pick){
+ const {a,b,kind,relation}=pick,v=V(a),q=v.council,t=V(b).council;
+ const months=a===2&&stock(v,2)>0?1:2;
+ const id=++world.politics.serial;
+ const z={...pick,id,name:givenName(a,id+15),at:clock(),arrive:clock()+months*8,end:clock()+(months+1)*8,
+  source:holder(a),target:holder(b)};
+ const d=estates[b],nav=paths(d),start=nav.snap(d.exit);
+ z.approach=[start,...nav.pathFrom(start,nav.snap(offset(d.hall,0,38)))];
+ z.lens=[0];
+ for(let j=1;j<z.approach.length;j++)z.lens.push(z.lens[j-1]+dist(z.approach[j-1],z.approach[j]));
+ world.politics.agents.push(z);
+ v.gold-=agentFees[kind];q.nextSpy=st.t+8+Math.floor(rollCourt()*7);
+ if(kind==='strike')t.lastAttack=st.t;
+ if(relation==='동맹'&&kind!=='scout')tally('allyPlots');
+ tally(kind);
+ minute(a,'밀서',agentTitles[kind]+' '+z.name+' 파견 · '+villages[b]+' ('+relation+') · '+z.cause+' · 금화 '+agentFees[kind])
+}
+function detain(z,crime){
+ const q=V(z.b).council;
+ q.alarm=st.t+6;q.cases.push({a:z.a,kind:z.kind,name:z.name,party:z.party,source:z.source,target:z.target,due:st.t+2,crime});
+ minute(z.b,'체포',villages[z.a]+' 출신 '+z.name+' 구금 · 두 달 뒤 법정 심리',z.a,true);
+ tally('caught')
+}
+function hearCases(v){
+ const q=v.council,b=v.i;
+ for(const e of q.cases.filter(o=>o.due<=st.t)){
+  const a=e.a,l=leader(a),m=leader(b);
+  const proved=rollCourt()<Math.min(.96,.47+watchStrength(v)*.05+(activeLaw(v,'court')?.24:0)+(e.kind==='strike'?.2:0));
+  let result='증거 부족으로 석방했다.';
+  if(proved){
+   const proof=e.kind==='strike'?38:e.kind==='fund'?23:10;
+   q.links=q.links.filter(x=>x.a!==a||x.source!==e.source);
+   q.anger[e.party]=Math.max(0,q.anger[e.party]-10);calm(v,4);tally('convicted');
+   result='유죄 판결을 내렸다.';
+   if(l!==m&&holder(a)===e.source){
+    SIM.grudge(st,m,l.id,proof,'밀서가 법정에서 공개되었다');
+    const tr=SIM.tr(st,l.id,m.id);
+    if(e.kind!=='scout'){
+     if(bonded(tr)){tr.ally=0;tr.marriage=0;result+=' 동맹이 깨졌다.';tally('rupture')}
+     tr.pact=false;
+     if(e.kind==='strike'){tr.embargo=m.id;result+=' 교역을 금지했다.'}
+    }
+   }
+  }else tally('released');
+  minute(b,'법정',e.name+'의 '+e.crime+' 혐의 · '+result,a,true);
+ }
+ q.cases=q.cases.filter(e=>e.due>st.t)
+}
+function resolveAgent(z){
+ const {a,b,kind,party}=z,v=V(a),u=V(b),l=leader(a),m=leader(b),q=u.council;
+ if(holder(a)!==z.source||holder(b)!==z.target||l===m||l.seat!==a||m.seat!==b){
+  minute(a,'귀환',z.name+' · 통치자가 바뀌어 임무를 중단했다.');return
+ }
+ const linked=sourceLink(a,b);
+ const risk=limit(({scout:.09,fund:.19,strike:.34})[kind]+watchStrength(u)*.066-(linked?.09:0)-(a===3&&v.wood>=8?.10:0)-(l.v.ji-5)*.015,.04,.88);
+ if(rollCourt()<risk){detain(z,agentTypes[kind]);return}
+ if(kind==='scout'){
+  const text='금화 '+u.gold+' · 경비 '+watchmen(u)+'명 · '+successionLabel(m);
+  v.council.intel[b]={target:z.target,source:z.source,t:st.t,until:st.t+36,text};
+  l.intel[m.id]=limit((l.intel[m.id]||0)+.38,0,1);
+  minute(a,'첩보',villages[b]+' 보고 · '+text);tally('reports');
+ }else if(kind==='fund'){
+  q.links=q.links.filter(x=>x.a!==a);
+  q.links.push({a,party,until:st.t+30,source:z.source});
+  q.anger[party]=Math.min(98,q.anger[party]+18);
+  minute(b,'밀약',villages[a]+' ('+z.relation+') → '+estatesOfPower[b][party]+' · '+z.cause+' 때문에 30개월간 후원한다.',a);
+  tally('pacts');
+ }else{
+  if(!linked||m.age<18||!reportAt(a,b)){
+   minute(a,'귀환',z.name+' · 내통자나 정보가 사라져 철수했다.');return
+  }
+  q.alarm=st.t+12;
+  const remedy=b===5&&stock(u,5)>0;
+  const fatal=rollCourt()<.63;
+  if(fatal&&remedy)change(u,5,-1);
+  if(fatal&&!remedy&&!SIM.atWar(st,m)){
+   minute(b,'암살',m.nm+' 피살 · '+villages[a]+'의 '+z.name+'과(와) '+estatesOfPower[b][party]+'의 밀약',a,true);
+   calm(u,-18);tally('killed');
+   SIM.succeed(st,m,'암살로'); // single authority for the successor, inheritance and treaties
+   for(const w of world.v)transferOffice(w);
+  }else{
+   minute(b,'습격',m.nm+' 생존 · '+(fatal&&remedy?'약초를 써서 회복했다.':'호위대가 습격을 막았다.'),a,true);
+   calm(u,-8);tally('survived');detain(z,'암살 미수');
+  }
+ }
+}
+function moveAgents(){
+ const remaining=[];
+ for(const z of world.politics.agents){
+  if(clock()>=z.end)resolveAgent(z);else remaining.push(z)
+ }
+ world.politics.agents=remaining
 }
 
 ;
@@ -2213,7 +2575,7 @@ function civilianSample(i){
 }
 
 ;
-const towns=[[768,481,772,603],[288,323,297,408],[875,220,873,295],[1384,285,1393,367],[1166,696,1115,802],[457,729,478,824],[216,523,213,620]];
+const towns=[[768,481,772,603],[288,323,297,408],[875,220,873,295],[1384,285,1393,367],[1166,696,1115,802],[457,729,468,799],[216,523,213,620]];
 const ways=[
  [[695,444],[600,423],[547,363],[447,355],[362,334]],
  [[729,422],[667,386],[695,328],[713,263],[779,241]],
@@ -2263,6 +2625,7 @@ function atlasRender(progress=0){
  c=ctx;c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle=paper;c.fillRect(0,0,w,h);
  c.translate(w/2,h/2);c.scale(sc*W/aw*z,sc*H/ah*z);c.translate(-(aw/2+(x-aw/2)*p),-(ah/2+(y-ah/2)*p));
  c.lineCap=c.lineJoin='round';drawLand();drawTravelers();
+ for(const agent of world.politics.agents)if(clock()<agent.arrive)inkAgent(agent,...agentPoint(agent),1.12);
  if(!bare&&p<.67)for(let i=0;i<7;i++)mapLabel(i);
 }
 function setView(map,i=chosen,animate=true){
@@ -2288,6 +2651,10 @@ function spotTap(x,y){
  return (r.trip||r.war)&&touchesJourney(r,u,v)
  });
  if(hot)return setView(false,(hot.trip||hot.war).b);
+ for(const z of world.politics.agents)if(clock()<z.arrive){
+  const [ax,ay]=agentPoint(z);
+  if(Math.hypot(u-ax,v-ay+19)<37)return openPane('agent'+z.id)
+ }
  let i=townAt(u,v,true);if(i>=0)setView(false,i)
 }
 function magnify(up,point=null){
@@ -2615,6 +2982,7 @@ function localRender(factor){
  for(let i=0;i<3;i++)deer(d.hunt[0]-55+i*50+sin(s.t*.32+i)*17,d.hunt[1]+i%2*24,.63+i*.08)
  for(let i=0;i<4;i++)local((s.t*12+i*37+272)%1550,122+sin(s.t*.7+i)*13+i*4,.85,()=>{let v=sin(s.t*3+i)*4;path('M-12 '+(v-3)+'Q-5 -7 0 0Q4 -6 12 '+(v-4),1.7)})
  if(leader(chosen).seat===chosen)local(...stewardPosition(d),1.05,()=>lordFigure(armsOf(chosen),s.t));
+ visitors();
  for(let p of s.people.slice().sort((a,b)=>a.y-b.y))villager(p)
  if(s.feud>s.t){local(...offset(d.square,0,-30),1,()=>path('M0 -1L-2 -12M7 1L13 -6M-10 0L-17 -7',2.1))}
  
@@ -2749,6 +3117,136 @@ function settlements(){
 }
 
 ;
+// A private observer's ledger. Looking at a report must not mutate diplomacy.
+const who=i=>estatesOfPower[i];
+const remain=end=>Math.max(0,end-st.t)+'개월';
+function journalRows(entries){
+ return entries.map(e=>'<div class="log"><small>'+date(e.t).split(' · ')[0]+'　'+villages[e.i]+' · '+esc(e.kind)+'</small>'+esc(e.text)+'</div>').join('')
+}
+function agentSummary(z){
+ const when=clock()<z.arrive?'이동 중':'잠입 중';
+ return row(villages[z.a]+' → '+villages[z.b],agentTitles[z.kind]+' · '+when+'　›','agent'+z.id)
+}
+function legislature(k){
+ const pol=world.politics;
+ if(k==='affairs'){
+  const agents=pol.agents,events=pol.history.filter(e=>!['밀서','평의회','첩보'].includes(e.kind));
+  let html='<small>통치자들이 스스로 결정합니다. 밀서는 관찰자에게만 보입니다.</small>';
+  if(agents.length)html+='<h3>진행 중인 밀명</h3>'+agents.map(agentSummary).join('');
+  const first=events[0];
+  if(first)html+='<h3>최근 사건</h3>'+journalRows([first]);
+  html+='<h3>영지별 정무</h3>';
+  for(const v of world.v){
+   const i=v.i,q=v.council,l=leader(i);
+   let note=q.cases.length?'심리 대기':q.links.length?'밀약 '+q.links.length+'건':successionRisk(l)||'안정';
+   html+=row(villages[i],(activeLaw(v,q.law)?ordinances[q.law][0]:'심의 중')+' · '+note+'　›','rule'+i);
+  }
+  html+=wide('sealed','밀서와 판결 기록');
+  return ['변경 정무',html];
+ }
+ if(k==='sealed'){
+  const stats=pol.stats;
+  return ['밀서와 판결',row('밀약 '+(stats.pacts||0)+'건','발각 '+(stats.caught||0)+'건 · 유죄 '+(stats.convicted||0)+'건')+
+    wide('affairs','일곱 영지 정무')+(journalRows(pol.history.filter(e=>e.kind!=='평의회'))||'<p>아직 도착한 밀서가 없습니다.</p>')];
+ }
+ if(k.startsWith('agent')){
+  const z=pol.agents.find(a=>a.id===Number(k.slice(5)));
+  if(!z)return legislature('affairs');
+  return [agentTitles[z.kind]+' '+esc(z.name),'<small>밀명 · '+villages[z.a]+' → '+villages[z.b]+' · 파견 당시 '+z.relation+'</small>'+
+    '<p>'+z.cause+' · '+agentTypes[z.kind]+(z.kind==='scout'?'':' · '+who(z.b)[z.party])+'</p>'+
+    row('활동비','금화 '+agentFees[z.kind])+row(clock()<z.arrive?'이동 중':'영지 잠입 중','결과까지 약 '+Math.ceil((z.end-clock())/8)+'개월')+
+    wide('enter'+z.b,'목적지에서 관찰하기','dark')+wide('spies'+z.a,'보낸 영지의 밀서')+wide('affairs','변경 정무')];
+ }
+ const i=Number(k.slice(-1)),v=V(i),q=v.council,l=leader(i),d=who(i),vote=q.ballot;
+ let html='<div class="benchTabs">'+[['rule','평의회'],['forces','경비·법정'],['spies','첩보']].map(([cmd,t])=>'<button data-do="'+cmd+i+'" class="'+(k===cmd+i?'selected':'')+'">'+t+'</button>').join('')+'</div>';
+ if(k.startsWith('rule')){
+  html+='<small>'+esc(SIM.nm(l))+' · '+l.age+'세 · 정통성 '+Math.round(l.legit)+'</small><p>'+successionLabel(l)+'</p>';
+  if(q.challenge)html+='<p class="protest">'+d[q.challenge.party]+'의 집사 교체 요구 · 표결까지 '+remain(q.challenge.due)+'</p>';
+  if(q.office)html+='<p>'+d[q.office.party]+' 집권 · 잔여 '+remain(q.office.until)+'</p>';
+  html+='<div class="seats" aria-hidden="true">'+q.seats.map((x,j)=> ('<i class="party'+j+'"></i>').repeat(x)).join('')+'</div>';
+  for(let j=0;j<3;j++){
+   const fund=q.links.find(x=>x.party===j);
+   html+=row('<i class="key party'+j+'"></i>'+d[j]+(fund?'<small> · '+villages[fund.a]+' 후원</small>':''),q.seats[j]+'석　불만 '+q.anger[j])
+  }
+  html+='<p>'+d[3]+'</p>';
+  if(activeLaw(v,q.law))html+=row('현행 조례',ordinances[q.law][0]+' · 잔여 '+remain(q.until));
+  if(vote){
+   const law=ordinances[vote.key];
+   html+='<h3>'+law[0]+' · '+vote.outcome+'　'+vote.yes+' / 9석 찬성</h3><p>'+law[2]+'</p><small>'+vote.votes.map((a,j)=>d[j]+' '+vote.seats[j]+'석 '+(a?'찬성':'반대')).join(' · ')+'</small>';
+  }
+  html+=row('집사',q.clerk)+row('금고',v.gold+' 금화 · 다음 표결까지 '+remain(q.next));
+  html+='<small>재적 9석 가운데 5석 이상이 찬성하면 집사가 예산을 확인해 집행합니다. 식량과 교역, 군비와 외부 후원이 의석에 영향을 줍니다.</small>';
+  html+='<h3>의사록과 계승</h3>'+journalRows(q.minutes.filter(e=>['평의회','권력 이양','내분'].includes(e.kind)).slice(0,6))
+ }else if(k.startsWith('forces')){
+  html+='<small>'+d[2]+' · '+(q.alarm>st.t?'비상 경계 '+remain(q.alarm):'평시 경계')+'</small>';
+  html+=row('초소 근무',watchmen(v)+'명 · 배정 '+q.guards+'명')+row('훈련도 '+q.drill+' / 9','공격·수비 +'+drillBonus(v))+row('경계 수준 '+watchStrength(v)+' / 8','이번 분기 군비 '+(q.pay||0)+' 금화');
+  html+='<p>경비병은 주민 중에서 차출합니다. 식량이 모자라면 일터를 먼저 채웁니다. 훈련 한 번에 금화 2와 식량 2가 듭니다.</p>';
+  html+='<h3>영지 법정</h3>';
+  for(const e of q.cases)html+=row(esc(e.name)+' · '+e.crime,'심리까지 '+remain(e.due));
+  if(!q.cases.length)html+='<small>심리를 기다리는 사건이 없습니다.</small>';
+  html+='<p>법정은 경계 수준과 재판 개혁령에 따라 증거를 검토합니다. 밀약이 드러나면 후원이 끊기고 동맹이 깨질 수 있습니다.</p>';
+  html+=journalRows(q.minutes.filter(e=>['법정','체포','습격','암살'].includes(e.kind)).slice(0,8))
+ }else{
+  html+='<small>관찰자용 기록 · 정찰 보고는 최장 3년간 유효합니다.</small>';
+  for(const z of pol.agents.filter(z=>involved(z,i)))html+=agentSummary(z);
+  html+='<h3>이웃 영지의 동향</h3>';
+  let known=false;
+  for(const b of Object.keys(q.intel).map(Number)){
+   const r=reportAt(i,b);if(!r)continue;
+   known=true;html+='<div class="log">'+villages[b]+' · '+connection(i,b)+'<small>'+esc(r.text)+'<br>보고 후 '+(st.t-r.t)+'개월 · 잔여 '+remain(r.until)+'</small></div>'
+  }
+  if(!known)html+='<p>유효한 정찰 보고가 없습니다.</p>';
+  html+='<h3>비밀 후원</h3>';
+  let any=false;
+  for(const u of world.v)for(const x of u.council.links){
+   if(x.a!==i&&u.i!==i)continue;any=true;
+   html+=row(villages[x.a]+' → '+villages[u.i],who(u.i)[x.party]+' · '+remain(x.until))
+  }
+  if(!any)html+='<p>현재 이어지는 밀약이 없습니다.</p>';
+  html+='<h3>비밀 기록</h3>'+journalRows(q.minutes.filter(e=>!['평의회','권력 이양'].includes(e.kind)).slice(0,9))
+ }
+ html+=wide('enter'+i,'마을에서 관찰하기')+wide('affairs','일곱 영지 정무');
+ return [villages[i]+' 정무',html]
+}
+
+// A travelling clerk, a sealed letter and a dark hood read at map scale.
+function agentPoint(z){
+ const route={trip:z,id:z.road},p=itinerary(route),s=progressOn(route);
+ const [x,y]=p.at(s),[nx,ny]=p.at(s+3),[px,py]=p.at(s-3);
+ const len=Math.hypot(nx-px,ny-py)||1;
+ return [x-(ny-py)*18/len,y+(nx-px)*18/len,nx<px?-1:1]
+}
+function inkAgent(z,x,y,dir,scale,walking=true){
+ local(x,y,scale,()=>{
+  const step=walking?Math.sin((clock()+acc)*10+z.id):0;
+  c.scale(dir,1);line([-4,-9,-5+step*5,0],2.7);line([4,-9,4-step*5,0],2.7);
+  c.translate(0,-Math.abs(step)*1.8);
+  const dark=z.kind==='strike';
+  path('M-6 -27L-16 -9L7 -7L8 -21L1 -27Z',2,dark?ink:paper);
+  path('M-14 -33Q-2 -47 8 -32L11 -26L4 -22L-9 -21L-6 -33Z',2,ink);
+  path('M0 -31L7 -31L8 -27L1 -25Z',1,paper,paper);
+  dot(5,-29,1.15,ink);
+  if(z.kind==='fund'){
+   path('M-1 -21L12 -23L14 -14L1 -12Z M-1 -21L7 -17L12 -23',1.6,paper);
+   dot(7,-17,1.85,'#8d412a')
+  }else if(dark){
+   line([1,-17,8,-14],1.6,paper);path('M9 -15L17 -24L13 -13Z',1.6,paper)
+  }else{line([13,-30,12,-1],2.2);line([1,-20,11,-16],2)}
+ })
+}
+function visitors(){
+ for(const z of world.politics.agents){
+  if(z.b!==chosen||clock()<z.arrive)continue;
+  if(!z.approach)continue;
+  const f=limit((clock()+acc-z.arrive)/7,0,1);
+  const p=z.approach,lens=z.lens,at=lens.at(-1)*f;
+  let idx=0;while(idx<p.length-2&&lens[idx+1]<at)idx++;
+  const t=(at-lens[idx])/(lens[idx+1]-lens[idx]||1);
+  const [x,y]=p[idx],[u,v]=p[idx+1];inkAgent(z,x+(u-x)*t,y+(v-y)*t,u<x?-1:1,1.02,f<1)
+ }
+}
+
+;
 const iconPaths={
  grain:'M6 29 20 4M10 22Q4 19 5 12Q12 14 10 22M15 14Q9 10 13 4Q17 8 15 14M10 22Q19 24 22 17Q14 16 10 22M15 15Q22 16 25 10Q19 9 15 15M19 8Q17 2 23 1Q24 6 19 8',
  iron:'M5 26 10 17 24 17 28 25 5 26M10 17 16 11 26 12 29 20 28 25M24 17 26 12M8 4 8 12M4 8 12 8',
@@ -2812,7 +3310,7 @@ function hud(){
  $('tools').dataset.scope=scope;
  let controls=view?[['people','people','전체 인구'],['sales','cart','교역 수레'],['wars','troop','전쟁']]:[['people','people','주민'],['food','grain','식량'],['coin','coin','금화']];
  $('stats').innerHTML=controls.map(([id,ico,title])=>button(id,ic(ico)+'<span></span>').replace('<button','<button aria-label="'+title+'"')).join('')+button('eye',ic('eye'));
- $('tools').innerHTML=view?button('atlasList',ic('map')+'영지')+button('prayer',ic('pray')+'기도')+button('network',ic('book')+'소식'):button('continent',ic('map')+'세계')+button('home',ic('home')+'마을')+button('prayer',ic('pray')+'기도')+button('log',ic('book'))
+ $('tools').innerHTML=view?button('atlasList',ic('map')+'영지')+button('prayer',ic('pray')+'기도')+button('network',ic('book')+'소식')+button('affairs',ic('crown')+'정무'):button('continent',ic('map')+'세계')+button('home',ic('home')+'마을')+button('prayer',ic('pray')+'기도')+button('log',ic('book'))
  }
  $('crest').querySelector('strong').textContent=view?'웨일스 변경':villages[chosen];
  for(let [k,v] of (view?[['people',world.v.reduce((n,v)=>n+count(v),0)],['sales',world.roads.filter(r=>r.trip).length],['wars',world.roads.filter(r=>r.war).length+world.pending.length]]:[['people',pop()],['food',s.food],['coin',s.gold]]))$(k).lastElementChild.textContent=v;
@@ -2829,7 +3327,7 @@ const wide=(a,b,c='')=>'<button class="wide '+c+'" data-do="'+a+'">'+b+'</button
 function openPane(k,extra=''){
  panelName=k;$('pane').hidden=false;$('pane').scrollTop=0;
  let t='',name='',b=s.b;
- if(k==='atlasList'){
+ if(/^(affairs|sealed|agent[0-9]+|(?:rule|forces|spies)[0-6])$/.test(k)){[name,t]=legislature(k)}else if(k==='atlasList'){
  name='일곱 영지';
  t='<small>1380년 3월 개막 · 잉글랜드 서부와 웨일스의 경계</small><p>와이강과 세번강 하구에서 영감을 얻은 가상의 일곱 영지입니다. 영주와 수비대는 같은 문장을 쓰고 주민은 지역에 따라 다른 옷을 입습니다.</p>';
  for(const h of houses){
@@ -2839,7 +3337,7 @@ function openPane(k,extra=''){
  t+=wide('labels',atlasMode?'지도에 주민 수 표시':'지도에 특산물 재고 표시')+wide('network','교역과 전쟁 소식')+wide('new','새 세계 시작')
  }else if(k==='network'){
  name='변경 소식';
- t='<small>교역 '+world.trades+'회 · 동맹 체결 '+world.pacts+'회 · 전투 종료 '+world.fights+'회</small>';
+ t='<small>교역 '+world.trades+'회 · 동맹 체결 '+world.pacts+'회 · 전투 종료 '+world.fights+'회 · 회군 '+(world.standoffs||0)+'회</small>';
  t+='<p>'+esc(SIM.WX[st.wx.type].n)+' · 수레나 군대를 누르면 목적지로 이동합니다.</p>';
  for(const e of world.pending)t+=row(e.route.map(i=>villages[i]).join(' → '),'출정 준비　›','enter'+e.target);
  for(const r of world.roads.filter(r=>r.war||r.trip)){
@@ -2847,7 +3345,7 @@ function openPane(k,extra=''){
   const desc=r.war?z.reason+' · '+(s.t>=z.arrive?'교전 중':'행군 중'):items[z.g]+' '+z.n+' · '+Math.ceil(z.end-s.t)+'초';
   t+=row(heading,desc+'　›','enter'+z.b)
  }
- t+='<h3>동맹과 통치</h3>';
+ t+=wide('affairs','영지 정무 · 밀서와 판결')+'<h3>동맹과 통치</h3>';
  for(const bond of world.bonds)t+=row(villages[bond.a]+' · '+villages[bond.b],bond.married?'혼인 동맹':'방어 동맹');
  for(const v of world.v){
   const l=leader(v.i),top=SIM.top(st,l);
@@ -2861,6 +3359,7 @@ function openPane(k,extra=''){
  const h=houses[chosen],lord=houses[armsOf(chosen)];
  t='<small>'+h.en+'　·　'+estate().name+'　·　'+esc(s.weather)+'　·　평온 '+s.order+'</small>';
  t+='<div class="roll"><canvas width="354" height="152" data-plate="'+chosen+'"></canvas><span>'+lord.device+' 문장<small>'+h.dress+'</small><small>통치자 · 주민 · 수비대</small></span></div>';
+ t+=row('영지 정무','평의회 · 경비 · 첩보　›','rule'+chosen);
  t+='<p>'+h.story+'</p>';
  const ruler=leader(chosen);
  t+=row(esc(SIM.nm(ruler)),ruler.gen+'대 · '+ruler.age+'세'+(ruler.regent?' · 섭정':''));
@@ -2933,7 +3432,14 @@ function wire(){
  $('tools').innerHTML=button('home',ic('home')+'마을')+button('prayer',ic('pray')+'기도')+button('log',ic('book')+'연대기');
  $('tempo').innerHTML=button('minus',ic('minus'))+button('plus',ic('plus'))+'<i></i>'+button('speed','1×')+button('pause',ic('pause'));
  $('close').innerHTML=ic('close');$('return').innerHTML=ic('eye');$('return').onclick=()=>command('back');
- main.onclick=e=>{let b=e.target.closest('button');if(b&&b.id!=='return')command(b.dataset.do||b.id)}
+ // A tap on the map can open a sheet before Android sends its synthetic click.
+ let pressed;
+ main.addEventListener('pointerdown',e=>{pressed=e.target.closest('button')},true);
+ main.onclick=e=>{
+  const b=e.target.closest('button');
+  if(e.detail&&pressed!==b)return;
+  if(b&&b.id!=='return')command(b.dataset.do||b.id)
+ }
  gestures();
  window.onresize=resize;window.onpagehide=save;document.onvisibilitychange=()=>{save();now=performance.now()};window.onkeydown=e=>{if(e.key==='Escape'){if(panelName)hide();else if(!view)setView(true)}}
 }

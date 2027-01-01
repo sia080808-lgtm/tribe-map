@@ -13,3 +13,16 @@
 .roll small{display:block;font-size:.87em;line-height:1.4}
 #crest strong{letter-spacing:.06em;font-size:1.4em}
 @media(max-height:445px){#date{font-size:.94em}#crest strong{font-size:1.28em}}
+.benchTabs{display:flex;margin:.35em 0 .8em;border-bottom:1px solid #baae99;clear:both}
+.benchTabs button{flex:1;font-size:.96em;white-space:nowrap}
+.benchTabs .selected{box-shadow:inset 0 -2px #8a4428;color:#703720;font-weight:bold}
+.seats{display:flex;gap:4px;margin:.85em 0 .3em}
+.seats i{flex:1;height:.38em}
+.key{display:inline-block;width:.58em;height:.58em;margin-right:.55em;vertical-align:.08em}
+.party0{background:#382e25}.party1{background:#a05331}.party2{background:#94836c}
+#pane .row span{word-break:keep-all}
+#pane .row small{letter-spacing:0}
+#event{max-width:34%}
+@media(max-aspect-ratio:17/10){#event{max-width:30%}}
+#pane .protest{color:#873e29}
+#event{bottom:1.75%}

@@ -1,4 +1,4 @@
-const towns=[[768,481,772,603],[288,323,297,408],[875,220,873,295],[1384,285,1393,367],[1166,696,1115,802],[457,729,478,824],[216,523,213,620]];
+const towns=[[768,481,772,603],[288,323,297,408],[875,220,873,295],[1384,285,1393,367],[1166,696,1115,802],[457,729,468,799],[216,523,213,620]];
 const ways=[
  [[695,444],[600,423],[547,363],[447,355],[362,334]],
  [[729,422],[667,386],[695,328],[713,263],[779,241]],
@@ -48,6 +48,7 @@ function atlasRender(progress=0){
  c=ctx;c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle=paper;c.fillRect(0,0,w,h);
  c.translate(w/2,h/2);c.scale(sc*W/aw*z,sc*H/ah*z);c.translate(-(aw/2+(x-aw/2)*p),-(ah/2+(y-ah/2)*p));
  c.lineCap=c.lineJoin='round';drawLand();drawTravelers();
+ for(const agent of world.politics.agents)if(clock()<agent.arrive)inkAgent(agent,...agentPoint(agent),1.12);
  if(!bare&&p<.67)for(let i=0;i<7;i++)mapLabel(i);
 }
 function setView(map,i=chosen,animate=true){
@@ -73,6 +74,10 @@ function spotTap(x,y){
  return (r.trip||r.war)&&touchesJourney(r,u,v)
  });
  if(hot)return setView(false,(hot.trip||hot.war).b);
+ for(const z of world.politics.agents)if(clock()<z.arrive){
+  const [ax,ay]=agentPoint(z);
+  if(Math.hypot(u-ax,v-ay+19)<37)return openPane('agent'+z.id)
+ }
  let i=townAt(u,v,true);if(i>=0)setView(false,i)
 }
 function magnify(up,point=null){
