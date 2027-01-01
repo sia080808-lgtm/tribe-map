@@ -42,6 +42,7 @@
 - GPT 0.8.0 검토와 전쟁의 계책: [docs/REVIEW_0.8.0.md](docs/REVIEW_0.8.0.md)
 - 줌인하면 보이는 장면과 조짐, GPT에게 부탁한 것: [docs/SCENES.md](docs/SCENES.md)
 - GPT 0.10.0~0.13.0 검토(가족, 감독 카메라, 설치 파일): [docs/REVIEW_0.13.0.md](docs/REVIEW_0.13.0.md)
+- GPT 0.14.0~0.18.0 검토(일터 교대, 공성, 습격): [docs/REVIEW_0.18.0.md](docs/REVIEW_0.18.0.md), 줌인하면 나타나는 사람: [docs/FIX_0.18.0_SIGNS.md](docs/FIX_0.18.0_SIGNS.md)
 - 방치형 재미 설계: [docs/IDLE_DESIGN.md](docs/IDLE_DESIGN.md)
 - 필요한 그림 목록: [docs/GRAPHICS_REQUEST.md](docs/GRAPHICS_REQUEST.md)
 - 함께 일하는 규칙: [HANDOFF.md](HANDOFF.md)
