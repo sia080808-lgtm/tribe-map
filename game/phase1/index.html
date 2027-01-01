@@ -199,6 +199,23 @@ small{font-size:.82em;color:#695e51;line-height:1.65}
 .roomMember{display:flex;align-items:center;gap:.52em;border-bottom:1px solid var(--rule)}
 .roomMember canvas{width:2.46em;height:auto;flex-shrink:0}
 #main #pane .roomMember .row{border:0;min-height:3.45em}
+
+/* Keep the live page and time controls in view as a long household scrolls. */
+#main #pane.visiting h2{display:flex;align-items:center;justify-content:space-between;
+ gap:.5em;position:sticky;top:0;z-index:1;background:var(--sheet);font-size:1.2em;min-height:2.5em;
+ padding:0 0 .34em;white-space:nowrap;margin-right:2em}
+#main .roomClock{display:flex;align-items:center;gap:.42em;letter-spacing:0;font-size:.86em}
+#main .roomClock button{min-height:2.45em;min-width:2.45em;font-weight:bold}
+#main .roomClock #roomPause{border:1px solid var(--rule);border-radius:50%}
+#main #pane.visiting .engraving{top:4em;align-self:start;position:sticky}
+#roomLine{font-size:1.05em;color:var(--stroke);text-align:center;line-height:1.45;word-break:keep-all}
+#main #pane.visiting .engraving nav{gap:.24em;min-height:3.5em}
+#main #pane.visiting .engraving nav button{flex:none;padding:0 .4em;min-width:1.75em}
+#main #pane.visiting .roster{padding-top:0}
+#main.tiny .roomClock{gap:.15em}
+#main.tiny #pane.visiting h2{font-size:1.08em}
+#main #pane.visiting #roomPlate{max-height:calc(100vh - 11em)}
+@media (orientation:portrait){#main #pane.visiting #roomPlate{max-height:calc(100vw - 11em)}}
 </style><main id=main><canvas id=land></canvas><div id=hud><button id=crest title="게임 방법"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="20"/><path d="M16 16l32 32M48 16L16 48M32 1L37 27L60 32L37 37L32 63L27 37L4 32L27 27Z" fill="#fcf7ef"/><path d="M32 1L32 32L27 27Z M60 32L32 32L37 27Z M32 63V32L37 37Z M4 32H32L27 37Z" fill="currentColor"/><circle cx="32" cy="32" r="2.6" fill="#fcf7ef"/></svg><div><span class="regionName"></span><strong>웨일스 변경</strong></div></button>
 
 <div id=date></div><div id=stats></div><div id=tools></div><div id=event></div><div id=tempo></div>
@@ -2426,7 +2443,7 @@ function tick(){
  let d=Math.hypot(x-p.x,y-p.y),v=(p.job===15?10.4:p.job===8||p.job===7?9.4:p.job===5?7:8.1)+(p.id%5)*.4;
  if(d<=v){p.x=x;p.y=y;p.path.shift();if(p.path.length)continue;if(p.mission){p.station=true;continue}
  if(p.phase===2)complete(p);
- else{p.phase=1;p.until=p.job===7?s.ritual:p.job===10?s.feud:p.job===8&&s.raid?s.raid.at+21:s.t+(p.job===6?6:p.job===8?2.4:1.85)+random()*1.25}}
+ else{p.phase=1;if(p.job===15)p.homeSince=s.t;p.until=p.job===7?s.ritual:p.job===10?s.feud:p.job===8&&s.raid?s.raid.at+21:s.t+(p.job===6?6:p.job===8?2.4:1.85)+random()*1.25}}
  else{p.dir=x<p.x?-1:1;p.x+=(x-p.x)*v/d;p.y+=(y-p.y)*v/d}
  }
 }
@@ -3240,7 +3257,20 @@ function nightRand(){
  const n=world.dusk;n.seed=(Math.imul(n.seed,1664525)+1013904223)>>>0;
  return n.seed/4294967296
 }
-function sleeping(p){return p.job===15&&p.phase===1}
+// Finishing the walk home means being indoors. Supper and conversation
+// occupy the first part of that same rest shift, with no extra food charge.
+function returned(p){return p.job===15&&p.phase===1&&!p.mission}
+function restTime(p,t){
+ const hour=dayTime(t),start=t-hour;
+ const arrival=p.homeSince>=start?p.homeSince-start:25;
+ const bed=Math.min(34.35,Math.max(31.6,arrival+4.6))+(p.id%4)*.19;
+ return {arrival,bed,hour}
+}
+function sleeping(p){
+ if(!returned(p))return false;
+ const {bed,hour}=restTime(p,V(p.home).t);
+ return hour>=bed&&hour<36
+}
 function doorOf(v,p){
  const d=estates[v.i],base=p.house==='hall'?d.hall:d.sites[p.house];
  return offset(base,v.i===3?-22:-16,16)
@@ -3269,7 +3299,7 @@ function watchTick(p,a){
  if(p.mission)return false;
  if(p.job===15){
   if(s.raid||s.raidAt-s.t<6||a<19||a>=wakeAt(p)){assign(p);return true}
-  return sleeping(p)
+  return returned(p)
  }
  if(a>=21&&a<36&&p.job!==8&&a>=21+(p.id%7)*.37){
   if(p.phase===1&&p.until<=s.t&&[0,1,2,3,4,6,14].includes(p.job))return false;
@@ -3342,7 +3372,7 @@ function setAddress(v,p,key){
  p.house=key;
  if(p.job===15){
   const door=paths(estates[v.i]).snap(doorOf(v,p));
-  if(sleeping(p)){[p.x,p.y]=door;p.aim=door;p.path=[]}
+  if(returned(p)){[p.x,p.y]=door;p.aim=door;p.path=[]}
   else walkTo(p,door)
  }
 }
@@ -5463,10 +5493,11 @@ function twilight(map,visible){
   const d=estate(),i=chosen;
   for(const [key,[x,y]] of Object.entries(d.sites)){
    if(s.abandoned[key]||!s.b[key]||key[0]!=='h'||!visible(x,y,60,64))continue;
-   const n=Number(key.slice(1)),occupied=s.people.some(p=>sleeping(p)&&p.house===key);
-   if(!occupied&&n%2===0)continue;
+   const n=Number(key.slice(1)),family=s.people.filter(p=>p.house===key&&indoors(s,p));
+   if(!family.length)continue;
+   const sleepingHouse=family.every(p=>homeAct(s,p,t)==='sleep');
    const [dx,dy]=i===5?[12,-26]:i===3?[13,-14]:i===2?[23,-11]:[13,-12];
-   candle(x+dx,y+dy,31+sin(t*2+n)*2,5.7,5.6)
+   candle(x+dx,y+dy,sleepingHouse?13:31+sin(t*2+n)*2,sleepingHouse?2.8:5.7,sleepingHouse?3:5.6)
   }
   const hallLights=[[[0,-12],[-62,-43],[61,-43]],[[24,-22],[-63,-10],[88,-12]],[[24,-27],[-35,-27],[0,-15]],[[27,-27]],[[0,-124],[-44,-10]],[[21,-46]],[[0,-17],[-60,-39],[60,-39]]];
   if(visible(...d.hall,130,200))for(const pt of hallLights[i])candle(...offset(d.hall,...pt),i===4?67:35,6,10);
@@ -5783,8 +5814,7 @@ winter:'M16 1V31M3 8L29 24M3 24L29 8M11 4L16 9L21 4M11 28L16 23L21 28M3 14L9 12L
 })
 
 ;
-// Every drawing uses the existing paper and pen. The room view is a snapshot
-// of the paused world. Only the fire, hanging ornaments and poses use real time.
+// Shared pen strokes. Animated rooms use the same clock as the map.
 function dressResident(p,detail=false){
  civilian(p.home,p.id);
  if(!p.uid||ageOf(p)<12)return;
@@ -5886,10 +5916,11 @@ function localTrade(x,y,i){
  })
 }
 function indoors(v,p){
- return sleeping(p)||p.job===11&&ageOf(p,v.t)<5||(!p.mission&&p.job===9&&p.phase===1&&dist([p.x,p.y],doorOf(v,p))<54)
+ if(p.mission||p.station)return false;
+ return returned(p)||p.job===11&&ageOf(p,v.t)<5||p.job===9&&p.phase===1&&dist([p.x,p.y],doorOf(v,p))<54
 }
-function housePlate(key,t){
- const abandoned=s.abandoned[key],group=occupants(s,key),here=group.filter(p=>indoors(s,p));
+function housePlate(key,t,life){
+ const abandoned=s.abandoned[key],here=life.people;
  const size=capacities[key],loft=size>=6;
  const rise=[38,31,48,56,36,43,33][chosen];
  const eave=loft?85:108;
@@ -5915,25 +5946,19 @@ function housePlate(key,t){
   line([31,215,124,214,249,215,407,214],1.55)
  }
  if(abandoned){path('M32 112L89 204M30 195L90 120M254 100L278 125L264 140L298 176',2.4);return}
- if(loft){line([32,143,285,143,285,89],2.4);if(!darkAt(s.t)||!here.length){chamberBed(103,142);chamberBed(197,142);}line([263,148,232,204],2);line([275,148,244,205],2);for(let j=0;j<6;j++)line([259-j*5,155+j*9,271-j*5,155+j*9],1.2)}
- else{roomWindow(131,163,chosen===1||chosen===6);line([46,201,93,201],2);if(!darkAt(s.t)||!here.length)chamberBed(106,200)}
- roomWindow(298,161,false);hearthDrawing(363,206,t,!!here.length);
- if(!here.length||!darkAt(s.t))localTrade(60,206,chosen);
+ if(loft){
+  line([32,141,302,141,302,89],2.4);
+  line([286,142,263,205],2);line([298,142,275,205],2);
+  for(let j=0;j<7;j++)line([284-j*3,149+j*8,296-j*3,149+j*8],1.3)
+ }else roomWindow(116,149,chosen===1||chosen===6);
+ roomWindow(loft?333:299,146,false);
+ hearthDrawing(363,206,t,!!here.length&&!life.asleep);
  hangingShield(217,eave+3,chosen,t);
- for(const [j,p] of here.entries()){
-  const x=here.length===1?183:100+j*(210/(here.length-1));
-  if(darkAt(s.t)&&sleeping(p)){
-   local(71+j%4*62,loft&&j<4?141:203,.85,()=>{
-    chamberBed(0,0);dot(-19,-20,6,paper);path('M-25 -18Q-24 -32 -13 -20L-11 -15M-19 -20H-16',1.3)
-   })
-  }else likeness(p,x,201,.93,t,j>=here.length/2)
- }
- if(!darkAt(s.t)||!here.length)trestle(193,207,Math.min(3,group.length));
- if(size===2)path('M277 189Q297 207 317 189L313 203L282 204Z',1.85,paper);
+ drawHousehold(life,t,loft);
  for(const x of [20,417])tuft(x,207,1.3)
 }
-function hallPlate(t){
- const lord=leader(chosen),arm=armsOf(chosen),stone=[0,4,6].includes(chosen);
+function hallPlate(t,life){
+ const arm=armsOf(chosen),stone=[0,4,6].includes(chosen);
  path('M29 210L29 61H410V209ZM27 122L412 121M122 61V210M321 61V210',2.25,paper);
  if(stone){
   for(let j=0;j<11;j++)path('M'+(29+j*35)+' 61v-17h14v9h21v8',2,paper);
@@ -5942,28 +5967,373 @@ function hallPlate(t){
   path('M15 62L62 14L114 37L220 7L329 36L378 13L422 62L15 62ZM119 61L220 7L320 61M221 7V61M178 61L221 31L259 61',2,paper)
  }
  for(const x of [39,400])for(let j=0;j<10;j++)line([x-8,70+j*14,x+8,69+j*14],1.1);
- roomWindow(156,113,true);roomWindow(286,113,true);
- hangingShield(219,62,arm,t);chamberBed(80,120);
+ if(life.people.length)drawLodging(life,t);
+ else{
+  roomWindow(156,113,true);roomWindow(286,113,true);
+  hangingShield(219,62,arm,t);
+ }
+ if(life.court.phase==='sleep'&&life.court.present)restingBed(80,120,1,t,true);
+ else chamberBed(80,120);
  for(let j=0;j<3;j++)local(344+j*21,109,.69,()=>bladeSample((j+s.styles.blade)%4));
- path('M187 203L188 146H252V205ZM193 150L197 140H243L247 150',1.9,paper);
- if(lord.seat===chosen){
-  local(220,199,1.06,()=>lordFigure(arm,t));
-  if(lord.heir) local(276,205,lord.heir.age<18?.72:.9,()=>{c.scale(-1,1);civilianSample(chosen)})
- }else troop(223,198,false,false,1,t,arm,'watch');
- for(const [i,p] of occupants(s,'hall').filter(p=>indoors(s,p)).slice(0,2).entries())likeness(p,145+i*155,204,.83,t,!!i);
- trestle(218,207,2);localTrade(71,204,chosen);hearthDrawing(362,209,t,true);
+ localTrade(71,204,chosen);hearthDrawing(362,209,t,life.court.phase!=='sleep');
+ drawCourt(life.court,t,arm);
  line([10,211,154,210,320,212,428,211],2.1);
  path('M48 157L103 157M53 134V157H65V134ZM75 142V157H86V142ZM92 138V157H100V138Z',1.3,paper)
 }
-function paintRoom(t){
- const el=$('roomPlate');if(!el)return;
- sketch(el,()=>el.dataset.key==='hall'?hallPlate(t):housePlate(el.dataset.key,t))
+
+;
+// A live view, not another simulation. All cues derive from the current
+// village, return time and ballot. Reopening a room cannot restart a meal.
+function activeRoom(){
+ return panelName&&!$('pane').hidden?$('roomPlate'):null
+}
+function roomControls(){
+ return '<span class="roomClock"><small id="roomTime"></small><button id="roomTempo" aria-label="시간 배속"></button><button id="roomPause"></button></span>'
+}
+function homeAct(v,p,t){
+ const {hour,arrival,bed}=restTime(p,t);
+ if(!returned(p)){
+  if(ageOf(p,t)<5)return hour>=30&&hour<36?'sleep':'play';
+  return 'rest'
+ }
+ if(hour>=36)return 'rise';
+ if(hour>=bed)return 'sleep';
+ if(hour>=bed-.95)return 'bed';
+ if(hour-arrival<.85)return 'enter';
+ if(v.food>0&&hour<Math.max(28.8,arrival+2.7))return 'eat';
+ return 'talk'
+}
+function roomDuty(v,p,t){
+ const act=homeAct(v,p,t);
+ if(act==='talk'&&!v.people.some(q=>q!==p&&q.house===p.house&&indoors(v,q)&&['eat','talk','rest'].includes(homeAct(v,q,t))))return '쉬는 중';
+ return {enter:'막 귀가',sleep:'취침 중',bed:'잠자리 준비',eat:'식사 중',talk:'이야기 중',play:'놀이 중',rise:'기상',rest:'쉬는 중'}[act]
+}
+function atTable(a){return a==='eat'||a==='talk'||a==='rest'}
+function familyLine(f,t){
+ const {group,people,awake,voice}=f;
+ if(s.abandoned[f.key])return '오래 비어 지붕이 내려앉았어요.';
+ if(!group.length)return '새 식구를 기다리는 빈집이에요.';
+ if(!people.length){
+  const coming=group.find(p=>p.job===15);
+  if(coming)return SIM.josa(coming.name+'이(가) 집으로 돌아오고 있어요.');
+  if(s.raid)return '침입을 피해 식구들이 집을 비웠어요.';
+  return '모두 나갔어요. 해 질 무렵 돌아와요.'
+ }
+ if(f.asleep)return '식구들이 잠들었어요.';
+ if(people.some(a=>a.act==='rise'))return '아침을 맞아 일어났어요.';
+ if(people.some(a=>a.act==='enter'))return SIM.josa(people.find(a=>a.act==='enter').p.name+'이(가) 문을 열고 들어와요.');
+ if(!voice&&people.some(a=>a.act==='bed'))return '이부자리를 펴고 불을 줄여요.';
+ if(voice){
+  const who=voice.p;
+  const lines=s.hunger||!s.food?['곳간에 곡식이 얼마나 남았을까?','내일은 숲에 가 볼까?']:
+   s.raidAt-s.t<30?['오늘은 문을 꼭 잠그자.','다들 무사히 돌아와야 할 텐데.']:
+   s.build?['새 건물이 벌써 저만큼 올라갔어.','내일은 나도 일손을 보태야지.']:
+   group.some(p=>p.mission)?['먼 길 떠난 식구가 보고 싶어.','돌아오면 따뜻한 밥을 해 주자.']:
+   group.some(p=>ageOf(p,t)<12)?['우리 아이가 또 자랐어.','내일은 함께 산책할까?']:
+   [['싹이 났어. 밭에 가 볼래?','올봄엔 비가 잘 오면 좋겠다.'],['낮에 햇볕이 참 뜨겁더라.','내일은 일찍 나서자.'],['올해 이삭이 잘 여물었어.','수확이 끝나면 빵을 굽자.'],['장작을 더 들여놓을까?','벽난로 옆이 제일 따뜻하네.']][season()];
+  return who.name+'　“'+lines[(Math.floor(t/2.15)+s.i)%2]+'”'
+ }
+ if(awake.some(a=>a.act==='eat'))return s.food<pop()?'남은 음식을 조금씩 나눠 먹어요.':awake.length>1?'식구들이 함께 저녁을 먹어요.':'따뜻한 저녁을 먹고 있어요.';
+ if(people.some(a=>a.act==='play'))return '아이가 공을 굴리며 놀아요.';
+ return '집에서 잠시 쉬고 있어요.'
+}
+const dailyIssues={bread:'겨울 식량을 모을까요?',fair:'장터를 더 열까요?',watch:'밤에 경비를 늘릴까요?',levy:'병사를 더 훈련할까요?',tax:'세금을 더 걷을까요?',court:'마을의 다툼을 중재할까요?'};
+const approvedIssues={bread:'곡식을 더 모으기로 했어요.',fair:'장터를 더 열기로 했어요.',watch:'경비를 늘리기로 했어요.',levy:'병사를 훈련하기로 했어요.',tax:'세금을 더 걷기로 했어요.',court:'다툼을 중재하기로 했어요.'};
+function councilScene(t){
+ const q=s.council,ballot=q.ballot,age=ballot?t-ballot.t:Infinity;
+ const present=leader(chosen).seat===chosen,host=present?leader(chosen).regent?'섭정':houses[chosen].title:'성의 관리인';
+ const result=(phase,line,extra={})=>({phase,line,present,host,...extra});
+ if(ruins.has(s))return result('ruins','사람들이 성을 다시 세울 날을 기다려요.');
+ if(s.raid||s.raidAt>=t&&s.raidAt-t<6)return result('alarm','성문을 지킬 사람을 정하고 있어요.');
+ // Animate the actual nine-seat vote once it is in the ledger. Never vote here.
+ if(age>=0&&age<11.8){
+  const speaker=Math.max(0,Math.min(2,Math.floor((age-2)/1.6))),chair=estatesOfPower[chosen][speaker];
+  const detail={ballot,age,speaker};
+  if(age<2)return result('debate',dailyIssues[ballot.key],detail);
+  if(age<6.8)return result('debate',chair+'　“'+(ballot.votes[speaker]?'찬성합니다.':'반대합니다.')+'”',detail);
+  if(age<9.2)return result('vote','찬성하는 대표들이 손을 들어요.',detail);
+  const verdict=ballot.outcome==='시행'?approvedIssues[ballot.key]:ballot.outcome==='부결'?'이 안은 통과되지 않았어요.':'돈이 모자라 미뤘어요.';
+  return result('seal','찬성 '+ballot.yes+'명　'+verdict,detail)
+ }
+ const until=q.next*8-t;
+ if(until>0&&until<=4)return result('gather','세 모임의 대표들이 모여요.',{arrive:4-until});
+ if(q.cases.length&&!darkAt(t))return result('hearing',host+' 앞에서 양쪽의 말을 들어요.');
+ if(darkAt(t))return result('sleep',present?'성 안이 잠들고 보초가 지켜요.':'보초가 성 안을 순찰해요.');
+ if(q.alarm>st.t||conflict(chosen))return result('report','수비대가 성 밖의 소식을 전해요.');
+ if(dayTime(t)>=20)return result('meal','하루 일을 마치고 식탁에 앉아요.');
+ if(s.feud>t)return result('hearing','두 집안의 다툼을 풀고 있어요.');
+ if(dayTime(t)<10)return result('report','관리인이 마을 살림을 보고해요.');
+ return result('write','서기가 오늘의 일을 장부에 적어요.')
+}
+function roomLife(key,t){
+ const group=occupants(s,key);
+ const people=group.filter(p=>indoors(s,p)).map(p=>({p,slot:group.indexOf(p),act:homeAct(s,p,t)}));
+ const awake=people.filter(a=>atTable(a.act));
+ const voice=awake.length>=2&&awake.some(a=>a.act==='talk')?awake[Math.floor(t/2.15)%awake.length]:null;
+ const f={key,group,people,awake,voice,asleep:people.length>0&&people.every(a=>a.act==='sleep')};
+ if(key==='hall')f.court=councilScene(t);
+ f.line=f.court?.line||familyLine(f,t);
+ return f
+}
+function handTalk(t){
+ const gesture=sin(t*5)*.23;
+ local(6,-21,1,()=>{
+  c.rotate(gesture);
+  line([0,0,7,5,15,-2],2.1);dot(15,-2,1.55)
+ });
+ path('M11 -34l5 -3M12 -30l6 1',1.6)
+}
+function supperHand(t,i){
+ const f=(1-cos(t*4+i*2.2))*.5,bite=smooth(.16,.91,f);
+ const x=16-8*bite,y=-17-10*bite;
+ line([4,-17,10,-13-bite*4,x,y],2.1);
+ line([x+3,y+3,x-2,y-1],1.25);
+ dot(x-2,y-1,1.8)
+}
+function diningTable(x,y,span){
+ local(x,y,1,()=>{
+  const r=span/2;
+  line([-r+8,-17,-r+17,-1],2.5);line([r-8,-17,r-17,-1],2.5);
+  path('M-'+r+' -20L'+r+' -21v5L-'+r+' -15Z',1.9,paper);
+  for(const i of [-1,1])line([i*(r-20),-16,i*(r-5),-1],1.8)
+ })
+}
+function restingBed(x,y,z,t,full=false){
+ local(x,y,z,()=>{
+  chamberBed(0,0);
+  if(!full)return;
+  const breath=sin(t*2.15+x)*.7;
+  local(-17,-21+breath,1,()=>{
+   dot(0,0,6.4);dot(0,0,4.9,paper);line([1,-1,3,-1],1.25);
+   path('M-6 1Q-7 -9 2 -6L-2 -3Z',1,ink)
+  });
+  local(0,breath,1,()=>{
+   path('M-13 -15Q-11 -29 8 -24L25 -18L27 -9H-13Z',1.5,paper);
+   path('M-7 -23L-7 -11M-3 -23L-3 -11',1.15)
+  })
+ })
+}
+function atSupper(a,t,x,y,z,side,speaker){
+ const {p,act}=a;
+ local(x,y,z,()=>{
+  c.scale(side,1);
+  const child=ageOf(p)<18;
+  if(child){c.translate(0,-2);c.scale(.81,.81)}
+  path('M-11 -10L-12 0M-9 -9H9L13 0M-9 -14H10',2);
+  const nod=.04*sin(t*(speaker?6:3)+p.id);
+  c.rotate(nod+(speaker?.12:.04));
+  dressResident(p,true);
+  if(speaker)handTalk(t);
+  else if(act==='eat')supperHand(t,p.id);
+  else line([5,-19,12,-15,16,-19],2.15)
+ })
+}
+function walkingGuest(p,x,y,z,dir,t){
+ local(x,y,z,()=>{
+  c.scale(dir,1);
+  const step=sin(t*13+p.id);
+  for(const side of [-1,1])line([side*3,-9,side*(4+step*4),0,side*(4+step*4)+2,0],2);
+  c.translate(0,-Math.abs(step)*1.6);dressResident(p);line([6,-20,10+step*4,-13],2)
+ })
+}
+function drawHousehold(f,t,loft){
+ const large=f.group.length>4,n=Math.max(1,f.group.length),{people}=f;
+ const seat=j=>195+(j-(n-1)/2)*Math.min(56,213/Math.max(1,n-1));
+ const z=large?.8:loft?.9:1.26;
+ // Neighbours sharing just one end of a long table still face each other.
+ const face=a=>{
+  if(f.awake.length<2)return seat(a.slot)<195?1:-1;
+  const other=f.voice&&a!==f.voice?f.voice:f.awake[f.awake.indexOf(a)+1]||f.awake[f.awake.length-2];
+  return other.slot>a.slot?1:-1
+ };
+ // Fold the table back gradually as the first bedding is unrolled.
+ const fold=Math.max(0,...people.map(({p,act})=>{
+  if(act==='sleep'||act==='rise')return 1;
+  if(act!=='bed')return 0;
+  const {hour,bed}=restTime(p,t);
+  return smooth(bed-.95,bed-.35,hour)
+ }));
+ if(fold<1)local(0,0,1,()=>{c.globalAlpha*=1-fold;localTrade(61,205,chosen)});
+ if(loft||fold){
+  for(let i=0;i<n;i++){
+   const a=people.find(a=>a.slot===i),up=loft&&i<4;
+   if(!up&&!fold)continue;
+   c.save();if(!up)c.globalAlpha*=fold;
+   restingBed(77+(i%4)*65,up?140:206,.89,t,a?.act==='sleep');c.restore()
+  }
+ }else if(!people.length)chamberBed(112,205);
+ const tableY=205-fold*24;
+ for(const a of people){
+  const {p,slot:i,act}=a,x=seat(i),side=x<195?1:-1;
+  if(atTable(act))atSupper(a,t,x,tableY,z,face(a),f.voice===a);
+  else if(act==='play'){
+   const ball=sin(t*2.2+p.id);
+   likeness(p,99+ball*14,201,.9,t);
+   dot(123+ball*18,201-Math.abs(cos(t*2.2))*5,3.8);
+  }else if(act==='enter'){
+   const walk=smooth(0,.85,t-p.homeSince);
+   walkingGuest(p,tween(313,x,walk),203,z,-1,t)
+  }else if(act==='rise')likeness(p,x,179,z,t,side<0);
+  else if(act==='bed'){
+   const {bed,hour}=restTime(p,t),q=smooth(bed-.95,bed,hour),up=loft&&i<4;
+   const bx=77+(i%4)*65;
+   if(up){
+    // The loft is only accessible by the ladder on the right.
+    const climb=smooth(.3,.62,q),cross=smooth(.62,1,q);
+    const xx=tween(tween(x,269,smooth(0,.3,q))+22*climb,bx,cross);
+    walkingGuest(p,xx,tween(tableY,140,climb),z,q<.62?1:-1,t)
+   }else walkingGuest(p,tween(x,bx,q),tween(tableY,203,q),z,Math.sign(bx-x)||1,t)
+  }
+ }
+ if(fold<1||f.awake.length){
+  diningTable(195,tableY,Math.min(243,Math.max(92,seat(n-1)-seat(0)+45)));
+  for(const a of f.awake)if(a.act==='eat'){
+   const x=seat(a.slot);
+   local(x+face(a)*(large?10:18),tableY-21,large?.7:1.05,()=>path('M-8 -4Q0 5 8 -4ZM-3 -7q-3 -4 0 -7',1.2,paper))
+  }
+ }
+}
+function drawLodging(f,t){
+ for(const [j,a] of f.people.entries()){
+  const x=147+(j%4)*48,y=j<4?89:120;
+  if(a.act==='sleep')restingBed(x,y,.65,t,true);
+  else atSupper(a,t,x,y,.57,j%4<2?1:-1,a===f.voice)
+ }
+}
+
+// Each councillor represents a bench. The tally comes from all nine seats.
+function delegate(x,party,t,stance,dir){
+ local(x,201,1,()=>{
+  c.scale(dir,1);c.rotate(.032*sin(t*3+party));
+  line([-5,-9,-5,0,0,0,4,-9,5,0],2.2);
+  if(party===2){
+   path('M-9 -26H8L9 -8H-9Z',2,paper);helm(armsOf(chosen),paper,ink);
+   path('M-8 -22L8 -13',2.2)
+  }else{
+   civilian(chosen,party);
+   if(party===0)path('M-12 -32L-6 -43L6 -41L11 -33L0 -31Z',1.8,ink);
+   else path('M-8 -22L-5 -6L8 -7L7 -22Z',1.8,paper)
+  }
+  if(stance==='speak')handTalk(t);
+  else if(stance==='yes'){
+   line([5,-17,13,-25,14,-43],2.6);dot(14,-44,2.3);
+   path('M11 -44L10 -48M14 -45L14 -50M16 -44L18 -48',1.6)
+  }else if(stance==='no')path('M-10 -20L3 -13L11 -20M-10 -17L6 -20',2.3);
+  else if(stance==='eat')supperHand(t,party);
+  else if(stance==='write'){
+   local(12+sin(t*7)*3,-17,1,()=>{
+    path('M0 0L10 -21Q19 -29 14 -15L5 -9M8 -15L13 -20',1.35,paper);
+    line([-6,-4,3,-4],2)
+   })
+  }else line([6,-20,11,-15,14,-19],2)
+ })
+}
+function drawCourt(scene,t,arm){
+ const {phase,age,ballot,present}=scene;
+ const seated=present&&!leader(chosen).regent;
+ const assembly=['gather','debate','vote','seal','hearing','alarm'].includes(phase);
+ if(phase==='ruins'){
+  path('M130 209L158 176L185 207M158 176L225 207M277 205L306 169',2.1);return
+ }
+ path('M201 203L202 149H237V205ZM204 150L208 142H233L237 150',1.65,paper);
+ if(phase==='sleep'){
+  const x=220+65*sin(t*1.1);
+  local(x,207,.97,()=>{if(cos(t*1.1)<0)c.scale(-1,1);troop(0,0,false,false,0,t*8,arm)});
+  trestle(221,209,0);return
+ }
+ local(218,201,1.02,()=>{
+  const talking=phase==='debate'&&age<2||phase==='alarm';
+  c.rotate(talking?.07*sin(t*5):.017*sin(t*2));
+  if(seated)lordFigure(arm,t);else civilianSample(chosen);
+  if(talking)path('M15 -40l6 -4M17 -36l6 1',1.8);
+  if(phase==='seal'){
+   const press=smooth(9.2,10,age)-smooth(10.6,11,age);
+   local(16,-26+press*11,1,()=>path('M-3 0V-8H3V0L6 3H-6Z',1.6,ink))
+  }
+ });
+ if(assembly){
+  const pos=[146,178,284];
+  for(let j=0;j<3;j++){
+   const side=j===2?-1:1,x=pos[j];
+   const entry=phase==='gather'?smooth(.35*j,2.3+j*.35,scene.arrive):1;
+   const stance=phase==='vote'&&age>=6.8+j*.33?(ballot.votes[j]?'yes':'no'):
+    phase==='debate'&&age>=2&&scene.speaker===j||phase==='hearing'&&j===Math.floor(t/1.55)%3?'speak':
+    phase==='alarm'&&j===2?'speak':'listen';
+   local(0,0,1,()=>{c.globalAlpha*=entry;delegate(x-side*13*(1-entry),j,t,stance,side)})
+  }
+ }else{
+  delegate(163,1,t,phase==='write'?'write':phase==='meal'?'eat':'speak',1);
+  if(phase==='report')delegate(279,2,t,'listen',-1);
+  else if(present&&leader(chosen).heir)local(277,203,leader(chosen).heir.age<18?.71:.93,()=>{c.scale(-1,1);civilianSample(chosen)})
+ }
+ diningTable(219,207,172);
+ if(phase==='meal'){
+  for(const x of [172,225,266])local(x,185,1,()=>path('M-8 -5Q0 5 8 -5Z',1.6,paper))
+ }else{
+  local(phase==='write'?183:231,183,1,()=>{
+   path('M-16 -6L14 -7L19 2H-19Z',1.35,paper);
+   path('M-8 -4H5M-10 -1H0',1);
+   if(phase==='seal'&&age>10)dot(6,-2,2.25,verm)
+  })
+ }
+}
+function roomText(el,value){if(el.textContent!==value)el.textContent=value}
+function flipRoom(dir){
+ const key=activeRoom()?.dataset.key;
+ if(!key)return;
+ const keys=['hall',...homeKeys(s)];
+ openPane('room',keys[(keys.indexOf(key)+dir+keys.length)%keys.length])
+}
+function roomMemberArt(){
+ for(const entry of $('content').querySelectorAll('[data-resident]')){
+  const p=s.people.find(p=>p.id===Number(entry.dataset.resident));
+  if(p)sketch(entry,()=>likeness(p,19,47,.94,0))
+ }
+}
+function updateRoomList(el,life,t){
+ const l=leader(chosen);
+ const signature=[s.styles.wave,s.lodging,s.abandoned[life.key],...life.group.map(p=>p.uid+'/'+p.id+'/'+ageOf(p)),holder(chosen),l.gen,l.seat,Math.floor(l.age),Math.floor(l.heir?.age)].join('|');
+ if(el.members!==signature){
+  // Do not replace an active touch target just as a birth or departure occurs.
+  if(director.held.size&&el.members)return;
+  el.members=signature;
+  $('roomList').innerHTML=roomRoster(life.key);
+  roomMemberArt()
+ }
+ for(const p of life.group){
+  const label=$('duty'+p.id);
+  if(label)roomText(label,indoors(s,p)?roomDuty(s,p,t):duty(p))
+ }
+ if(life.court){
+  const q=s.council;
+  const msg=life.court.phase==='alarm'?'긴급 회의':life.court.phase==='hearing'?'분쟁 중재':
+   life.court.phase==='gather'?'회의 준비':life.court.phase==='debate'?'의견 나누기':
+   life.court.phase==='vote'?'표결 중':life.court.phase==='seal'?'결정 기록':
+   life.court.phase==='ruins'?'휴회 중':'다음 회의까지 '+Math.max(1,q.next-st.t)+'개월';
+  roomText($('agenda'),msg)
+ }
+}
+function refreshRoom(el,force=false){
+ const t=clock()+acc,key=el.dataset.key;
+ if(!force&&el.lastTime===t)return;
+ el.lastTime=t;
+ const life=roomLife(key,t);
+ main.classList.toggle('moonlit',darkness(t)>.78);
+ roomText($('roomTime'),date(clock()).split(' · ')[0]+' · '+hourName(t));
+ roomText($('roomTempo'),speed+'×');
+ if($('roomPause').dataset.paused!==String(paused)){
+  $('roomPause').dataset.paused=String(paused);
+  $('roomPause').innerHTML=ic(paused?'play':'pause');
+  $('roomPause').setAttribute('aria-label',paused?'계속하기':'일시 정지')
+ }
+ roomText($('roomLine'),life.line);
+ updateRoomList(el,life,t);
+ sketch(el,()=>key==='hall'?hallPlate(t,life):housePlate(key,t,life))
 }
 
 ;
-// The open book pauses the world like the existing village sheets.
 function registerRow(p){
- return row(esc(p.name)+' <small>'+p.sex+' · '+ageOf(p)+'세</small>',(indoors(s,p)?'집 안':duty(p))+'　›','bio'+p.id)
+ return row(esc(p.name)+' <small>'+p.sex+' · '+ageOf(p)+'세</small>','<span id="duty'+p.id+'">'+duty(p)+'</span>　›','bio'+p.id)
 }
 function kinRow(label,id){
  if(!id)return '';
@@ -5974,17 +6344,16 @@ function kinRow(label,id){
  return row(label,esc((p||away).name)+(p?'　›':' · '+away.reason),p?'bio'+p.id:'')
 }
 function roomShelf(key){
- const hall=key==='hall',family=occupants(s,key),inside=family.filter(p=>indoors(s,p));
+ const left='<canvas id="roomPlate" width="880" height="448" data-key="'+key+'"></canvas>'+
+  '<nav><button data-do="previousRoom" aria-label="이전 집">‹</button><span id="roomLine"></span><button data-do="nextRoom" aria-label="다음 집">›</button></nav>';
+ return [key==='hall'?villages[chosen]+' · '+estate().name:homeName(key),bookSpread(left,'<div id="roomList"></div>')]
+}
+function roomRoster(key){
+ const hall=key==='hall',family=occupants(s,key);
  const chief=leader(chosen),present=chief.seat===chosen;
- const rooms=['hall',...homeKeys(s)],at=rooms.indexOf(key);
- const step=delta=>'room'+rooms[(at+delta+rooms.length)%rooms.length];
- const caption=hall?(present?'영주의 자리 · 침실 · 무기고':'수비대의 자리 · 침실 · 무기고'):
-  s.abandoned[key]?'오래 비어 지붕이 무너졌다.':!family.length?'새 주인을 기다리는 빈집':inside.length?'집 안에 '+inside.length+'명 · 밖에 '+(family.length-inside.length)+'명':'지금은 모두 외출 중이에요.';
- let left='<canvas id="roomPlate" width="880" height="448" data-key="'+key+'"></canvas>'+
-  '<nav><button data-do="'+step(-1)+'" aria-label="이전 집">‹</button><span>'+caption+'</span><button data-do="'+step(1)+'" aria-label="다음 집">›</button></nav>';
  let right='';
  if(hall){
-  right='<h3>'+(present?'이 성의 주인':'이곳을 다스리는 가문')+'</h3>'+
+  right='<h3>평의회 · <span id="agenda"></span></h3>'+row('세 모임이 아홉 표를 나눠 가져요.','기록　›','rule'+chosen)+'<h3>'+(present?'이 성의 주인':'이곳을 다스리는 가문')+'</h3>'+
    row(esc(SIM.nm(chief)),chief.gen+'대 · '+Math.floor(chief.age)+'세')+
    (chief.heir?row('후계자',Math.floor(chief.heir.age)+'세'):row('후계자','아직 정해지지 않음'))+
    row('마을 살림','정무와 시설　›','home')+
@@ -5997,7 +6366,7 @@ function roomShelf(key){
   if(family.length)right+='<small>이름을 누르면 가족과 살아온 이야기가 보여요.</small>'
  }
  right+=row('마을 사람들','전체 보기　›','folks')+row('옷과 장신구','이곳의 유행　›','fashion');
- return [hall?villages[chosen]+' · '+estate().name:homeName(key),bookSpread(left,right)]
+ return right
 }
 function bookSpread(left,right){
  return '<section class="spread"><div class="engraving">'+left+'</div><div class="roster">'+right+'</div></section>'
@@ -6047,10 +6416,8 @@ function fashionPage(){
  return [villages[chosen]+' · 옷과 장신구',bookSpread(left,right)]
 }
 function paintRegister(){
- for(const entry of $('content').querySelectorAll('[data-resident]')){
-  const p=s.people.find(p=>p.id===Number(entry.dataset.resident));
-  sketch(entry,()=>likeness(p,19,47,.94,0))
- }
+ const plate=activeRoom();
+ if(plate){refreshRoom(plate,true);return}
  const el=$('portrait');
  if(el)wardrobe(el,s.people.find(p=>p.id===+el.dataset.id));
  if($('stylesPlate'))sketch($('stylesPlate'),()=>{
@@ -6062,7 +6429,7 @@ function paintRegister(){
   local(283,106,1.46,()=>bladeSample(s.styles.blade));
   hangingShield(115,18,chosen,0)
  });
- paintRoom(performance.now()/1000)
+
 }
 
 ;
@@ -6087,8 +6454,8 @@ function date(t){
 }
 const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 function notice(x){flash=x;flashUntil=performance.now()+3200;hud()}
-function hide(){readingPane('');panelName='';$('pane').hidden=true;focus=-1;save();hud();render()}
-function duty(p){return sleeping(p)?'취침 중':indoors(s,p)?'집 안':p.job===8&&darkAt(clock())?'야간 순찰':jobs[p.job]}
+function hide(){readingPane('');director.last=performance.now();panelName='';$('pane').hidden=true;focus=-1;save();hud();render()}
+function duty(p){return indoors(s,p)?roomDuty(s,p,s.t):p.job===8&&darkAt(clock())?'야간 순찰':jobs[p.job]}
 function hud(){
  lightHUD();
  let scope=view?'atlas':'town';
@@ -6111,11 +6478,11 @@ function hud(){
  
  for(let [k,v] of (view?[['people',world.v.reduce((n,v)=>n+count(v),0)],['sales',world.roads.filter(r=>r.trip).length],['wars',world.roads.filter(r=>r.war).length+world.pending.length]]:[['people',pop()],['food',s.food],['coin',s.gold]]))$(k).lastElementChild.textContent=v;
  $('prayer').className=(view?world.v.some(v=>v.pray):s.pray)?'mark':'';
- $('speed').textContent=speed+'×';$('pause').innerHTML=ic((paused||panelName)?'play':'pause');
+ $('speed').textContent=speed+'×';$('pause').innerHTML=ic((paused||panelName&&!activeRoom())?'play':'pause');
  let detail=focus>=0?s.people.find(p=>p.id===focus):null;
  let war=conflict(chosen)?.war;
  let latest=world.news.find(o=>o.major&&clock()-o.t<7)||world.news.find(o=>o.kind!=='교역'&&clock()-o.t<7)||world.news[0];
- let msg=detail?detail.name+' · '+duty(detail)+'　'+(sleeping(detail)?'집 안':detail.mission?villages[world.roads[detail.route].war?.b??partner(world.roads[detail.route],chosen)]+' 방면':detail.phase===2?'돌아오는 길':detail.phase===1?'일하는 중':'이동 중'):performance.now()<flashUntil?flash:view?(latest?.text||'수레나 군대를 누르면 목적지로 이동합니다.'):s.raid?villages[s.raid.from]+' · '+(tactics[s.raid.plan?.a]||'침공')+'　수비 '+defense()+' / 공격 '+s.raid.size:war?villages[war.a]+' 군대 · '+campaignLabel(war):s.log[0]?.text;
+ let msg=detail?detail.name+' · '+duty(detail)+'　'+(indoors(s,detail)?'집 안':detail.mission?villages[world.roads[detail.route].war?.b??partner(world.roads[detail.route],chosen)]+' 방면':detail.phase===2?'돌아오는 길':detail.phase===1?'일하는 중':'이동 중'):performance.now()<flashUntil?flash:view?(latest?.text||'수레나 군대를 누르면 목적지로 이동합니다.'):s.raid?villages[s.raid.from]+' · '+(tactics[s.raid.plan?.a]||'침공')+'　수비 '+defense()+' / 공격 '+s.raid.size:war?villages[war.a]+' 군대 · '+campaignLabel(war):s.log[0]?.text;
  if(!$('latest'))$('event').innerHTML=button('latest','');$('latest').textContent=msg
 }
 function row(a,b,act=''){return '<'+(act?'button data-do="'+act+'"':'div')+' class=row><span>'+a+'</span><span>'+b+'</span></'+(act?'button':'div')+'>'}
@@ -6216,7 +6583,9 @@ function openPane(k,extra=''){
  t+=s.log.filter(e=>['예배','응답'].includes(e.kind)).slice(0,8).map(e=>'<div class=log><small>'+date(e.t)+'</small>'+esc(e.text)+'</div>').join('')
  }else if(k==='new'){name='새 세계 시작';t='<p>현재 일곱 마을의 주민과 연대기가 모두 사라집니다. 처음부터 시작할까요?</p>'+wide('reset','새로 시작','dark')+wide('home','돌아가기')}
  else if(k==='place'){name=extra==='farm'?'밀밭':extra==='bridge'?estate().entrance:buildings[extra][0];t='<p>'+(extra==='farm'?'봄과 여름에 씨를 뿌리고 가을에 거둡니다. 밭의 이삭 '+s.crops+' · 올해 수확 '+s.harvest:extra==='bridge'?'교역 수레와 원정대가 드나드는 길목입니다. 침입자가 보이면 주민들이 이곳에 모입니다. 방어 성공 '+s.def+'회.':extra[0]==='h'?'한 집에 네 명이 삽니다. 봄에는 아기가 태어나고 가을에는 새 주민을 맞습니다.':effects[extra])+'</p>'+wide('home','마을 살펴보기')}
- $('content').innerHTML='<h2>'+name+'</h2>'+t;
+ const visiting=k==='room'||k==='home'&&extra==='hall';
+ $('pane').classList.toggle('visiting',visiting);
+ $('content').innerHTML='<h2>'+name+(visiting?roomControls():'')+'</h2>'+t;
  paintRegister();
  for(const el of $('content').querySelectorAll('[data-plate]'))insigniaCanvas(el,Number(el.dataset.plate));
  hud();render()
@@ -6240,12 +6609,23 @@ function tap(x,y){
  focus=-1;zoom=1;bound();hud()
 }
 function command(k){
+ if(k==='nextRoom'||k==='previousRoom')return flipRoom(k==='nextRoom'?1:-1);
+ if(k==='roomPause'||k==='roomTempo'){
+  if(k==='roomPause'){paused=!paused;save()}
+  else speed=speed===1?3:speed===3?8:1;
+  const plate=activeRoom();if(plate)refreshRoom(plate,true);
+  return
+ }
  if(k.startsWith('relative')){
   const [i,id]=k.slice(8).split('-').map(Number);
   setView(false,i,false);return openPane('bio',s.people.find(p=>p.id===id))
  }
  if(k.startsWith('room'))return openPane('room',k.slice(4));
- if(k.startsWith('bio'))return openPane('bio',s.people.find(p=>p.id===+k.slice(3)));
+ if(k.startsWith('bio')){
+  const person=s.people.find(p=>p.id===+k.slice(3));
+  if(person)openPane('bio',person);
+  return
+ }
  if(k==='directorOff'||k==='directorToggle'){
   setDirectorEnabled(k!=='directorOff'&&!director.enabled);
   if(panelName)hide();
@@ -6293,12 +6673,17 @@ function wire(){
 function loop(t){
  let elapsed=Math.min(.25,(t-now)/1000);if(elapsed<(view?.029:.039)){requestAnimationFrame(loop);return}
  now=t;let prev=s.t;
- if(!paused&&!panelName&&!document.hidden){
+ const room=activeRoom();
+ if(!paused&&(!panelName||room)&&!document.hidden){
  acc+=elapsed*speed;while(acc>=.1){animateTick();acc-=.1}
  if(t-lastSave>4200)save();
  }
- if(panelName&&$('roomPlate'))paintRoom(t/1000);
- if(focus>=0)follow();
+ if(room){
+  director.last=t;
+  if(!document.hidden)refreshRoom(room);
+  requestAnimationFrame(loop);return
+ }
+ if(!panelName&&focus>=0)follow();
  directorUpdate(t);
  if(Math.floor(prev*2)!==Math.floor(s.t*2)||main.classList.contains('moonlit')!==(darkness(clock()+acc)>.78))hud()
  if(!panelName||trans||t<500)render();

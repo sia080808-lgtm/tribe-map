@@ -41,10 +41,11 @@ function twilight(map,visible){
   const d=estate(),i=chosen;
   for(const [key,[x,y]] of Object.entries(d.sites)){
    if(s.abandoned[key]||!s.b[key]||key[0]!=='h'||!visible(x,y,60,64))continue;
-   const n=Number(key.slice(1)),occupied=s.people.some(p=>sleeping(p)&&p.house===key);
-   if(!occupied&&n%2===0)continue;
+   const n=Number(key.slice(1)),family=s.people.filter(p=>p.house===key&&indoors(s,p));
+   if(!family.length)continue;
+   const sleepingHouse=family.every(p=>homeAct(s,p,t)==='sleep');
    const [dx,dy]=i===5?[12,-26]:i===3?[13,-14]:i===2?[23,-11]:[13,-12];
-   candle(x+dx,y+dy,31+sin(t*2+n)*2,5.7,5.6)
+   candle(x+dx,y+dy,sleepingHouse?13:31+sin(t*2+n)*2,sleepingHouse?2.8:5.7,sleepingHouse?3:5.6)
   }
   const hallLights=[[[0,-12],[-62,-43],[61,-43]],[[24,-22],[-63,-10],[88,-12]],[[24,-27],[-35,-27],[0,-15]],[[27,-27]],[[0,-124],[-44,-10]],[[21,-46]],[[0,-17],[-60,-39],[60,-39]]];
   if(visible(...d.hall,130,200))for(const pt of hallLights[i])candle(...offset(d.hall,...pt),i===4?67:35,6,10);

@@ -1,5 +1,4 @@
-// Every drawing uses the existing paper and pen. The room view is a snapshot
-// of the paused world. Only the fire, hanging ornaments and poses use real time.
+// Shared pen strokes. Animated rooms use the same clock as the map.
 function dressResident(p,detail=false){
  civilian(p.home,p.id);
  if(!p.uid||ageOf(p)<12)return;
@@ -101,10 +100,11 @@ function localTrade(x,y,i){
  })
 }
 function indoors(v,p){
- return sleeping(p)||p.job===11&&ageOf(p,v.t)<5||(!p.mission&&p.job===9&&p.phase===1&&dist([p.x,p.y],doorOf(v,p))<54)
+ if(p.mission||p.station)return false;
+ return returned(p)||p.job===11&&ageOf(p,v.t)<5||p.job===9&&p.phase===1&&dist([p.x,p.y],doorOf(v,p))<54
 }
-function housePlate(key,t){
- const abandoned=s.abandoned[key],group=occupants(s,key),here=group.filter(p=>indoors(s,p));
+function housePlate(key,t,life){
+ const abandoned=s.abandoned[key],here=life.people;
  const size=capacities[key],loft=size>=6;
  const rise=[38,31,48,56,36,43,33][chosen];
  const eave=loft?85:108;
@@ -130,25 +130,19 @@ function housePlate(key,t){
   line([31,215,124,214,249,215,407,214],1.55)
  }
  if(abandoned){path('M32 112L89 204M30 195L90 120M254 100L278 125L264 140L298 176',2.4);return}
- if(loft){line([32,143,285,143,285,89],2.4);if(!darkAt(s.t)||!here.length){chamberBed(103,142);chamberBed(197,142);}line([263,148,232,204],2);line([275,148,244,205],2);for(let j=0;j<6;j++)line([259-j*5,155+j*9,271-j*5,155+j*9],1.2)}
- else{roomWindow(131,163,chosen===1||chosen===6);line([46,201,93,201],2);if(!darkAt(s.t)||!here.length)chamberBed(106,200)}
- roomWindow(298,161,false);hearthDrawing(363,206,t,!!here.length);
- if(!here.length||!darkAt(s.t))localTrade(60,206,chosen);
+ if(loft){
+  line([32,141,302,141,302,89],2.4);
+  line([286,142,263,205],2);line([298,142,275,205],2);
+  for(let j=0;j<7;j++)line([284-j*3,149+j*8,296-j*3,149+j*8],1.3)
+ }else roomWindow(116,149,chosen===1||chosen===6);
+ roomWindow(loft?333:299,146,false);
+ hearthDrawing(363,206,t,!!here.length&&!life.asleep);
  hangingShield(217,eave+3,chosen,t);
- for(const [j,p] of here.entries()){
-  const x=here.length===1?183:100+j*(210/(here.length-1));
-  if(darkAt(s.t)&&sleeping(p)){
-   local(71+j%4*62,loft&&j<4?141:203,.85,()=>{
-    chamberBed(0,0);dot(-19,-20,6,paper);path('M-25 -18Q-24 -32 -13 -20L-11 -15M-19 -20H-16',1.3)
-   })
-  }else likeness(p,x,201,.93,t,j>=here.length/2)
- }
- if(!darkAt(s.t)||!here.length)trestle(193,207,Math.min(3,group.length));
- if(size===2)path('M277 189Q297 207 317 189L313 203L282 204Z',1.85,paper);
+ drawHousehold(life,t,loft);
  for(const x of [20,417])tuft(x,207,1.3)
 }
-function hallPlate(t){
- const lord=leader(chosen),arm=armsOf(chosen),stone=[0,4,6].includes(chosen);
+function hallPlate(t,life){
+ const arm=armsOf(chosen),stone=[0,4,6].includes(chosen);
  path('M29 210L29 61H410V209ZM27 122L412 121M122 61V210M321 61V210',2.25,paper);
  if(stone){
   for(let j=0;j<11;j++)path('M'+(29+j*35)+' 61v-17h14v9h21v8',2,paper);
@@ -157,20 +151,16 @@ function hallPlate(t){
   path('M15 62L62 14L114 37L220 7L329 36L378 13L422 62L15 62ZM119 61L220 7L320 61M221 7V61M178 61L221 31L259 61',2,paper)
  }
  for(const x of [39,400])for(let j=0;j<10;j++)line([x-8,70+j*14,x+8,69+j*14],1.1);
- roomWindow(156,113,true);roomWindow(286,113,true);
- hangingShield(219,62,arm,t);chamberBed(80,120);
+ if(life.people.length)drawLodging(life,t);
+ else{
+  roomWindow(156,113,true);roomWindow(286,113,true);
+  hangingShield(219,62,arm,t);
+ }
+ if(life.court.phase==='sleep'&&life.court.present)restingBed(80,120,1,t,true);
+ else chamberBed(80,120);
  for(let j=0;j<3;j++)local(344+j*21,109,.69,()=>bladeSample((j+s.styles.blade)%4));
- path('M187 203L188 146H252V205ZM193 150L197 140H243L247 150',1.9,paper);
- if(lord.seat===chosen){
-  local(220,199,1.06,()=>lordFigure(arm,t));
-  if(lord.heir) local(276,205,lord.heir.age<18?.72:.9,()=>{c.scale(-1,1);civilianSample(chosen)})
- }else troop(223,198,false,false,1,t,arm,'watch');
- for(const [i,p] of occupants(s,'hall').filter(p=>indoors(s,p)).slice(0,2).entries())likeness(p,145+i*155,204,.83,t,!!i);
- trestle(218,207,2);localTrade(71,204,chosen);hearthDrawing(362,209,t,true);
+ localTrade(71,204,chosen);hearthDrawing(362,209,t,life.court.phase!=='sleep');
+ drawCourt(life.court,t,arm);
  line([10,211,154,210,320,212,428,211],2.1);
  path('M48 157L103 157M53 134V157H65V134ZM75 142V157H86V142ZM92 138V157H100V138Z',1.3,paper)
-}
-function paintRoom(t){
- const el=$('roomPlate');if(!el)return;
- sketch(el,()=>el.dataset.key==='hall'?hallPlate(t):housePlate(el.dataset.key,t))
 }

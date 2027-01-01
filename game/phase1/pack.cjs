@@ -6,7 +6,7 @@ const engine = ['data','core','economy','politics','war','ai','view'];
 const sources = [
   ...engine.map(name => '../../sim/' + name + '.js'),
   'js/marches.js','js/estates.js','js/recovery.js','js/campaign.js','js/life.js','js/realm.js','js/events.js','js/diplomacy.js','js/council.js','js/intrigue.js','js/watch.js','js/families.js',
-  'js/region.js','js/scenes.js','js/scene-actors.js','js/ink-scenes.js','js/director.js','js/livery.js','js/atlas.js','js/art.js','js/brush.js','js/motion.js','js/combat.js','js/margins.js','js/ramparts.js','js/lanterns.js','js/land.js','js/chancery.js','../js/icons.js','js/interiors.js','js/register.js','js/ui.js'
+  'js/region.js','js/scenes.js','js/scene-actors.js','js/ink-scenes.js','js/director.js','js/livery.js','js/atlas.js','js/art.js','js/brush.js','js/motion.js','js/combat.js','js/margins.js','js/ramparts.js','js/lanterns.js','js/land.js','js/chancery.js','../js/icons.js','js/interiors.js','js/domestic.js','js/register.js','js/ui.js'
 ];
 if (require.main === module) {
   const html = read('../page.tpl')

@@ -34,7 +34,20 @@ function nightRand(){
  const n=world.dusk;n.seed=(Math.imul(n.seed,1664525)+1013904223)>>>0;
  return n.seed/4294967296
 }
-function sleeping(p){return p.job===15&&p.phase===1}
+// Finishing the walk home means being indoors. Supper and conversation
+// occupy the first part of that same rest shift, with no extra food charge.
+function returned(p){return p.job===15&&p.phase===1&&!p.mission}
+function restTime(p,t){
+ const hour=dayTime(t),start=t-hour;
+ const arrival=p.homeSince>=start?p.homeSince-start:25;
+ const bed=Math.min(34.35,Math.max(31.6,arrival+4.6))+(p.id%4)*.19;
+ return {arrival,bed,hour}
+}
+function sleeping(p){
+ if(!returned(p))return false;
+ const {bed,hour}=restTime(p,V(p.home).t);
+ return hour>=bed&&hour<36
+}
 function doorOf(v,p){
  const d=estates[v.i],base=p.house==='hall'?d.hall:d.sites[p.house];
  return offset(base,v.i===3?-22:-16,16)
@@ -63,7 +76,7 @@ function watchTick(p,a){
  if(p.mission)return false;
  if(p.job===15){
   if(s.raid||s.raidAt-s.t<6||a<19||a>=wakeAt(p)){assign(p);return true}
-  return sleeping(p)
+  return returned(p)
  }
  if(a>=21&&a<36&&p.job!==8&&a>=21+(p.id%7)*.37){
   if(p.phase===1&&p.until<=s.t&&[0,1,2,3,4,6,14].includes(p.job))return false;

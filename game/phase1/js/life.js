@@ -170,7 +170,7 @@ function tick(){
  let d=Math.hypot(x-p.x,y-p.y),v=(p.job===15?10.4:p.job===8||p.job===7?9.4:p.job===5?7:8.1)+(p.id%5)*.4;
  if(d<=v){p.x=x;p.y=y;p.path.shift();if(p.path.length)continue;if(p.mission){p.station=true;continue}
  if(p.phase===2)complete(p);
- else{p.phase=1;p.until=p.job===7?s.ritual:p.job===10?s.feud:p.job===8&&s.raid?s.raid.at+21:s.t+(p.job===6?6:p.job===8?2.4:1.85)+random()*1.25}}
+ else{p.phase=1;if(p.job===15)p.homeSince=s.t;p.until=p.job===7?s.ritual:p.job===10?s.feud:p.job===8&&s.raid?s.raid.at+21:s.t+(p.job===6?6:p.job===8?2.4:1.85)+random()*1.25}}
  else{p.dir=x<p.x?-1:1;p.x+=(x-p.x)*v/d;p.y+=(y-p.y)*v/d}
  }
 }

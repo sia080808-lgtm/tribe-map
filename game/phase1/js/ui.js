@@ -19,8 +19,8 @@ function date(t){
 }
 const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 function notice(x){flash=x;flashUntil=performance.now()+3200;hud()}
-function hide(){readingPane('');panelName='';$('pane').hidden=true;focus=-1;save();hud();render()}
-function duty(p){return sleeping(p)?'취침 중':indoors(s,p)?'집 안':p.job===8&&darkAt(clock())?'야간 순찰':jobs[p.job]}
+function hide(){readingPane('');director.last=performance.now();panelName='';$('pane').hidden=true;focus=-1;save();hud();render()}
+function duty(p){return indoors(s,p)?roomDuty(s,p,s.t):p.job===8&&darkAt(clock())?'야간 순찰':jobs[p.job]}
 function hud(){
  lightHUD();
  let scope=view?'atlas':'town';
@@ -43,11 +43,11 @@ function hud(){
  
  for(let [k,v] of (view?[['people',world.v.reduce((n,v)=>n+count(v),0)],['sales',world.roads.filter(r=>r.trip).length],['wars',world.roads.filter(r=>r.war).length+world.pending.length]]:[['people',pop()],['food',s.food],['coin',s.gold]]))$(k).lastElementChild.textContent=v;
  $('prayer').className=(view?world.v.some(v=>v.pray):s.pray)?'mark':'';
- $('speed').textContent=speed+'×';$('pause').innerHTML=ic((paused||panelName)?'play':'pause');
+ $('speed').textContent=speed+'×';$('pause').innerHTML=ic((paused||panelName&&!activeRoom())?'play':'pause');
  let detail=focus>=0?s.people.find(p=>p.id===focus):null;
  let war=conflict(chosen)?.war;
  let latest=world.news.find(o=>o.major&&clock()-o.t<7)||world.news.find(o=>o.kind!=='교역'&&clock()-o.t<7)||world.news[0];
- let msg=detail?detail.name+' · '+duty(detail)+'　'+(sleeping(detail)?'집 안':detail.mission?villages[world.roads[detail.route].war?.b??partner(world.roads[detail.route],chosen)]+' 방면':detail.phase===2?'돌아오는 길':detail.phase===1?'일하는 중':'이동 중'):performance.now()<flashUntil?flash:view?(latest?.text||'수레나 군대를 누르면 목적지로 이동합니다.'):s.raid?villages[s.raid.from]+' · '+(tactics[s.raid.plan?.a]||'침공')+'　수비 '+defense()+' / 공격 '+s.raid.size:war?villages[war.a]+' 군대 · '+campaignLabel(war):s.log[0]?.text;
+ let msg=detail?detail.name+' · '+duty(detail)+'　'+(indoors(s,detail)?'집 안':detail.mission?villages[world.roads[detail.route].war?.b??partner(world.roads[detail.route],chosen)]+' 방면':detail.phase===2?'돌아오는 길':detail.phase===1?'일하는 중':'이동 중'):performance.now()<flashUntil?flash:view?(latest?.text||'수레나 군대를 누르면 목적지로 이동합니다.'):s.raid?villages[s.raid.from]+' · '+(tactics[s.raid.plan?.a]||'침공')+'　수비 '+defense()+' / 공격 '+s.raid.size:war?villages[war.a]+' 군대 · '+campaignLabel(war):s.log[0]?.text;
  if(!$('latest'))$('event').innerHTML=button('latest','');$('latest').textContent=msg
 }
 function row(a,b,act=''){return '<'+(act?'button data-do="'+act+'"':'div')+' class=row><span>'+a+'</span><span>'+b+'</span></'+(act?'button':'div')+'>'}
@@ -148,7 +148,9 @@ function openPane(k,extra=''){
  t+=s.log.filter(e=>['예배','응답'].includes(e.kind)).slice(0,8).map(e=>'<div class=log><small>'+date(e.t)+'</small>'+esc(e.text)+'</div>').join('')
  }else if(k==='new'){name='새 세계 시작';t='<p>현재 일곱 마을의 주민과 연대기가 모두 사라집니다. 처음부터 시작할까요?</p>'+wide('reset','새로 시작','dark')+wide('home','돌아가기')}
  else if(k==='place'){name=extra==='farm'?'밀밭':extra==='bridge'?estate().entrance:buildings[extra][0];t='<p>'+(extra==='farm'?'봄과 여름에 씨를 뿌리고 가을에 거둡니다. 밭의 이삭 '+s.crops+' · 올해 수확 '+s.harvest:extra==='bridge'?'교역 수레와 원정대가 드나드는 길목입니다. 침입자가 보이면 주민들이 이곳에 모입니다. 방어 성공 '+s.def+'회.':extra[0]==='h'?'한 집에 네 명이 삽니다. 봄에는 아기가 태어나고 가을에는 새 주민을 맞습니다.':effects[extra])+'</p>'+wide('home','마을 살펴보기')}
- $('content').innerHTML='<h2>'+name+'</h2>'+t;
+ const visiting=k==='room'||k==='home'&&extra==='hall';
+ $('pane').classList.toggle('visiting',visiting);
+ $('content').innerHTML='<h2>'+name+(visiting?roomControls():'')+'</h2>'+t;
  paintRegister();
  for(const el of $('content').querySelectorAll('[data-plate]'))insigniaCanvas(el,Number(el.dataset.plate));
  hud();render()
@@ -172,12 +174,23 @@ function tap(x,y){
  focus=-1;zoom=1;bound();hud()
 }
 function command(k){
+ if(k==='nextRoom'||k==='previousRoom')return flipRoom(k==='nextRoom'?1:-1);
+ if(k==='roomPause'||k==='roomTempo'){
+  if(k==='roomPause'){paused=!paused;save()}
+  else speed=speed===1?3:speed===3?8:1;
+  const plate=activeRoom();if(plate)refreshRoom(plate,true);
+  return
+ }
  if(k.startsWith('relative')){
   const [i,id]=k.slice(8).split('-').map(Number);
   setView(false,i,false);return openPane('bio',s.people.find(p=>p.id===id))
  }
  if(k.startsWith('room'))return openPane('room',k.slice(4));
- if(k.startsWith('bio'))return openPane('bio',s.people.find(p=>p.id===+k.slice(3)));
+ if(k.startsWith('bio')){
+  const person=s.people.find(p=>p.id===+k.slice(3));
+  if(person)openPane('bio',person);
+  return
+ }
  if(k==='directorOff'||k==='directorToggle'){
   setDirectorEnabled(k!=='directorOff'&&!director.enabled);
   if(panelName)hide();
@@ -225,12 +238,17 @@ function wire(){
 function loop(t){
  let elapsed=Math.min(.25,(t-now)/1000);if(elapsed<(view?.029:.039)){requestAnimationFrame(loop);return}
  now=t;let prev=s.t;
- if(!paused&&!panelName&&!document.hidden){
+ const room=activeRoom();
+ if(!paused&&(!panelName||room)&&!document.hidden){
  acc+=elapsed*speed;while(acc>=.1){animateTick();acc-=.1}
  if(t-lastSave>4200)save();
  }
- if(panelName&&$('roomPlate'))paintRoom(t/1000);
- if(focus>=0)follow();
+ if(room){
+  director.last=t;
+  if(!document.hidden)refreshRoom(room);
+  requestAnimationFrame(loop);return
+ }
+ if(!panelName&&focus>=0)follow();
  directorUpdate(t);
  if(Math.floor(prev*2)!==Math.floor(s.t*2)||main.classList.contains('moonlit')!==(darkness(clock()+acc)>.78))hud()
  if(!panelName||trans||t<500)render();

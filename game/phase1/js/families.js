@@ -22,7 +22,7 @@ function setAddress(v,p,key){
  p.house=key;
  if(p.job===15){
   const door=paths(estates[v.i]).snap(doorOf(v,p));
-  if(sleeping(p)){[p.x,p.y]=door;p.aim=door;p.path=[]}
+  if(returned(p)){[p.x,p.y]=door;p.aim=door;p.path=[]}
   else walkTo(p,door)
  }
 }

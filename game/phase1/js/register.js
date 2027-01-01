@@ -1,6 +1,5 @@
-// The open book pauses the world like the existing village sheets.
 function registerRow(p){
- return row(esc(p.name)+' <small>'+p.sex+' · '+ageOf(p)+'세</small>',(indoors(s,p)?'집 안':duty(p))+'　›','bio'+p.id)
+ return row(esc(p.name)+' <small>'+p.sex+' · '+ageOf(p)+'세</small>','<span id="duty'+p.id+'">'+duty(p)+'</span>　›','bio'+p.id)
 }
 function kinRow(label,id){
  if(!id)return '';
@@ -11,17 +10,16 @@ function kinRow(label,id){
  return row(label,esc((p||away).name)+(p?'　›':' · '+away.reason),p?'bio'+p.id:'')
 }
 function roomShelf(key){
- const hall=key==='hall',family=occupants(s,key),inside=family.filter(p=>indoors(s,p));
+ const left='<canvas id="roomPlate" width="880" height="448" data-key="'+key+'"></canvas>'+
+  '<nav><button data-do="previousRoom" aria-label="이전 집">‹</button><span id="roomLine"></span><button data-do="nextRoom" aria-label="다음 집">›</button></nav>';
+ return [key==='hall'?villages[chosen]+' · '+estate().name:homeName(key),bookSpread(left,'<div id="roomList"></div>')]
+}
+function roomRoster(key){
+ const hall=key==='hall',family=occupants(s,key);
  const chief=leader(chosen),present=chief.seat===chosen;
- const rooms=['hall',...homeKeys(s)],at=rooms.indexOf(key);
- const step=delta=>'room'+rooms[(at+delta+rooms.length)%rooms.length];
- const caption=hall?(present?'영주의 자리 · 침실 · 무기고':'수비대의 자리 · 침실 · 무기고'):
-  s.abandoned[key]?'오래 비어 지붕이 무너졌다.':!family.length?'새 주인을 기다리는 빈집':inside.length?'집 안에 '+inside.length+'명 · 밖에 '+(family.length-inside.length)+'명':'지금은 모두 외출 중이에요.';
- let left='<canvas id="roomPlate" width="880" height="448" data-key="'+key+'"></canvas>'+
-  '<nav><button data-do="'+step(-1)+'" aria-label="이전 집">‹</button><span>'+caption+'</span><button data-do="'+step(1)+'" aria-label="다음 집">›</button></nav>';
  let right='';
  if(hall){
-  right='<h3>'+(present?'이 성의 주인':'이곳을 다스리는 가문')+'</h3>'+
+  right='<h3>평의회 · <span id="agenda"></span></h3>'+row('세 모임이 아홉 표를 나눠 가져요.','기록　›','rule'+chosen)+'<h3>'+(present?'이 성의 주인':'이곳을 다스리는 가문')+'</h3>'+
    row(esc(SIM.nm(chief)),chief.gen+'대 · '+Math.floor(chief.age)+'세')+
    (chief.heir?row('후계자',Math.floor(chief.heir.age)+'세'):row('후계자','아직 정해지지 않음'))+
    row('마을 살림','정무와 시설　›','home')+
@@ -34,7 +32,7 @@ function roomShelf(key){
   if(family.length)right+='<small>이름을 누르면 가족과 살아온 이야기가 보여요.</small>'
  }
  right+=row('마을 사람들','전체 보기　›','folks')+row('옷과 장신구','이곳의 유행　›','fashion');
- return [hall?villages[chosen]+' · '+estate().name:homeName(key),bookSpread(left,right)]
+ return right
 }
 function bookSpread(left,right){
  return '<section class="spread"><div class="engraving">'+left+'</div><div class="roster">'+right+'</div></section>'
@@ -84,10 +82,8 @@ function fashionPage(){
  return [villages[chosen]+' · 옷과 장신구',bookSpread(left,right)]
 }
 function paintRegister(){
- for(const entry of $('content').querySelectorAll('[data-resident]')){
-  const p=s.people.find(p=>p.id===Number(entry.dataset.resident));
-  sketch(entry,()=>likeness(p,19,47,.94,0))
- }
+ const plate=activeRoom();
+ if(plate){refreshRoom(plate,true);return}
  const el=$('portrait');
  if(el)wardrobe(el,s.people.find(p=>p.id===+el.dataset.id));
  if($('stylesPlate'))sketch($('stylesPlate'),()=>{
@@ -99,5 +95,5 @@ function paintRegister(){
   local(283,106,1.46,()=>bladeSample(s.styles.blade));
   hangingShield(115,18,chosen,0)
  });
- paintRoom(performance.now()/1000)
+
 }

@@ -153,3 +153,20 @@
 .roomMember{display:flex;align-items:center;gap:.52em;border-bottom:1px solid var(--rule)}
 .roomMember canvas{width:2.46em;height:auto;flex-shrink:0}
 #main #pane .roomMember .row{border:0;min-height:3.45em}
+
+/* Keep the live page and time controls in view as a long household scrolls. */
+#main #pane.visiting h2{display:flex;align-items:center;justify-content:space-between;
+ gap:.5em;position:sticky;top:0;z-index:1;background:var(--sheet);font-size:1.2em;min-height:2.5em;
+ padding:0 0 .34em;white-space:nowrap;margin-right:2em}
+#main .roomClock{display:flex;align-items:center;gap:.42em;letter-spacing:0;font-size:.86em}
+#main .roomClock button{min-height:2.45em;min-width:2.45em;font-weight:bold}
+#main .roomClock #roomPause{border:1px solid var(--rule);border-radius:50%}
+#main #pane.visiting .engraving{top:4em;align-self:start;position:sticky}
+#roomLine{font-size:1.05em;color:var(--stroke);text-align:center;line-height:1.45;word-break:keep-all}
+#main #pane.visiting .engraving nav{gap:.24em;min-height:3.5em}
+#main #pane.visiting .engraving nav button{flex:none;padding:0 .4em;min-width:1.75em}
+#main #pane.visiting .roster{padding-top:0}
+#main.tiny .roomClock{gap:.15em}
+#main.tiny #pane.visiting h2{font-size:1.08em}
+#main #pane.visiting #roomPlate{max-height:calc(100vh - 11em)}
+@media (orientation:portrait){#main #pane.visiting #roomPlate{max-height:calc(100vw - 11em)}}
