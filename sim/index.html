@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>영주들의 연대기</title>
+<style>
+:root{--ink:#141414;--red:#d2301c;--dim:#6b6b6b}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.6 system-ui,sans-serif}
+main{max-width:860px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:26px;margin:0 0 4px}
+p.lead{margin:0 0 14px;color:var(--dim)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;position:sticky;top:0;background:#fff;padding:10px 0;border-bottom:2px solid var(--ink)}
+button{font:inherit;padding:6px 12px;border:2px solid var(--ink);border-radius:10px 14px 9px 13px;background:#fff;cursor:pointer}
+button:hover{background:var(--ink);color:#fff}
+label{display:flex;gap:6px;align-items:center}
+input[type=number]{font:inherit;width:84px;padding:5px;border:2px solid var(--ink);border-radius:8px}
+#now{margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums}
+h2{font-size:19px;margin:26px 0 8px}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:760px;font-size:14px}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid #ddd;vertical-align:top}
+th{border-bottom:2px solid var(--ink);white-space:nowrap}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+#log{list-style:none;margin:0;padding:0}
+#log li{padding:5px 0;border-bottom:1px dashed #ccc}
+#log li b{font-variant-numeric:tabular-nums;margin-right:6px}
+#log li.war b,#log li.battle b,#log li.betray b,#log li.rebel b,#log li.fall b{color:var(--red)}
+small{color:var(--dim)}
+</style>
+</head>
+<body>
+<main>
+<h1>영주들의 연대기</h1>
+<p class="lead">그림 없이 규칙만 돌려 보는 화면입니다. 영주들은 스스로 판단해 농사짓고, 장사하고, 혼인하고, 싸웁니다. 같은 씨앗 번호는 언제나 같은 역사를 만듭니다.</p>
+<div class="bar">
+  <label>씨앗 <input id="seed" type="number" value="7" min="1"></label>
+  <button id="new">새 세계</button>
+  <button data-y="1">1년</button><button data-y="10">10년</button><button data-y="50">50년</button>
+  <label><input id="all" type="checkbox"> 작은 사건도 보기</label>
+  <span id="now"></span>
+</div>
+<h2>지금의 나라들</h2>
+<div class="wrap"><table id="lords"></table></div>
+<h2>연대기 <small>(최근 사건이 위)</small></h2>
+<ul id="log"></ul>
+</main>
+<script src="data.js"></script>
+<script src="core.js"></script>
+<script src="economy.js"></script>
+<script src="politics.js"></script>
+<script src="war.js"></script>
+<script src="ai.js"></script>
+<script>
+let st, seen = 0;
+const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+const VN = { ji: '지혜', sin: '믿음', in: '어짊', yong: '용기', eom: '엄격' };
+function draw() {
+  $('now').textContent = `${st.year}년 ${st.m + 1}월 · ${SIM.D.season(st.m)} · ${SIM.WX[st.wx.type].n} · 인구 ${Math.round(st.prov.reduce((a, p) => a + SIM.pop(p), 0))}명`;
+  const tops = st.lords.filter(l => l.alive && l.liege == null).sort((a, b) => SIM.force(st, b) - SIM.force(st, a));
+  $('lords').innerHTML = '<tr><th>영주</th><th>성격 (1~10)</th><th>땅</th><th>봉신</th><th>은</th><th>군대</th><th>지금</th></tr>' + tops.map(l => {
+    const f = SIM.faults(l.v).map(x => SIM.FAULT[x].split(' (')[0]).join(', '), war = st.wars.filter(w => !w.over && SIM.warSide(st, w, l)).map(w => `${st.lords[w.a].nm}↔${st.lords[w.d].nm}`).join(', ');
+    return `<tr><td><b>${esc(SIM.nm(l))}</b><br><small>${l.age}살 · ${l.gen}대째${l.regent ? ' · 섭정' : ''}${l.excom ? ' · 파문' : ''}</small></td><td>${Object.entries(l.v).map(([k, v]) => VN[k] + ' ' + v).join(' · ')}${f ? `<br><small>약점: ${esc(f)}</small>` : ''}</td><td>${SIM.realmProv(st, l).map(p => esc(p.n)).join(', ')}</td><td>${SIM.vassals(st, l).map(v => esc(v.nm)).join(', ') || '-'}</td><td class="n">${Math.round(l.tre)}</td><td class="n">기사 ${l.kn + (l.army ? l.army.kn : 0)}<br>무장병 ${l.maa + (l.army ? l.army.maa : 0)}${l.ha + (l.army ? l.army.ha : 0) ? '<br>기마궁수 ' + (l.ha + (l.army ? l.army.ha : 0)) : ''}</td><td>${war ? '전쟁: ' + esc(war) : '평화'}</td></tr>`;
+  }).join('');
+}
+function run(years) {
+  const all = $('all').checked, out = [];
+  for (let i = 0; i < years * 12; i++) { SIM.step(st); if (seen > st.log.length) seen = 0; for (; seen < st.log.length; seen++) { const e = st.log[seen]; if (all || e.big) out.push(`<li class="${e.kind}"><b>${e.y}년 ${e.m + 1}월</b>${esc(e.text)}</li>`); } }
+  const ul = $('log'); ul.insertAdjacentHTML('afterbegin', out.reverse().join('')); while (ul.children.length > 400) ul.lastChild.remove(); draw();
+}
+function fresh() { st = SIM.create(+$('seed').value || 1); seen = 0; $('log').innerHTML = ''; run(0); window.__st = st; }
+$('new').onclick = fresh; for (const b of document.querySelectorAll('[data-y]')) b.onclick = () => run(+b.dataset.y);
+fresh(); run(10);
+</script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+// 뼈대: 난수, 세계 만들기, 한 달 진행, 연대기. 같은 씨앗(seed)이면 언제나 같은 역사가 나온다.
+{
+const D = SIM.D;
+
+// 저장할 수 있는 난수. 상태는 st.rs 숫자 하나
+SIM.rnd = st => { st.rs = st.rs + 0x6D2B79F5 | 0; let t = Math.imul(st.rs ^ st.rs >>> 15, 1 | st.rs); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+// 세 숫자로 정해지는 고정 잡음 (같은 해에 같은 상대를 볼 때 판단이 흔들리지 않게)
+SIM.h3 = (a, b, c) => { let h = Math.imul(a + 1, 73856093) ^ Math.imul(b + 1, 19349663) ^ Math.imul(c + 1, 83492791); h = Math.imul(h ^ h >>> 15, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+SIM.clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+SIM.key = (a, b) => a < b ? a + '-' + b : b + '-' + a;
+SIM.tr = (st, a, b) => st.tr[SIM.key(a, b)] || (st.tr[SIM.key(a, b)] = {});   // 두 영주 사이의 약속
+SIM.pop = p => p.pe + p.bu + p.cl;
+SIM.own = (st, l) => st.prov.filter(p => p.owner == l.id);
+SIM.vassals = (st, l) => st.lords.filter(o => o.alive && o.liege == l.id);
+SIM.top = (st, l) => { for (let i = 0; i < 6 && l.liege != null; i++) l = st.lords[l.liege]; return l; };   // 맨 위 주군
+SIM.sameRealm = (st, a, b) => SIM.top(st, a).id == SIM.top(st, b).id;
+SIM.nm = l => `${D.CULTURE[l.cul].n} ${D.CULTURE[l.cul].title} ${l.nm}`;
+SIM.date = st => `${st.year}년 ${st.m + 1}월`;
+// 조사 고르기: 앞 글자에 받침이 있는지 보고 이/가, 을/를, 은/는, 과/와, 으로/로를 고른다
+const JOSA = { '이(가)': ['이', '가'], '을(를)': ['을', '를'], '은(는)': ['은', '는'], '과(와)': ['과', '와'], '(으)로': ['으로', '로'] };
+SIM.josa = text => text.replace(/([가-힣])(\)?)(이\(가\)|을\(를\)|은\(는\)|과\(와\)|\(으\)로)/g, (m, ch, par, j) => { const jong = (ch.charCodeAt(0) - 0xAC00) % 28; return ch + par + JOSA[j][j == '(으)로' ? (jong && jong != 8 ? 0 : 1) : jong ? 0 : 1]; });
+SIM.log = (st, kind, text, o = {}) => { text = SIM.josa(text); st.log.push({ t: st.t, y: st.year, m: st.m, kind, text, ...o }); if (st.log.length > 900) st.log.splice(0, 200); st.stat[kind] = (st.stat[kind] || 0) + 1; };
+
+const virt = (st, base, spread = 2) => { const o = {}; for (const k of ['ji', 'sin', 'in', 'yong', 'eom']) o[k] = SIM.clamp(Math.round((base ? base[k] * .5 + 2.7 : 5.4) + (SIM.rnd(st) + SIM.rnd(st) - 1) * spread * 1.6), 1, 10); return o; };
+SIM.virt = virt;
+// 손자 구변편의 다섯 위험: 덕이 한쪽으로 치우치면 약점이 된다
+SIM.faults = v => { const f = []; if (v.yong >= 8 && v.ji <= 5) f.push('reckless'); if (v.yong <= 2) f.push('coward'); if (v.yong >= 7 && v.eom <= 4) f.push('hot'); if (v.sin >= 9) f.push('proud'); if (v.in >= 9) f.push('soft'); return f; };
+SIM.FAULT = { reckless: '죽기를 각오함 (꾀어내면 죽는다)', coward: '살기만 바람 (사로잡힌다)', hot: '성미가 급함 (모욕에 넘어간다)', proud: '명예에 민감함 (망신을 못 참는다)', soft: '백성을 너무 아낌 (약탈하면 끌려 나온다)' };
+
+SIM.newName = (st, cul) => { const pool = D.CULTURE[cul].names, used = new Set(st.lords.filter(l => l.alive).map(l => l.nm)); const free = pool.filter(n => !used.has(n)); const n = (free.length ? free : pool)[Math.floor(SIM.rnd(st) * (free.length || pool.length))]; return free.length ? n : '작은 ' + n; };
+
+const makeLord = (st, d) => {
+  const C = D.CULTURE[d.cul], v = d.v;
+  return { id: d.id, cul: d.cul, nm: d.nm, seat: d.seat, liege: d.liege, alive: true, v, age: d.age, house: d.id, gen: 1,
+    heir: d.heirAge ? { age: d.heirAge, v: virt(st, v) } : null, spouse: null,
+    tre: d.tre, debt: 0, kn: d.kn, maa: d.maa, merc: d.merc, ha: d.ha,
+    pol: { lab: SIM.clamp(Math.round(1 + (10 - v.in) / 4.5), 0, 3), tax: +(0.05 + (10 - v.in) * 0.011).toFixed(3), mill: 1, just: v.eom >= 7 ? 2 : 1, toll: d.cul == 'hood' ? .12 : .05, seize: false },
+    legit: 62, piety: C.faith == 'church' ? 55 : 40, pres: 20, vig: C.vig, loy: 62, wex: 0,
+    op: {}, intel: {}, grudge: {}, claims: {}, cd: {}, tech: Object.fromEntries(C.tech.map(t => [t, 1])),
+    army: null, excom: 0, regent: 0, oracle: null, capt: null, exLiege: null, inc: 0, upk: 0 };
+};
+SIM.makeLord = makeLord;
+
+const makeProv = (st, d) => {
+  const T = D.TERRAIN[d.ter], l = st.lords[d.owner], nomad = D.CULTURE[l.cul].nomad, rot = l.tech.threeField ? 2 / 3 : 1 / 2;
+  const side = d.sheep * .3 + (nomad ? d.horses * .25 : 0) + T.fish * Math.min(d.cleared * 4, 120 + d.cleared) * .22 + d.wood * .15;
+  const yearFood = d.cleared * rot * (SIM.YIELD * T.fert * .95 - SIM.seedPer(T)) * .9 + side * 12 + d.pigs * 4.5;
+  const pe = Math.max(40, Math.round(Math.min(nomad ? 1e9 : d.cleared * 4.1, yearFood / 12 * .86 - d.bu - d.cl)));
+  const p = { id: d.id, n: d.n, x: d.x, y: d.y, ter: d.ter, owner: d.owner, fort: d.fort, cleared: d.cleared, arable: d.arable, wood: d.wood, woodMax: d.wood * 1.15 + 2, past: d.past,
+    sheep: d.sheep, pigs: d.pigs, horses: d.horses, pe, bu: d.bu, cl: d.cl, food: 0, store: 0, seedStock: 0, sown: 0, harv: 1,
+    bld: { granary: d.granary, mill: d.mill, market: d.market, shrine: d.shrine }, res: { iron: d.iron, salt: d.salt, vine: d.vine, spice: d.spice }, charter: !!d.charter,
+    stock: {}, price: {}, sat: {}, dev: 0, unrest: 18, hunger: 0, plague: 0, immune: 0, levyOut: 0, tradeVol: 0, wxf: 1, fertMod: 1, occ: null, cul: l.cul, inc: 0, feast: 0, siege: null };
+  const P = SIM.pop(p);
+  p.food = P * 6.5; p.seedStock = d.cleared * rot * SIM.seedPer(T) * 1.05; p.store = 150 + (l.seat == p.id ? (l.kn * 3 + l.maa + l.merc + l.ha * .5) * 9 : 0);
+  for (const g in D.GOODS) { p.stock[g] = 0; p.price[g] = D.GOODS[g].base; p.sat[g] = 1; }
+  return p;
+};
+
+SIM.create = (seed = 1) => {
+  const st = { seed, rs: seed | 0, t: 0, year: 1, m: 2, wx: { type: 'normal', mast: 1 }, prov: [], lords: [], edges: [], wars: [], tr: {}, log: [], stat: {}, nextWar: 1, houses: D.LORDS.length };
+  st.edges = D.EDGES.map(([a, b, type]) => ({ a, b, type, flow: 0 }));
+  st.lords = D.LORDS.map(l => makeLord(st, l));
+  st.prov = D.PROV.map(p => makeProv(st, p));
+  st.adj = st.prov.map(() => []); for (const e of st.edges) { st.adj[e.a].push({ to: e.b, e }); st.adj[e.b].push({ to: e.a, e }); }
+  for (const a of st.lords) for (const b of st.lords) if (a != b) { a.op[b.id] = SIM.baseOp(st, a, b); a.intel[b.id] = .3; a.grudge[b.id] = 0; }
+  for (const l of st.lords) l.cd.war = 18 + Math.floor(SIM.rnd(st) * 60);       // 처음 몇 해는 서로 살핀다
+  SIM.tr(st, 0, 13).pact = true; SIM.tr(st, 11, 13).pact = true;
+  SIM.tr(st, 0, 1).tribute = { from: 0, to: 1, amt: 25, until: 12 * 8 };    // 고깔 나라는 기사단에 조공을 내고 보호받는다
+  for (const p of st.prov) SIM.ecoGoods(st, p, true);
+  SIM.rollWeather(st);
+  SIM.log(st, 'start', '연대기가 시작된다. 여섯 나라와 자유 도시 하나, 영주 열네 명.', { big: 1 });
+  return st;
+};
+
+SIM.step = st => {
+  st.t++; st.m = (st.m + 1) % 12; if (st.m == 0) st.year++;
+  if (st.m == 2) SIM.rollWeather(st);
+  if (st.m == 0) SIM.newYear(st);
+  for (const p of st.prov) SIM.ecoProv(st, p);
+  SIM.trade(st);
+  for (const l of st.lords) if (l.alive) SIM.finance(st, l);
+  for (const l of st.lords) if (l.alive) SIM.think(st, l);
+  SIM.warStep(st);
+  SIM.polStep(st);
+};
+}
