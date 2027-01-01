@@ -265,10 +265,11 @@ SIM.plan = (st, w) => {
   const a = choose(st, { storm: 2 + A.v.yong * .3 + (fa.includes('reckless') ? 2 : 0), night: A.v.ji * .35 + (winter ? 1 : 0) - (m >= 5 && m <= 7 ? .8 : 0), feint: many ? A.v.ji * .35 + 1 : A.v.ji * .1,
     ruse: ((know > .45 || inside ? A.v.ji * .5 : A.v.ji * .1) + p.unrest / 40 + (inside ? 3 : 0)) * (1.3 - A.v.sin * .1), starve: raid ? 0 : (strong ? A.v.eom * .3 + 1 : .2) * (A.tre > 300 ? 1 : .4), ravage: raid ? 7 - A.v.in * .3 : (10 - A.v.in) * .15 });
   const d = choose(st, { hold: 2 + (p.fort ? 2 : 0) + Dn.v.eom * .2, sally: Dn.v.yong * .3 + (fd.includes('reckless') || fd.includes('hot') ? 2 : 0), scorch: Dn.v.ji * .25 + Dn.v.eom * .2 - Dn.v.in * .15,
-    ambush: rough ? Dn.v.ji * .5 + 1 : Dn.v.ji * .1, watch: seen > .5 ? Dn.v.ji * .5 + 1 : .3 });
+    ambush: rough ? Dn.v.ji * .5 + 1 : Dn.v.ji * .1, watch: (seen > .5 ? Dn.v.ji * .5 + 1 : .3) + ((Dn.wary || 0) > st.t ? 3 : 0) });
   const P = { a, d, att: 0, def: 0, walls: 1, when: 'day', gate: 'main', delay: 0, battle: true, env: [] }, fx = [], note = [];
   // 치는 쪽
-  if (a == 'night') { P.when = 'night'; if (d == 'watch') { P.att -= 2; note.push('지키는 쪽이 밤새 기다리고 있었다.'); } else P.att += 3; }
+  if (a == 'night') { P.when = 'night'; if (d == 'watch') { P.att -= 2; note.push('지키는 쪽이 밤새 기다리고 있었다.'); }
+    else P.att += 3; }
   if (a == 'feint') { P.gate = 'both'; if (d == 'watch') note.push('둘로 나눈 무리에 속지 않았다.'); else if (d == 'sally') { P.att -= 2; note.push('나뉜 무리가 따로따로 맞았다.'); } else P.def -= 3; }
   if (a == 'ruse') { P.gate = 'back'; P.when = 'dawn';
     P.ok = rnd(st) < clamp(.2 + A.v.ji * .05 + p.unrest / 250 + (know > .6 ? .1 : 0) + (inside ? .25 : 0) - Dn.v.ji * .03 - (d == 'watch' ? .35 : 0), .05, .85);

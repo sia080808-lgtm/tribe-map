@@ -177,4 +177,17 @@ const whole = st => { for (const p of st.prov) { const l = st.lords[p.owner]; as
   for (const k in SIM.SCENES) for (const x of SIM.SCENES[k]) assert(x.k && x.who && x.at && x.say, k);
   ok('전조와 볼거리와 장면 대본 (장면 ' + scripts + '개, 동작 ' + seen.size + '가지)');
 }
+// 22. 바깥 마을 모드의 흉년은 화면 쪽 마을이 실제로 굶을 때만 난다. 속아서 진 쪽은 망을 본다
+{
+  const run = hungry => { const st = SIM.create(4, 'seven'); st.ext = true; let n = 0, last = 0;
+    for (let i = 0; i < 12 * 30; i++) { for (let v = 0; v < 7; v++) SIM.sync(st, v, { people: 24, foodMonths: 6, order: 80, silver: 300, attack: 18, defense: 16, hungry: hungry && v == 3 });
+      SIM.step(st); for (const e of SIM.feed(st, 0, last)) { last = e.id; if (e.kind == 'famine') { n++; assert.equal(e.place, 3); } } for (const w of st.wars) if (!w.over) SIM.resolve(st, w.id, { win: 'defender' }); }
+    return n; };
+  assert.equal(run(false), 0, '굶지 않는데 흉년이 났다'); const n = run(true); assert(n >= 20, '굶는 마을에 흉년 소식이 없다 ' + n);
+  const st = SIM.create(8, 'seven'); st.plans = true; let w0 = 0, w1 = 0; const a = st.lords[0], d = st.lords[1];
+  for (let i = 0; i < 300; i++) { const w = SIM.declare(st, a, d, 'conquer', d.seat, '시험'); if (w.plan.d == 'watch') w0++; w.over = 'none'; st.tr = {}; }
+  d.wary = st.t + 180; for (let i = 0; i < 300; i++) { const w = SIM.declare(st, a, d, 'conquer', d.seat, '시험'); if (w.plan.d == 'watch') w1++; w.over = 'none'; st.tr = {}; }
+  assert(w1 > w0 * 1.5 && w1 > 60, '속은 뒤에도 망을 보지 않는다 ' + w0 + ' ' + w1);
+  ok('바깥 마을의 흉년과 망보기 (굶는 마을 흉년 ' + n + '번, 경계 ' + w0 + '→' + w1 + ')');
+}
 console.log('모두 통과');
