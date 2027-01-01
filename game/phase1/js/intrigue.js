@@ -65,14 +65,18 @@ function launchAgent(pick){
 }
 function detain(z,crime){
  const q=V(z.b).council;
- q.alarm=st.t+6;q.cases.push({a:z.a,kind:z.kind,name:z.name,party:z.party,source:z.source,target:z.target,due:st.t+2,crime});
- minute(z.b,'체포',villages[z.a]+' 출신 '+z.name+' 구금 · 두 달 뒤 법정 심리',z.a,true);
+ const v=V(z.b),c={a:z.a,kind:z.kind,name:z.name,party:z.party,source:z.source,target:z.target,due:st.t+2,crime};
+ q.alarm=st.t+6;q.cases.push(c);
+ gaolRecord(v,c,z.seized||z.approach?.at(-1)||estates[v.i].square,{start:z.escortAt});
+ minute(z.b,'체포',villages[z.a]+' 출신 '+z.name+' 구금 · '+(c.due-st.t)+'개월 뒤 법정 심리',z.a,true);
  tally('caught')
 }
 function hearCases(v){
  const q=v.council,b=v.i;
  for(const e of q.cases.filter(o=>o.due<=st.t)){
   const a=e.a,l=leader(a),m=leader(b);
+  const prisoner=gaolRecord(v,e);
+  if(prisoner&&prisoner.ruler!==m.house){gaolVerdict(v,prisoner,false,'통치자 교체 · 석방');continue}
   const proved=rollCourt()<Math.min(.96,.47+watchStrength(v)*.05+(activeLaw(v,'court')?.24:0)+(e.kind==='strike'?.2:0));
   let result='증거 부족으로 석방했다.';
   if(proved){
@@ -90,6 +94,7 @@ function hearCases(v){
     }
    }
   }else tally('released');
+  gaolVerdict(v,prisoner,proved);
   minute(b,'법정',e.name+'의 '+e.crime+' 혐의 · '+result,a,true);
  }
  q.cases=q.cases.filter(e=>e.due>st.t)

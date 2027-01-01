@@ -120,7 +120,7 @@ function alarmPanel(){
   text+=row('성 안 '+h+'명','예배당 '+c+'명')+row('이동·엄폐 '+running+'명','피난 따라가기　›','evacuate');
   text+='<small>농사와 사냥을 멈췄어요. 보급 수레 '+a.blocked+'대가 성 밖에서 기다려요.</small>'
  }
- return text+wardPanel(a)+row('경보 당시 식량 '+a.stock,(a.clear?'전투 직후 ':'남은 식량 ')+(a.clear?a.left:s.food))+row('배급 '+a.issued,'부족 '+a.short)
+ return text+wardPanel(a)+row('경보 당시 식량 '+a.stock,(a.clear?'전투 직후 ':'남은 식량 ')+(a.clear?(a.left??s.lastSiege?.left??s.food):s.food))+row('배급 '+a.issued,'부족 '+a.short)
 }
 function flightSummary(){
  const a=s.alarm;

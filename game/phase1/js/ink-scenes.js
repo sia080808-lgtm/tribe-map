@@ -74,7 +74,7 @@ function inkAction(d,part,layer,at,fade,factor){
   line([-4,-10+6*bend,-5-10*bend,0,0,0,7,-10+6*bend,9,0,13,0],2.65);
   c.translate(0,5*bend);c.rotate(.48*bend);
   civilian(home,1);
-  if(b.who==='lord')shield(home,-8,-16,.58);
+  if(b.who==='lord')writ(11,-16,.72);
   line([6,-19,15,-17,22,-22-5*bend],2.1)
  });
  else if(k==='banner')draw(()=>{

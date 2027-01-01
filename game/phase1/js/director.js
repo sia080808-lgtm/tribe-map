@@ -50,7 +50,7 @@ function updateCaption(){
    const p=covertPosition(covertWatch,clock()+acc);
    line=clock()<covertWatch.arrive?'아직 마을에 도착하지 않았어요.':p.cover?'짐꾼으로 변장해 문을 지나가요.':p.climb?'줄을 잡고 담을 넘어요.':p.progress===1?'성 안에 도착했어요.':'들키지 않게 이동해요.'
   }else if(z?.b===chosen&&z.field&&clock()+acc>=z.field.start&&(director.origin||dist([cx,cy],estate().gate)<420))line=lineOfBattle(z,clock()+acc).line;
-  else if(part?.action)line='';
+  else if(part?.action)line=part.justice?part.beat.say:'';
   else if(performance.now()<director.until)line=director.intro;
   else if(part&&(onScreen||director.origin))line=part.beat.say;
   else if(!part&&director.shot?.spot?.k==='brewing'){

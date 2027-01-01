@@ -31,6 +31,7 @@ function streetBlocks(d){
  const blocks=[],put=([x,y],r,h,b=3)=>blocks.push({l:x-r,r:x+r,t:y-h,b:y+b});
  put(d.hall,[85,114,74,84,40,74,89][d.i],48,5);
  if(d.i===4)put(offset(d.hall,-56,0),34,28);
+ if(d.i===4){put(saltYard(d),48,43,4);for(const b of saltCasks(d))put(b,13,26,3)}
  put(d.shrine,38,33);
  for(const [k,p] of Object.entries(d.sites)){
   if(k==='fence'||k==='wall'||k==='tower'&&s.b.wall||!s.b[k]&&s.build?.key!==k)continue;

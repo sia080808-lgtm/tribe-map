@@ -17,6 +17,12 @@ function legislature(k){
   if(agents.length)html+='<h3>진행 중인 밀명</h3>'+agents.map(agentSummary).join('');
   const first=events[0];
   if(first)html+='<h3>최근 사건</h3>'+journalRows([first]);
+  html+='<h3>구금과 재판</h3>';
+  for(const v of world.v){
+   const scene=justiceScene(v,clock()+acc);
+   html+=row(villages[v.i],gaolName(v)+' · '+cellCount(v)+'명　›','gaol'+v.i);
+   if(scene)html+=row(scene.beat.say,'현장　›','justice'+v.i)
+  }
   html+='<h3>영지별 정무</h3>';
   for(const v of world.v){
    const i=v.i,q=v.council,l=leader(i);

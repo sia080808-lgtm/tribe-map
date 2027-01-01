@@ -48,6 +48,7 @@ function meddle(home,enemy,ballot,caseFile){
   q.links=q.links.filter(o=>o!==link);
   q.alarm=st.t+8;
   caseFile.spy=name+' 내통 적발 · 밀서 회수';
+  bookLocal(v,home,'treason',name+' 연락책','밀서 내통',null,{proof:true});
   tally('unmasked')
  }else{
   if(ballot.votes[link.party])ballot.yes-=ballot.seats[link.party];

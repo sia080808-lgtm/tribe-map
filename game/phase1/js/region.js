@@ -67,14 +67,19 @@ function estuary(d){
  }
  ship(1436,475,1.67);ship(1285,708,1.05);ship(1393,269,.92);
  path('M1305 341q10 -10 22 -2q4 -11 15 -11M1331 355q7 -9 14 -1q6 -9 13 -5',2);
+ const [sx,sy]=saltYard(d);local(sx-581,sy-683,1,()=>{
  // Evaporation beds in front of the warehouse.
  path('M512 710L549 699H660L631 719H511Z',1.6,'#eff0e5', '#786951');
  for(let j=0;j<6;j++)line([528+j*19,718,550+j*19,699],1.1,'#ab9476');
- croft(581,683,1.12);
- for(const [x,y] of [[490,730],[519,735],[546,739],[620,738],[648,742],[674,750],[508,705]])local(x,y,1,()=>{
+ })
+}
+function saltLayers(d,layer){
+ const [sx,sy]=saltYard(d);layer(sy,()=>croft(sx,sy,1.12));
+ for(const [x,y] of saltCasks(d))layer(y,()=>local(x,y,1,saltBarrel))
+}
+function saltBarrel(){
   path('M-10 -25Q-15 -12 -10 -1Q0 4 10 -1Q15 -12 10 -25Q0 -31 -10 -25Z',1.7,paper);
   path('M-10 -25Q0 -19 10 -25M-11 -18Q0 -13 11 -18M-11 -7Q0 -2 11 -7M0 -22V0',1.45)
- })
 }
 function wetlands(){
  for(const [u,v,w] of wetChannels){

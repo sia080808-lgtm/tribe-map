@@ -1,6 +1,6 @@
 // The keep and the street ask for the same assignment at the same simulation
 // time. A crest identifies a house, not a particular person or generation.
-function rulerLocation(t=clock()+acc,part=currentScene(t)){
+function rulerLocation(t=clock()+acc){
  const chief=leader(chosen),host=chief.seat===chosen&&!chief.regent&&!ruins.has(s);
  const here=(place,reason='')=>({place,reason,id:chief.id,host});
  const o=s.occupation,l=o?.lord;
@@ -13,9 +13,8 @@ function rulerLocation(t=clock()+acc,part=currentScene(t)){
  const r=s.lordReturn,p=s.returnParade;
  if(host&&r&&r.id===chief.id&&t>=r.t&&t<r.end)return here('return','귀환 중');
  if(host&&p&&t>=p.t&&t<p.end&&(p.rulerId==null||p.rulerId===chief.id))return here('parade','귀환 중');
- if(!host||s.alarm||s.raid||!part||part.action||part.family)return here('hall');
- const reason=lordOuting(part,t);
- return reason?here('visit',reason):here('hall')
+ // A timeline entry is a report, never a second physical assignment.
+ return here('hall')
 }
 // One holder of the staff on the village map, even when animation tracks
 // overlap at the handover. Portrait plates are independent of live scenes.

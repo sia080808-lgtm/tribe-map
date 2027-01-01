@@ -87,11 +87,15 @@ function waterAt(i,x,y){
 // gates, water and bridge spans use the same ground coordinates as the drawing.
 // A footprint covers the foundation plus walking clearance. Roofs project
 // upwards in screen space and occlude people who pass behind them.
+function saltYard(d){return d.level>=4||d.yardLevel===4?[565,808]:[581,689]}
+function saltCasks(d){return [[-91,47],[-62,52],[-35,56],[39,55],[67,59],[93,67],[-73,22]].map(q=>offset(saltYard(d),...q))}
+function packingSalt(p){return !p.mission&&!p.rescue&&p.outwork?.kind==='salt'&&p.phase===3}
 function foundations(d){
  const blocks=[];
  const put=([x,y],w,h,front=8)=>blocks.push([x-w,y-h,x+w,y+front]);
  put(d.hall,[93,124,82,103,53,82,99][d.i],54,10);
  if(d.i===4)put(offset(d.hall,-56,0),39,32);
+ if(d.i===4){put(saltYard(d),57,50,10);for(const b of saltCasks(d))put(b,22,33,8)}
  put(d.shrine,45,37);
  for(const [k,p] of Object.entries(d.sites)){
   if(k==='wall'||k==='fence')continue;

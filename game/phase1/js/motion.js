@@ -20,7 +20,7 @@ function interpolate(p){
 function figures(){
  const list=[];
  for(const person of s.people){
-  if(person.flight||person.call||person.rescue||person.station||atPost(person)||inChapel(person)||indoors(s,person))continue;
+  if(packingSalt(person)||person.flight||person.call||person.rescue||person.station||atPost(person)||inChapel(person)||indoors(s,person))continue;
   const p=townPose(estate(),interpolate(person));
   list.push(p)
  }

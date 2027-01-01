@@ -80,7 +80,7 @@ function localRender(factor){
  if(groundId!==chosen||groundSeason!==season()||stand?.d!==estate()||benchStamp!==benchPhases(estate()).join("/"))makeGround();
  c=ctx;c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle=paper;c.fillRect(0,0,w,h);c.translate(w/2,h/2);c.scale(sc*zoom*factor,sc*zoom*factor);c.translate(-cx,-cy);c.lineJoin=c.lineCap='round';
  const d=estate(),part=currentScene(),visible=townClip(factor);
- liveRuler=rulerLocation(clock()+acc,part);
+ liveRuler=rulerLocation(clock()+acc);
  c.drawImage(surface,0,0,W,H);
  currents(false,visible);
  for(let i=0;i<4;i++)if(visible(...d.fields[i],90,65))field(...d.fields[i],i);
@@ -119,7 +119,8 @@ function localRender(factor){
  if(visible(...d.hunt,130,80))for(let i=0;i<3;i++)if(!s.people.some(p=>p.job===3&&p.outwork&&(p.phase===1||p.outwork.slot===i&&p.phase>0)))layer(d.hunt[1],()=>deer(d.hunt[0]-55+i*50+sin(s.t*.32+i)*17,d.hunt[1]+i%2*24,.63+i*.08));
  if(!curfew(s.t))for(let i=0;i<4;i++){const x=(s.t*12+i*37+272)%1550,y=122+sin(s.t*.7+i)*13+i*4;if(visible(x,y,14,13))local(x,y,.85,()=>{let v=sin(s.t*3+i)*4;path('M-12 '+(v-3)+'Q-5 -7 0 0Q4 -6 12 '+(v-4),1.7)})}
  hoistArt(d,layer,visible,clock()+acc);frontierArt(d,layer,visible);refugeArt(d,layer,visible);insideArt(d,layer,visible);
- visitors(layer,visible);incidentArt(d,layer,visible);
+ if(chosen===4)saltLayers(d,layer);
+ justiceArt(layer,clock()+acc);visitors(layer,visible);incidentArt(d,layer,visible);
  // One fight per town. Use the original gate duel only when its location matches.
  const siegeNow=mapSiege(clock()+acc);
  if(siegeNow?.line&&!siegeNow.resolved)onMapArmy(d,siegeNow,layer,visible);
@@ -128,7 +129,7 @@ function localRender(factor){
  const retreat=part?.ph==='end'&&part.beat.k==='rout'&&routs.get(chosen)?.plan?.gate==='main'&&routs.get(chosen).plan.walls;
  const battle=!siegeNow&&(!part||gateDuel||retreat)&&sceneLevel(chosen,d.gate,factor)?gateStage(d):null;
  const stage=!['parade','return'].includes(liveRuler.place)&&!s.alarm&&!siegeNow&&!nearbyCare()&&!part?.action;
- const family=stage&&part?.family&&[part.a,part.b].every(p=>!p||p.id!==focus&&!p.station&&!p.flight&&!p.rescue&&!p.mission&&!atPost(p)&&!inChapel(p)&&!indoors(s,p));
+ const family=stage&&part?.family&&[part.a,part.b].every(p=>!p||p.id!==focus&&!p.station&&!p.flight&&!p.rescue&&!p.mission&&!packingSalt(p)&&!atPost(p)&&!inChapel(p)&&!indoors(s,p));
  if(stage&&(!part?.family||family))stageActors(d,part,layer,factor,battle);
  for(const p of figures()){
 
@@ -147,7 +148,7 @@ function localRender(factor){
  c.globalAlpha=1}
  liveRuler=null;
  twilight(false,visible);
- if(focus>=0){let p=s.people.find(p=>p.id===focus);if(p&&!p.station){p=atPost(p)?{...p,x:shopSite(s,postOf(p))[0],y:shopSite(s,postOf(p))[1]-25}:inChapel(p)?{...p,x:d.shrine[0],y:d.shrine[1]-25}:indoors(s,p)?{...p,x:doorOf(s,p)[0],y:doorOf(s,p)[1]-25}:shownResident(p);c.textAlign='center';c.font='21px Book';c.fillStyle=paper;const dy=p.outwork?-111:-85;c.fillRect(p.x-101,p.y+dy,202,32);c.fillStyle=ink;c.fillText(p.name+' · '+duty(p),p.x,p.y+dy+23,196)}}
+ if(focus>=0){let p=s.people.find(p=>p.id===focus);if(p&&!p.station&&!p.custody){p=atPost(p)?{...p,x:shopSite(s,postOf(p))[0],y:shopSite(s,postOf(p))[1]-25}:inChapel(p)?{...p,x:d.shrine[0],y:d.shrine[1]-25}:indoors(s,p)?{...p,x:doorOf(s,p)[0],y:doorOf(s,p)[1]-25}:shownResident(p);c.textAlign='center';c.font='21px Book';c.fillStyle=paper;const dy=p.outwork?-111:-85;c.fillRect(p.x-101,p.y+dy,202,32);c.fillStyle=ink;c.fillText(p.name+' · '+duty(p),p.x,p.y+dy+23,196)}}
 }
 function bound(){cx=limit(cx,W/(2*zoom),W-W/(2*zoom));cy=limit(cy,H/(2*zoom),H-H/(2*zoom))}
 function resize(){

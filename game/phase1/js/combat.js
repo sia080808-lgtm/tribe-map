@@ -36,8 +36,8 @@ function troop(x,y,enemy,hit,i,phase=(s.t+acc)*9,arm=armsOf(chosen),pose='march'
     path('M-3 5L9 -16L12 -19L11 -14L0 1M-4 -4L5 1',2.2,paper)
    })
   }else if(pose!=='run'){
-   line([14,-4,18,-47],2);
-   path('M15 -43L19 -52L21 -43Z',1,ink);
+   line([14,-4,18,-50],2);
+   path('M14 -46L19 -59L23 -46L19 -48Z',1,ink);
    if(i%3===0){
     const wave=gust(s.t+acc)*3;
     path('M18 -43Q29 -45 40 '+(-41+wave)+'l-5 5 4 6L18 -32Z',1.45,coat);

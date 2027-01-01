@@ -145,13 +145,13 @@ function outsideReturn(p){
   b.marks.push({x:p.x,y:p.y,d:a.dir,k,end:s.t+17});if(b.marks.length>26)b.marks.shift()
  }
  a.back=s.t;p.phase=2;
- walkTo(p,k==='catch'?offset(pasture(d),-29,24):offset(s.b.barn?d.barn:d.square,(p.id%5-2)*14,21));
+ walkTo(p,k==='salt'?offset(saltYard(d),-18,15):k==='catch'?offset(pasture(d),-29,24):offset(s.b.barn?d.barn:d.square,(p.id%5-2)*14,21));
  return true
 }
 function unload(p){
  const a=p.outwork;
  if(!a||a.job!==p.job)return false;
- p.phase=3;a.unload=s.t;p.until=s.t+(a.kind==='catch'?5.6:a.kind==='hunt'?1.85:.85);return true
+ p.phase=3;a.unload=s.t;p.until=s.t+(a.kind==='salt'?2.45:a.kind==='catch'?5.6:a.kind==='hunt'?1.85:.85);return true
 }
 function finishOutside(p){
  const a=p.outwork,b=ranch(s),h=mountFor(s,p);

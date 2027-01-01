@@ -218,7 +218,7 @@ function coinBag(x,y,z=1){
 }
 function publicScene(v,t){
  const z=v.incident,damage=Object.values(v.damage||{}),f=damage.find(a=>!a.out)||damage.find(a=>a.builder);
- if(!z&&!f)return null;
+ if(!z&&!f)return justiceScene(v,t);
  let pt,k;
  if(z&&z.kind!=='kitchen'){
   pt=raiderAt(z,t).slice(0,2);
@@ -323,12 +323,11 @@ function handover(q,seal=false){
  if(seal)local(x,y,1,()=>{path('M-9 -6H9V6H-9ZM-8 -5L0 1L8 -5',1.6,paper);dot(0,1,1.8,verm)});
  else coinBag(x,y)
 }
-function smallCourt(k,q,t,arm,withLord=false){
+function smallCourt(k,q,t,arm){
  const writing=['trial','oath','parley','measure'].includes(k);
  for(const side of [-1,1])local(side*25,0,1,()=>{
   c.scale(-side,1);c.rotate(.05*sin(t*4+side));
-  if(side>0&&withLord)lordFigure(arm,t);
-  else{line([-4,-10,-6,0,3,-8,5,0],2.2);civilian(chosen,side+2)}
+  {line([-4,-10,-6,0,3,-8,5,0],2.2);civilian(chosen,side+2)}
   if(k==='feast'){
    const h=(1-cos(q*8+side))*.5;
    line([6,-18,13,-13,14-h*6,-17-9*h],2.2);
@@ -338,9 +337,7 @@ function smallCourt(k,q,t,arm,withLord=false){
    else line([6,-20,12,-14,3,-18],2.2)
   }
  });
- if(k==='crown'&&withLord){
-  local(25,-59+21*smooth(.2,.78,q),1,()=>path('M-11 0L-13 -12L-5 -6L0 -14L6 -6L13 -12L11 0Z',2,paper))
- }else if(writing||['give','bribe','loot'].includes(k))handover(q,writing)
+ if(writing||['give','bribe','loot'].includes(k))handover(q,writing)
 }
 function otherAction(k,q,t,a,home,draw){
  if(['parley','oath','give','bribe','trial','measure','loot','crown','feast','quarrel','murmur','preach'].includes(k))

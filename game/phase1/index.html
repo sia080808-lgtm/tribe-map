@@ -2105,11 +2105,15 @@ function waterAt(i,x,y){
 // gates, water and bridge spans use the same ground coordinates as the drawing.
 // A footprint covers the foundation plus walking clearance. Roofs project
 // upwards in screen space and occlude people who pass behind them.
+function saltYard(d){return d.level>=4||d.yardLevel===4?[565,808]:[581,689]}
+function saltCasks(d){return [[-91,47],[-62,52],[-35,56],[39,55],[67,59],[93,67],[-73,22]].map(q=>offset(saltYard(d),...q))}
+function packingSalt(p){return !p.mission&&!p.rescue&&p.outwork?.kind==='salt'&&p.phase===3}
 function foundations(d){
  const blocks=[];
  const put=([x,y],w,h,front=8)=>blocks.push([x-w,y-h,x+w,y+front]);
  put(d.hall,[93,124,82,103,53,82,99][d.i],54,10);
  if(d.i===4)put(offset(d.hall,-56,0),39,32);
+ if(d.i===4){put(saltYard(d),57,50,10);for(const b of saltCasks(d))put(b,22,33,8)}
  put(d.shrine,45,37);
  for(const [k,p] of Object.entries(d.sites)){
   if(k==='wall'||k==='fence')continue;
@@ -2477,16 +2481,20 @@ function freightRoad(d){
 }
 function cartRock(d,x,y){return cliffAt(d,x,y-8,56)}
 function adoptGround(){
- if(world.topography===1)return;
- world.topography=1;
- for(const v of world.v){
+ if(world.topography===2)return;
+ const upgraded=world.topography===1;world.topography=2;
+ if(!upgraded)for(const v of world.v){
   if(v.build?.yard?.level===4)for(const q of v.build.yard.lots)q.graded=true
  }
  resetFortPlans(world.v);
- for(const v of world.v)for(const p of v.people){
+ for(const v of upgraded?[world.v[4]]:world.v)for(const p of v.people){
   if(p.rescue||p.station||p.mission)continue;
   const d=estates[v.i],nav=paths(d),a=p.outwork;
-  if(roadRock(d,p.x,p.y))[p.x,p.y]=nav.snap([p.x,p.y]);
+  if(v.i===4&&a?.kind==='salt'){
+   p.aim=nav.snap(p.phase>=2?offset(saltYard(d),-18,15):offset(saltYard(d),0,30));
+   if(p.phase===1||p.phase===3)[p.x,p.y]=p.aim
+  }
+  if(roadRock(d,p.x,p.y)||v.i===4&&dist([p.x,p.y],saltYard(d))<117)[p.x,p.y]=nav.snap([p.x,p.y]);
   if(p.phase===0||p.phase===2){
    const moving=a?.kind==='mason'&&!a.collect&&v.build?.yard;
    walkTo(p,moving?blockSite(v,a.lot,a.action):p.aim||[p.x,p.y])
@@ -2595,6 +2603,12 @@ function refreshYard(v){
   if(p.rescue||p.mission||p.station)continue;
   const here=[p.x,p.y],goal=p.aim||here;
   if(dist(nav.snap(here),here)>8)[p.x,p.y]=nav.snap(here);
+  if(p.outwork?.kind==='salt'&&dist(saltYard(before),saltYard(d))){
+   if(p.phase===1){p.phase=0;delete p.outwork.at}
+   if(p.phase===3)[p.x,p.y]=nav.snap(offset(saltYard(d),-18,15));
+   else walkTo(p,p.phase===2?offset(saltYard(d),-18,15):offset(saltYard(d),0,30));
+   continue
+  }
   if(p.phase!==0&&p.phase!==2)continue;
   let dest=goal;
   if(before.fields!==d.fields&&p.job===0&&p.phase===0){
@@ -3819,6 +3833,7 @@ function meddle(home,enemy,ballot,caseFile){
   q.links=q.links.filter(o=>o!==link);
   q.alarm=st.t+8;
   caseFile.spy=name+' 내통 적발 · 밀서 회수';
+  bookLocal(v,home,'treason',name+' 연락책','밀서 내통',null,{proof:true});
   tally('unmasked')
  }else{
   if(ballot.votes[link.party])ballot.yes-=ballot.seats[link.party];
@@ -4574,13 +4589,13 @@ function outsideReturn(p){
   b.marks.push({x:p.x,y:p.y,d:a.dir,k,end:s.t+17});if(b.marks.length>26)b.marks.shift()
  }
  a.back=s.t;p.phase=2;
- walkTo(p,k==='catch'?offset(pasture(d),-29,24):offset(s.b.barn?d.barn:d.square,(p.id%5-2)*14,21));
+ walkTo(p,k==='salt'?offset(saltYard(d),-18,15):k==='catch'?offset(pasture(d),-29,24):offset(s.b.barn?d.barn:d.square,(p.id%5-2)*14,21));
  return true
 }
 function unload(p){
  const a=p.outwork;
  if(!a||a.job!==p.job)return false;
- p.phase=3;a.unload=s.t;p.until=s.t+(a.kind==='catch'?5.6:a.kind==='hunt'?1.85:.85);return true
+ p.phase=3;a.unload=s.t;p.until=s.t+(a.kind==='salt'?2.45:a.kind==='catch'?5.6:a.kind==='hunt'?1.85:.85);return true
 }
 function finishOutside(p){
  const a=p.outwork,b=ranch(s),h=mountFor(s,p);
@@ -4678,7 +4693,7 @@ function assign(p){
  else if(num(3)<(risk||f===3?Math.ceil(n*.28):Math.max(1,Math.floor(n*.12)))){j=3;pt=around(d.hunt,117,48)}
  else if(s.build?.yard&&masonryOpen(s)&&yardLot(s)>=0&&!curfew(s.t))return startMason(s,p,yardLot(s));
  else if(s.build&&s.build.key!=='wall'&&num(4)<Math.min(3,Math.ceil(n/6))){j=4;p.task=s.build.key;pt=[s.build.x+random()*60-30,s.build.y+15]}
- else if([1,4,5].includes(s.i)&&num(14)<1&&stock(s,s.i)<18){j=14;pt=d.work.slice()}
+ else if([1,4,5].includes(s.i)&&num(14)<1&&stock(s,s.i)<18){j=14;pt=s.i===4?offset(saltYard(d),0,30):d.work.slice()}
  else if(num(1)<Math.ceil(n*.13)&&(s.wood<35||s.wood<s.stone)){j=1;pt=around(d.wood,93,49)}
  else if(num(2)<Math.ceil(n*.11)&&s.stone<40){j=2;pt=around(d.ore,88,43)}
  else if(b.fence&&num(8)<1){j=8;pt=front(d,-30,random()*64-32)}
@@ -4790,7 +4805,7 @@ function tick(){
 
 
  stableTick(s);
- if(s.feud&&s.t>=s.feud){s.feud=0;s.gold=Math.max(0,s.gold-3);s.order=Math.min(100,s.order+6);add('마을 어른들이 중재해 두 집안이 화해했다.','갈등')}
+ if(s.feud&&s.t>=s.feud){detainBrawler(s);s.feud=0;s.gold=Math.max(0,s.gold-3);s.order=Math.min(100,s.order+6);add('마을 어른들이 중재해 두 집안이 화해했다.','갈등')}
  if(s.pray&&(s.t-s.pray.at>38||s.pray.ask==='rain'&&season()!==1||s.pray.ask==='peace'&&!s.feud&&s.order>57))s.pray=null;
  if(s.serviceAt&&s.serviceAt<=s.t)gatherForService();
  const daytime=dayTime(s.t);
@@ -4953,7 +4968,7 @@ function broadcast(text,kind,a,b){
 function createWorld(seed=9243){
  resetFortPlans();
  chosen=0;
- world={version:4,topography:1,marches:1,estates:1,seed,v:[],roads:routes.map(([a,b],id)=>({a,b,id,trust:0,last:-100,ally:false,trip:null,war:null})),
+ world={version:4,topography:2,marches:1,estates:1,seed,v:[],roads:routes.map(([a,b],id)=>({a,b,id,trust:0,last:-100,ally:false,trip:null,war:null})),
    news:[],trades:0,fights:0,pacts:0,nextSale:4,lastId:0,pending:[],bonds:[]};
  const initial=startPolitics(seed);
  for(let i=0;i<7;i++){
@@ -5141,6 +5156,7 @@ function worldTick(){
  settleDues(clock());
  if(world.pending.length)dispatchPending();
  aidTick();nightEvent();incidentTick();
+ theftTick();for(const v of world.v)gaolTick(v);
  for(const v of world.v)if(v.gap)mendBreach(v);
  if(!curfew(clock())&&clock()>=world.nextSale){exchange();world.nextSale=clock()+5}
 }
@@ -5707,14 +5723,18 @@ function launchAgent(pick){
 }
 function detain(z,crime){
  const q=V(z.b).council;
- q.alarm=st.t+6;q.cases.push({a:z.a,kind:z.kind,name:z.name,party:z.party,source:z.source,target:z.target,due:st.t+2,crime});
- minute(z.b,'체포',villages[z.a]+' 출신 '+z.name+' 구금 · 두 달 뒤 법정 심리',z.a,true);
+ const v=V(z.b),c={a:z.a,kind:z.kind,name:z.name,party:z.party,source:z.source,target:z.target,due:st.t+2,crime};
+ q.alarm=st.t+6;q.cases.push(c);
+ gaolRecord(v,c,z.seized||z.approach?.at(-1)||estates[v.i].square,{start:z.escortAt});
+ minute(z.b,'체포',villages[z.a]+' 출신 '+z.name+' 구금 · '+(c.due-st.t)+'개월 뒤 법정 심리',z.a,true);
  tally('caught')
 }
 function hearCases(v){
  const q=v.council,b=v.i;
  for(const e of q.cases.filter(o=>o.due<=st.t)){
   const a=e.a,l=leader(a),m=leader(b);
+  const prisoner=gaolRecord(v,e);
+  if(prisoner&&prisoner.ruler!==m.house){gaolVerdict(v,prisoner,false,'통치자 교체 · 석방');continue}
   const proved=rollCourt()<Math.min(.96,.47+watchStrength(v)*.05+(activeLaw(v,'court')?.24:0)+(e.kind==='strike'?.2:0));
   let result='증거 부족으로 석방했다.';
   if(proved){
@@ -5732,6 +5752,7 @@ function hearCases(v){
     }
    }
   }else tally('released');
+  gaolVerdict(v,prisoner,proved);
   minute(b,'법정',e.name+'의 '+e.crime+' 혐의 · '+result,a,true);
  }
  q.cases=q.cases.filter(e=>e.due>st.t)
@@ -5781,6 +5802,213 @@ function moveAgents(){
   if(clock()>=z.end)resolveAgent(z);else remaining.push(z)
  }
  world.politics.agents=remaining
+}
+
+;
+// The docket belongs to the court. One serial joins it to the physical custody
+// record. A resident keeps the same uid, address and relatives while detained.
+const gaolName=v=>['','영주관 구금실','목책 경비실','성탑 지하 감옥','내성 지하 감옥','내성 지하 감옥'][fortLevel(v)];
+const gaolBeds=v=>[0,1,2,3,4,6][fortLevel(v)];
+const custody=v=>v.gaol?.list||[];
+const cellCount=v=>custody(v).filter(e=>e.exit==null).length;
+const gaolDoor=v=>offset(estates[v.i].hall,-22,29);
+function gaolRecord(v,c,at,options={}){
+ const g=v.gaol??={serial:0,list:[],ledger:[],purse:0,meals:0,short:0};
+ if(c.writ)return g.list.find(e=>e.id===c.writ);
+ const t=clock(),d=estates[v.i],id=c.writ=++g.serial;
+ const start=options.start??t;
+ const path=at?footway(d,at,gaolDoor(v)):null;
+ const inside=path?start+limit(path.total/105,1.6,9.5):t-5;
+ // Allow arrival, descent and a full hearing before the verdict.
+ if(path)c.due=Math.max(c.due,Math.ceil((inside+7.5)/8));
+ const e={id,a:c.a,name:c.name,crime:c.crime,kind:c.kind,at:t,start,inside,path,due:c.due,
+  uid:options.uid,independent:options.independent,proof:options.proof,source:c.source,
+  ruler:leader(v.i).house,slot:0};
+ while(g.list.some(x=>x.exit==null&&x.slot===e.slot))e.slot++;
+ g.list.push(e);return e
+}
+function gaolEntry(v,e,kind,text){
+ const g=v.gaol;
+ g.ledger.unshift({i:v.i,t:clock(),kind,text:e.name+' · '+text});
+ g.ledger.length=Math.min(g.ledger.length,14);
+ minute(v.i,kind,e.name+' · '+text,-1)
+}
+function gaolVerdict(v,e,proved,overrule){
+ if(!e||e.judged!=null)return;
+ const serious=['strike','arson','treason'].includes(e.kind);
+ const local=e.uid!=null;
+ const t=clock(),g=v.gaol;
+ e.judged=t;e.proved=proved;
+ if(overrule)e.outcome=overrule;
+ else if(!proved)e.outcome='증거 부족 · 석방';
+ else if(serious)e.outcome='중죄 혐의 · 순회 재판관에게 인계';
+ else if(local)e.outcome='피해 배상 약속 · 이웃 보증으로 귀가';
+ else if(e.kind==='scout')e.outcome='압수한 밀서를 봉인하고 영지 밖으로 추방';
+ else{
+  const fine=e.kind==='fund'?3:1;
+  e.fine=fine;g.purse+=fine;e.outcome='벌금 '+fine+'닢 징수 후 석방'
+ }
+ e.release=t+(proved&&serious?16:proved&&!local?8:2);
+ if(proved&&serious)e.transfer=true;
+ const theft=v.thefts?.find(z=>z.writ===e.id);
+ if(theft)theft.outcome=e.outcome;
+ gaolEntry(v,e,'판결',e.outcome);
+ const p=local&&kin(v,e.uid);
+ if(p)noteLife(p,e.outcome,t)
+}
+// Captured saboteurs already caused the incident's diplomatic effects. Do
+// not issue a second grievance or consume another roll of the foreign court.
+function bookLocal(v,a,kind,name,crime,at,extra={}){
+ const due=st.t+2+(clock()%8>3?1:0);
+ const e=gaolRecord(v,{a,name,crime,kind,due},at,{...extra,independent:true});
+ gaolEntry(v,e,'구금',crime+' 혐의로 심리 대기');
+ return e
+}
+function detainBrawler(v){
+ if(v.t<192||!v.b.fence||v.alarm||v.raid||v.occupation||v.order>50||cellCount(v)>=gaolBeds(v)||ruins.has(v))return;
+ const group=v.people.filter(p=>p.job===10&&p.phase===1&&able(p)&&ageOf(p,v.t)>=18);
+ if(group.length<2||!watchStrength(v)||activeLaw(v,'court'))return;
+ const p=group[0];cancelTask(v,p);
+ const e=bookLocal(v,v.i,'affray',p.name,'장터 난동',[p.x,p.y],{uid:p.uid,proof:watchStrength(v)>=3});
+ p.custody=e.id;p.rescue='구금 중';p.job=9;p.path=[];p.phase=0;p.task='';
+ noteLife(p,'다툼이 커져 경비대에 연행됐다.',v.t)
+}
+function departGaol(v,e,t){
+ const d=estates[v.i],local=e.uid!=null,p=local&&kin(v,e.uid);
+ e.exit=t;
+ e.back=footway(d,gaolDoor(v),p?doorOf(v,p):d.exit);
+ e.end=t+limit(e.back.total/96,1.6,13);
+ if(p)p.rescue='석방 후 귀가 중';
+ gaolEntry(v,e,e.transfer?'인계':'석방',e.transfer?'호송대가 재판관에게 데려간다.':p?'이웃과 집으로 돌아간다.':'성문을 나선다.')
+}
+function gaolTick(v){
+ const now=clock(),q=v.council;
+ // Restore old pending cases on the first tick, with the original court date.
+ for(const c of q.cases)if(!c.writ)gaolRecord(v,c);
+ const g=v.gaol;if(!g?.list.length)return;
+ const blocked=sealed(v)||!!v.occupation||!!v.rising||ruins.has(v);
+ for(const e of g.list){
+  const p=e.uid!=null&&kin(v,e.uid);
+  if(e.exit!=null){
+   if(now>=e.end){
+    if(p&&p.custody===e.id){
+     delete p.custody;setFoot(p,tread(e.back,1));releaseCrew(v,p)
+    }
+    e.done=true
+   }
+   continue
+  }
+  if(e.path&&now>=e.inside){
+   if(p)setFoot(p,tread(e.path,1));
+   delete e.path
+  }
+  if(e.ruler!==leader(v.i).house&&!e.reviewed){
+   e.reviewed=true;
+   q.cases=q.cases.filter(c=>c.writ!==e.id);
+   if(e.judged==null)gaolVerdict(v,e,false,'새 통치자의 재심 · 석방');
+   else {e.release=now+2;e.transfer=false;e.outcome='통치자 교체 · 사면';gaolEntry(v,e,'사면',e.outcome)}
+  }
+  if(e.independent&&e.judged==null&&e.due<=st.t){
+   gaolVerdict(v,e,!!e.proof||e.kind!=='theft'&&activeLaw(v,'court'))
+  }
+  if(e.judged!=null&&now>=e.release&&now>=e.inside+2&&!blocked)departGaol(v,e,now)
+ }
+ if(now%8===0){
+  // The keeper uses the court purse to supplement the ordinary bread ration.
+  for(const e of g.list)if(now>=e.inside&&e.exit==null){
+   const scarce=v.food<count(v)||v.hunger>0;
+   if(scarce&&g.purse)g.purse--;
+   else if(scarce){e.short=true;g.short++;continue}
+   e.short=false;g.meals++
+  }
+ }
+ if(g.list.some(e=>e.done))g.list=g.list.filter(e=>!e.done)
+}
+
+;
+// A separate stream keeps camera changes and clue searches out of the war AI.
+function theftRoll(){
+ world.justiceSeed=(Math.imul(world.justiceSeed??(world.seed^27941),1664525)+1013904223)>>>0;
+ return world.justiceSeed/4294967296
+}
+function theftOpen(v){
+ return !sealed(v)&&!v.raid&&!v.incident&&!v.occupation&&!v.rising&&!ruins.has(v)&&!Object.keys(v.damage||{}).length
+}
+function startTheft(v){
+ if(!theftOpen(v)||v.theft)return;
+ const d=estates[v.i],t=clock(),targets=[];
+ if(v.i===4&&stock(v,4)>=2)targets.push(['소금 창고','소금',4,offset(saltYard(d),-18,15)]);
+ if(v.food>count(v)+2&&working(v,'barn'))targets.push(['곡물 창고','밀',0,offset(d.barn,0,19)]);
+ if(v.gold>3)targets.push(working(v,'market')?['장터','은화',-1,offset(d.market,0,18)]:['민가','은화',-1,offset(d.homes[0],0,18)]);
+ if(!targets.length)return;
+ const [site,goods,key,door]=targets[Math.floor(theftRoll()*targets.length)];
+ const route=footway(d,d.exit,door),end=tread(route,1).slice(0,2);
+ const pit=front(d,64,46),hide=footway(d,end,pit),witness=offset(d.homes[0],17,24);
+ const z=v.theft={start:t,site,goods,key,route,end,hide,clues:[],loss:0,found:0,
+  name:'나그네 '+givenName(v.i,Math.floor(theftRoll()*45)),at:t+limit(route.total/139,2.5,6)};
+ z.hit=z.at+1.5;z.gone=z.hit+limit(hide.total/140,2.4,6);
+ const talk=footway(d,end,witness);
+ z.search=[footway(d,gaolDoor(v),end),talk,footway(d,tread(talk,1),tread(hide,1))];
+ return z
+}
+function theftNote(v,z,txt){
+ minute(v.i,'절도',z.site+' · '+txt,-1,true)
+}
+function closeTheft(v,z,outcome){
+ const list=v.thefts??=[];
+ list.unshift({at:z.start,site:z.site,goods:z.goods,loss:z.loss,found:z.found,clues:z.clues,writ:z.writ,outcome,name:z.writ?z.name:''});
+ list.length=Math.min(list.length,10);delete v.theft;
+ if(z.loss)theftNote(v,z,outcome)
+}
+function arrestThief(v,z,spot,proof,loot){
+ if(loot){
+  z.found=z.loss;
+  if(z.key===-1)v.gold+=z.found;else change(v,z.key,z.found);
+  calm(v,1)
+ }
+ const e=bookLocal(v,v.i,'theft',z.name,z.goods+' 절도',spot,{proof});
+ z.writ=e.id;
+ closeTheft(v,z,(z.red?'현행범 체포':'용의자 연행')+(loot?' · 장물 회수':' · 심리 대기'))
+}
+function theftStep(v,z,t){
+ if(!theftOpen(v)){
+  if(z.loss)closeTheft(v,z,'미제 · 비상사태로 수색 중단');else delete v.theft;
+  return
+ }
+ if(t<z.hit)return;
+ const watch=watchStrength(v);
+ if(!z.loss){
+  const left=z.key===-1?v.gold:stock(v,z.key);
+  if(!left){delete v.theft;return}
+  z.loss=Math.min(2,left);
+  if(z.key===-1)v.gold-=z.loss;else change(v,z.key,-z.loss);
+  calm(v,-1);theftNote(v,z,z.goods+' '+z.loss+' 도난');
+  const nearby=v.people.some(p=>p.job===8&&!p.rescue&&dist([p.x,p.y],z.end)<160);
+  if(watch&&theftRoll()<Math.min(.8,.08*watch+(nearby?.27:0))){
+   z.red=true;z.clues.push('경비가 절도 목격');return arrestThief(v,z,z.end,true,true)
+  }
+ }
+ if(t<z.gone)return;
+ const step=z.step||0;
+ if(t<z.gone+5*(step+1))return;
+ const chance=[/비|장마/.test(v.weather)?.1:.49,.32,.25][step]+Math.min(.38,.075*watch)+(activeLaw(v,'court')?.08:0);
+ if(theftRoll()<chance){
+  z.clues.push(['발자국','목격자 진술','장물'][step]);theftNote(v,z,z.clues.at(-1)+' 확인')
+ }
+ z.step=step+1;
+ if(step!==2)return;
+ const loot=z.clues.includes('장물'),identified=loot||z.clues.includes('목격자 진술');
+ if(!identified)return closeTheft(v,z,'미제 · 범인을 찾지 못함');
+ arrestThief(v,z,tread(z.search[2],1).slice(0,2),z.clues.length>=2,loot)
+}
+function theftTick(){
+ const t=clock();
+ for(const v of world.v)if(v.theft)theftStep(v,v.theft,t);
+ if(t%80!==26)return;
+ const pool=world.v.filter(v=>theftOpen(v)&&!v.theft);
+ if(!pool.length)return;
+ const a=pool[Math.floor(theftRoll()*pool.length)],b=pool[Math.floor(theftRoll()*pool.length)];
+ startTheft(a.order-3*a.hunger<b.order-3*b.hunger?a:b)
 }
 
 ;
@@ -6491,9 +6719,12 @@ function raidTick(v,z){
    }
   }
   // Engine sabotage already applied its diplomatic consequences exactly once.
+  const seized=raiderAt(z,t).slice(0,2),escortAt=z.hit+z.run+1.25;
+  const crime=({convoy:'상단 약탈',cattle:'가축 절도',granary:'곳간 방화',gate:'문지기 매수',rumor:'유언비어 유포',fire:'방화',wreck:'시설 파괴'})[z.kind]||'습격';
+  const name=givenName(u?.i??v.i,z.id+31);
   if(!z.event&&u&&leader(z.a)!==leader(v.i)){
-   detain({a:z.a,b:v.i,name:'습격대원',kind:'raid',party:2,source:holder(z.a),target:holder(v.i)},'습격')
-  }
+   detain({a:z.a,b:v.i,name,kind:z.kind==='fire'?'arson':'raid',party:2,source:holder(z.a),target:holder(v.i),seized,escortAt},crime)
+  }else bookLocal(v,z.a,z.flame?'arson':'raid',name,crime,seized,{start:escortAt,proof:z.kind!=='rumor'})
  }
  if(t>=z.hit+z.run+(z.caught?1.25:.35)){
   if(z.kind==='convoy'&&z.loot&&!z.caught&&u)change(u,z.cargo,z.loot);
@@ -6811,14 +7042,19 @@ function estuary(d){
  }
  ship(1436,475,1.67);ship(1285,708,1.05);ship(1393,269,.92);
  path('M1305 341q10 -10 22 -2q4 -11 15 -11M1331 355q7 -9 14 -1q6 -9 13 -5',2);
+ const [sx,sy]=saltYard(d);local(sx-581,sy-683,1,()=>{
  // Evaporation beds in front of the warehouse.
  path('M512 710L549 699H660L631 719H511Z',1.6,'#eff0e5', '#786951');
  for(let j=0;j<6;j++)line([528+j*19,718,550+j*19,699],1.1,'#ab9476');
- croft(581,683,1.12);
- for(const [x,y] of [[490,730],[519,735],[546,739],[620,738],[648,742],[674,750],[508,705]])local(x,y,1,()=>{
+ })
+}
+function saltLayers(d,layer){
+ const [sx,sy]=saltYard(d);layer(sy,()=>croft(sx,sy,1.12));
+ for(const [x,y] of saltCasks(d))layer(y,()=>local(x,y,1,saltBarrel))
+}
+function saltBarrel(){
   path('M-10 -25Q-15 -12 -10 -1Q0 4 10 -1Q15 -12 10 -25Q0 -31 -10 -25Z',1.7,paper);
   path('M-10 -25Q0 -19 10 -25M-11 -18Q0 -13 11 -18M-11 -7Q0 -2 11 -7M0 -22V0',1.45)
- })
 }
 function wetlands(){
  for(const [u,v,w] of wetChannels){
@@ -6945,6 +7181,198 @@ function heritageHall(i){
    path('M-12 0V-19Q0 -36 12 -19V0Z',1.8,ink);flag(-3,-115,s.t)
   }
  })
+}
+
+;
+function theftPose(z,t){
+ if(t<z.gone){
+  const taking=t>=z.at&&t<z.hit;
+  return {pt:t<z.hit?tread(z.route,(t-z.start)/(z.at-z.start)):tread(z.hide,(t-z.hit)/(z.gone-z.hit)),
+   thief:true,moving:!taking,say:taking?z.goods+'에 손을 뻗어요.':t>=z.hit?'도둑이 장물을 들고 달아나요.':z.site+' 쪽으로 몰래 다가가요.'}
+ }
+ const i=Math.min(2,Math.floor((t-z.gone)/5)),q=(t-z.gone-i*5)/3.4;
+ return {pt:tread(z.search[i],q),i,moving:q<1,say:['경비가 발자국을 살펴요.','주민에게 목격한 일을 물어요.','길가에 숨긴 장물을 찾아요.'][i]}
+}
+function escortPose(e,t){
+ const exit=e.exit!=null,route=exit?e.back:e.path,a=exit?e.exit:e.start,b=exit?e.end:e.inside;
+ if(!route||t<a||t>=b)return;
+ return {pt:tread(route,(t-a)/(b-a)),guard:!exit||e.transfer,say:e.name+(exit?e.transfer?' · 재판관에게 인계 중':' · 풀려나 돌아가는 길':' · 경비가 구금실로 호송해요.')}
+}
+function justiceScene(v,t){
+ const z=v.theft,e=custody(v).find(a=>escortPose(a,t));
+ const pose=z?theftPose(z,t):e&&escortPose(e,t);
+ if(!pose)return null;
+ return {action:true,justice:true,ph:'local',pt:pose.pt.slice(0,2),at:v.i,kind:'sabotage',event:'justice/'+v.i+'/'+(z?.start??e.start),beat:{k:'sneak',at:'barn',say:pose.say},q:0}
+}
+function prisoner(x,y,dir,t,moving,pose,z=1){
+ indoorWalk(x,y,dir,z,t,moving,()=>{
+  if(pose==='reach')c.rotate(.26+.14*sin(t*5));
+  civilian(chosen,1);
+  if(pose==='loot'||pose==='reach'){
+   path('M-9 -20Q-12 -41 3 -39L11 -31H0L-3 -24L-10 -18Z',1.7,ink);
+   if(pose==='loot')coinBag(-13,-21,1.45);
+   line([3,-19,10,-12,16,-17+4*sin(9*t)],2.4)
+  }else if(pose==='speak')handTalk(t);
+  else path('M-5 -19L6 -12L12 -14M5 -19L10 -13',2.3)
+ })
+}
+function justiceArt(layer,t){
+ const z=s.theft,guard=(key,x,y,d,moving)=>onStreet(layer,key,x,y,()=>keepGuard(x,y,d,t,armsOf(chosen),moving,1));
+ if(z){
+  const a=theftPose(z,t),[x,y,dir]=a.pt;
+  if(a.thief)onStreet(layer,z,x,y,()=>prisoner(x,y,dir,t,a.moving,t>=z.hit?'loot':'reach'));
+  else{
+   guard(z,x,y,dir,a.moving);
+   if(!a.moving){
+    if(a.i===1)onStreet(layer,z.search,x+38*dir,y,()=>prisoner(x+38*dir,y,-dir,t,false,'speak'));
+    else if(a.i===0)for(let i=1;i<5;i++){const u=tread(z.hide,i*.022);local(u[0],u[1]+i%2*4,1,()=>path('M0 0l3 -1',2.2,'','#836f55'))}
+    else if(z.clues.length)layer(y,()=>local(x+23*dir,y-7,1,()=>path('M-10 4L-3 -4L6 -2L11 4M0 -1L4 -9',1.7)))
+   }
+  }
+ }
+ for(const e of custody(s)){
+  const a=escortPose(e,t);if(!a)continue;
+  const [x,y,d]=a.pt;
+  onStreet(layer,e,x,y,()=>prisoner(x,y,d,t,true,'walk'));
+  if(a.guard){
+   // Follow the prisoner's actual turns through posterns, including the
+   // southern arch above Saltwick's yard. A fixed x offset cuts the wall.
+   const path=e.exit==null?e.path:e.back;
+   const q=e.exit==null?(t-e.start)/(e.inside-e.start):(t-e.exit)/(e.end-e.exit);
+   const [u,v,dir]=tread(path,q-37/Math.max(1,path.total));
+   guard('bailiff'+e.id,u,v,dir,true)
+  }
+ }
+}
+function custodyState(e,t){
+ if(e.exit!=null)return e.transfer?'인계 중':e.uid!=null?'귀가 중':'성문으로 이동';
+ if(t<e.inside)return t<e.start?'체포':'호송 중';
+ if(e.judged!=null)return t>=e.release?'성문 개방 대기':e.transfer?'인계 대기':'석방 준비';
+ return e.due*8-t<=4?'심리 중':'심리까지 '+Math.max(1,e.due-st.t)+'개월'
+}
+function justiceLife(key,t){
+ if(key==='salt'){
+  const p=s.people.find(p=>p.outwork?.kind==='salt'&&!p.mission&&!p.rescue),inStore=p&&packingSalt(p);
+  return {key,p,inStore,group:[],line:p?p.name+' · '+['염전으로 가요.','소금 결정을 긁어모아요.','창고로 소금을 날라요.','자루에 담아 입구를 묶어요.'][p.phase]:curfew(t)?'창고 문을 닫았어요.':'소금 자루가 다음 출고를 기다려요.'}
+ }
+ const all=custody(s),e=all.find(a=>a.id===activeRoom()?.picked)||all.find(a=>a.exit==null)||all[0];
+ const state=e&&custodyState(e,t);
+ return {key,e,state,group:[],line:e?e.name+' · '+state:s.theft?theftPose(s.theft,t).say:'간수가 빈 감방을 살펴요.'}
+}
+function gaolRows(life,t){
+ const g=s.gaol,z=s.theft;
+ let out='<h3>'+gaolName(s)+'　'+cellCount(s)+' / '+gaolBeds(s)+'명</h3>';
+ if(z)out+=row(z.site+' · '+(z.loss?'절도':'수상한 인기척'),'현장　›','justice'+chosen)+row('단서',z.clues.join(' · ')||'확인 중');
+ if(cellCount(s)>gaolBeds(s))out+='<small>자리가 모자라 경비실도 함께 써요.</small>';
+ for(const e of custody(s)){
+  out+=row((e===life.e?'◆ ':'')+esc(e.name),custodyState(e,t)+'　›','writ'+e.id);
+  if(e===life.e){
+   out+=row(e.a===chosen?'사건':villages[e.a]+' 출신',esc(e.crime));
+   if(e.outcome)out+=row('판결',esc(e.outcome));
+   else if(e.short)out+=row('배식','식량 부족');
+   if(escortPose(e,t))out+=row('호송 경로','따라가기　›','justice'+chosen)
+  }
+ }
+ if(!custody(s).length)out+=row('구금 명부','현재 비어 있음');
+ out+=row('간수의 장부','배식 '+(g?.meals||0)+'회 · 남은 벌금 '+(g?.purse||0)+'닢');
+ if(s.thefts?.length){
+  out+='<h3>절도 사건</h3>';
+  for(const h of s.thefts)out+=row(h.site+' · '+h.goods+' '+h.loss,'회수 '+h.found+' · '+h.outcome)+'<small>'+esc([h.name,...h.clues].filter(Boolean).join(' · ')||'단서 없음')+'</small>'
+ }
+ out+='<h3>구금과 재판 기록</h3>'+(g?.ledger.map(a=>row(date(a.t).split(' · ')[0],esc(a.text))).join('')||'<small>아직 접수된 사건이 없어요.</small>');
+ return out+row('성 안','대청　›','roomhall')+row('다른 영지','일곱 영지 정무　›','affairs')
+}
+function justiceRoom(el,life,t){
+ const salt=life.key==='salt',p=life.p;
+ const html=salt?'<h3>솔트위크 소금 창고</h3>'+row('보관한 소금',stock(s,4)+'단위')+
+  (p?row('염전 일꾼',esc(p.name)+'　›','bio'+p.id):row('작업','일꾼 없음'))+
+  row('오늘의 작업',p?['염전으로 이동','소금 모으기','창고로 운반','포대에 담기'][p.phase]:'대기')+
+  '<h3>염전에서 식탁까지</h3><p>염전에서 긁어모은 소금을 한 번에 두 단위씩 들여와요. 식량을 보존하고 남은 소금은 다른 영지에 팔아요.</p>'+row('마을 안','일터 목록　›','workplaces'):gaolRows(life,t);
+ if(el.members!==html&&!(director.held.size&&el.members)){el.members=html;$('roomList').innerHTML=html}
+ roomText($('roomLine'),life.line);
+ sketch(el,()=>salt?saltRoom(t,life):gaolRoom(t,life))
+}
+// Two connected floors. One selected case follows the same door and staircase
+// in both directions. The street takes over only at the time of departure.
+function gaolTrip(e,t){
+ const u=t-e.inside,d=e.due*8-t,cell=[319,202];
+ if(u<3.4&&d>4)return [...stairTrip(u/3.4,58,116,189,319,98,202),1,true];
+ if(e.judged==null&&d>4)return [...cell,-1,false];
+ if(e.judged!=null&&t>=e.release-1.9&&!sealed(s)&&!s.occupation&&!s.rising&&!ruins.has(s)){
+  const q=limit((t-e.release+1.9)/1.9,0,1);
+  return e.release-e.judged>3?[...stairTrip(q,319,189,116,58,202,98),-1,true]:[tween(236,58,q),98,-1,true]
+ }
+ const q=e.judged!=null?1-limit((t-e.judged)/2.2,0,1):limit((4-d)/2.3,0,1);
+ return [...stairTrip(q,319,189,116,236,202,98),q===1||e.judged!=null?1:-1,q>0&&q<1]
+}
+function gaolRoom(t,life){
+ const e=life.e,stone=fortLevel(s)>=3,arm=armsOf(chosen);
+ const trip=e&&e.exit==null&&t>=e.inside?gaolTrip(e,t):null;
+ const court=trip&&trip[1]===98&&trip[0]>210;
+ const inside=trip&&trip[0]>248;
+ const open=trip&&trip[1]>174&&trip[0]<300&&trip[0]>184;
+ // Vault and masonry, or the timber watch room of a smaller manor.
+ path('M27 203V37L64 17H375L412 37V203ZM19 203H421M18 38H422L376 13H63Z',2,paper);
+ path('M29 96H411V101H29ZM55 35L72 18L90 36L108 18L126 36M306 36L325 18L343 36L360 18L378 36',1.7,paper);
+ if(stone){
+  path('M27 161Q54 81 134 118M197 139Q237 81 283 121Q351 75 412 153M197 148Q237 90 283 130Q349 84 412 163',1.8);
+  for(let j=0;j<7;j++)for(const x of [28,390])local(x,105+j*14,1,()=>path(j%2?'M0 0H20V9':'M0 0H12V8',1.24,'','#8d806e'))
+ }else path('M36 102V202H43V103L87 143L106 103M403 103V201H397V103L351 144L312 102M30 170H408',1.7);
+ for(const x of [56,144,377])local(x,90,1,()=>{
+  path('M-13 0V-30L0 -45L13 -30V0ZM-16 0H16M0 -37V0M-13 -19H13',1.65,paper);
+  path('M-9 -6L-3 -13M3 -10L8 -16',1.1)
+ });
+ local(219,38,.76,()=>hangingShield(0,0,arm,t));
+ local(0,-103,1,()=>{delegate(299,0,t,court?'speak':'no',-1);delegate(348,1,t,'write',-1)});
+ local(320,98,1,()=>{c.scale(1.23,1);trestle(0,0,0)});
+ path('M304 78L313 72H340L336 78Z',1.4,paper);dot(325,76,2.1,verm);
+ roomCandle(280,77,t);staircase(116,98,189,202,12);
+ path('M327 150V126Q340 111 354 126V150ZM322 150H359M331 124V150M339 120V150M348 123V150M327 137H354',1.65,paper);
+ path('M308 201L323 193L356 192L367 188L389 195L392 201Z',1.3,'#e8dfcc');
+ for(let j=0;j<10;j++)line([320+j*7,200,327+j*7,194-(j%4)],1.05,'#887453');
+ path('M39 202V179H92V202M39 184H92M45 185L52 201M85 185L78 201M64 180V201',2,paper);
+ roomCandle(52,178,t);coinBag(79,171,.85);
+ local(91,132,1,()=>{
+  c.rotate(.09*sin(t*3));
+  path('M0 0a5 5 0 1 0 .01 0M0 10V25H5V22M2 10L9 22L13 19',1.85)
+ });
+ const x=114+27*sin(t*.94);
+ keepGuard(x,202,cos(t*.94)>0?1:-1,t,arm,true,.91);
+ if(trip)prisoner(trip[0],trip[1],trip[2],t,trip[3],court?'speak':'wait',.92);
+ path('M247 202V153Q265 128 283 153V202M243 202V151Q265 119 287 151V202',2);
+ local(247,202,1,()=>{
+  c.scale(open?.14:1,1);
+  path('M0 -47H36M0 -28H36M0 -7H36M6 -47V0M14 -47V0M22 -47V0M30 -47V0',1.9);
+  path('M28 -32H36V-22H28Z',1.4,ink)
+ });
+ if(inside&&!e.short)path('M288 195H305L301 201H292ZM291 195Q296 186 302 195',1.5,paper);
+ if(inside&&curfew(t)&&!trip[3])line([318,169,324,166],1.4)
+}
+function saltRoom(t,life){
+ path('M27 202V77L106 16H333L412 77V202ZM19 202H423',2.1,paper);
+ shadeRoof('M16 78L104 12H336L424 78H399L327 25H112L40 78Z',16,12,425,78);
+ path('M32 78H408V84H32ZM103 84V30M331 84V30M152 77L220 25L286 77M220 25V78M42 85V201M398 85V201M42 121L82 84M358 84L398 121',1.9,paper);
+ path('M190 136V94H251V136ZM183 136H258M220 95V136M192 122H249M210 118L228 118L223 123H212ZM218 117V99L211 114H217M221 102L229 115H221Z',1.5);
+ for(const x of [78,341])path('M'+(x-29)+' 198v-68h60v68m-60 -62h59m-54 1l49 58m1 -58l-49 58',1.7,paper);
+ for(const x of [65,94,329,357])local(x,129,.98,saltBarrel);
+ const goods=stock(s,4);
+ for(let j=0;j<Math.min(9,Math.ceil(goods/2));j++){
+  const x=267+31*(j%4)+(j>3?13:0),y=200-31*Math.floor(j/4);
+  local(x,y,1,()=>{path('M-10 0Q-20 -11 -5 -27L-8 -34L7 -33L4 -27Q20 -11 11 0ZM-6 -27H5',1.8,paper);path('M-7 -8L0 -17L7 -8ZM-4 -8L0 -13',1.3)})
+ }
+ local(82,200,1.5,saltBarrel);local(119,200,1.26,saltBarrel);
+ if(life.inStore){
+  const a=t-life.p.outwork.unload,q=limit(a/.93,0,1);
+  indoorWalk(147+54*q,201,1,1.29,t,q<1,()=>{
+   civilian(4,life.p.id);
+   line([0,-17,12,-12,20,-18+4*sin(t*10)],2);
+   if(a<1.4)coinBag(17,-12,1.22);
+   else path('M7 -18L20 -12L25 -15',2)
+  });
+  if(a>1&&a<1.9)for(let j=0;j<6;j++)dot(228+sin(j*11)*4,169+(t*33+j*3)%17,1)
+ }
+ path('M211 201Q205 189 219 179L217 174H239L236 180Q251 195 243 201ZM219 179H236',1.8,paper);
+ for(let j=0;j<13;j++)dot(155+j*7,199-j%3,1.06)
 }
 
 ;
@@ -7500,17 +7928,15 @@ function mapSiege(t){
  const last=visualWorld===world?routs.get(chosen)?.z:null;
  return last?.field&&t-last.end<4?last:null
 }
-// A 'lord' beat can also mean an envoy, a cart or a flag. Only personal
-// appearances take the reigning lord away from the keep, at every zoom.
-function lordOuting(part,t){
- const b=part?.beat;
- if(b?.who!=='lord'||leader(chosen).seat!==chosen||leader(chosen).regent||ruins.has(s))return '';
- if(sealed(s)||s.raid||s.raidAt>=t&&s.raidAt-t<6||mapSiege(t)||nearbyCare(t))return '';
- if(b.k==='crown')return '성 앞에서 즉위식 참석';
- if(b.k==='yield')return '성 앞에서 주민과 대화';
- if(b.k==='kneel')return b.at==='gate'?'성문에서 서약':'성 앞에서 서약';
- if(part.kind==='ally'&&['parley','oath'].includes(b.k))return '성문에서 동맹 회담';
- if(part.kind==='release'&&b.k==='arrive'||part.kind==='ransom'&&b.k==='home')return '성으로 돌아오는 중';
+// Ceremonies take place at the high table. Reports may also be addressed
+// to a steward in a dependent manor.
+function hallCeremony(part){
+ const b=part?.beat;if(!b||part.action||part.family||b.who!=='lord')return '';
+ if(b.k==='crown')return '새 통치자의 취임식';
+ if(b.k==='yield')return '주민 대표 접견';
+ if(b.k==='kneel')return '충성 서약';
+ if(part.kind==='ally'&&['parley','oath'].includes(b.k))return '동맹 사절 접견';
+ if(part.kind==='release'&&b.k==='arrive'||part.kind==='ransom'&&b.k==='home')return '귀환 보고';
  return ''
 }
 function currentScene(time=clock()+acc){
@@ -7541,7 +7967,7 @@ function visibleStories(){
  const base=(sceneBooks.get(world)?.spots||[]).filter(x=>x.k!=='sabotage'||!world.covert),extra=[];
  for(const v of world.v){
   const action=publicScene(v,clock()+acc);
-  if(action)base.push({at:v.i,k:'sabotage',pri:action.beat.k==='repair'?49:70,live:true,say:''})
+  if(action)base.push({at:v.i,k:'sabotage',pri:action.beat.k==='repair'?49:70,live:true,say:action.justice?action.beat.say:''})
  }
  base.sort((a,b)=>b.pri-a.pri);
  for(const v of world.v){
@@ -7558,7 +7984,7 @@ function visibleStories(){
 ;
 // The keep and the street ask for the same assignment at the same simulation
 // time. A crest identifies a house, not a particular person or generation.
-function rulerLocation(t=clock()+acc,part=currentScene(t)){
+function rulerLocation(t=clock()+acc){
  const chief=leader(chosen),host=chief.seat===chosen&&!chief.regent&&!ruins.has(s);
  const here=(place,reason='')=>({place,reason,id:chief.id,host});
  const o=s.occupation,l=o?.lord;
@@ -7571,9 +7997,8 @@ function rulerLocation(t=clock()+acc,part=currentScene(t)){
  const r=s.lordReturn,p=s.returnParade;
  if(host&&r&&r.id===chief.id&&t>=r.t&&t<r.end)return here('return','귀환 중');
  if(host&&p&&t>=p.t&&t<p.end&&(p.rulerId==null||p.rulerId===chief.id))return here('parade','귀환 중');
- if(!host||s.alarm||s.raid||!part||part.action||part.family)return here('hall');
- const reason=lordOuting(part,t);
- return reason?here('visit',reason):here('hall')
+ // A timeline entry is a report, never a second physical assignment.
+ return here('hall')
 }
 // One holder of the staff on the village map, even when animation tracks
 // overlap at the handover. Portrait plates are independent of live scenes.
@@ -7624,37 +8049,10 @@ function sceneTrack(d,part,places){
 function stageActors(d,part,layer,factor,battle){
  if(!part||part.action)return;
  if(part.family)return familyActors(d,part,layer,factor);
- if(part.beat.who==='lord'&&rulerLocation(clock()+acc,part).place==='visit')return outdoorLord(d,part,layer,factor);
+ if(hallCeremony(part))return;
+ // A domestic report has no separate stand-in walking around the keep.
+ if(part.beat.who==='lord'&&['hall','home'].includes(part.beat.at)&&!['banner','burn','cart','haul','mourn'].includes(part.beat.k))return;
  if(!battle)paintActors(d,part,layer,factor,2)
-}
-function outdoorLord(d,part,layer,factor){
- const {beat:b,q}=part,t=clock()+acc,arm=armsOf(chosen),places=scenePlaces(d);
- const fade=smooth(0,.08,q)*(1-smooth(.9,1,q));
- if(b.k==='arrive'||b.k==='home'){
-  // Both homecoming scripts approach the gate from the road.
-  const track=sceneTrack(d,{beat:{k:"arrive",at:"road",who:"lord"}},places);
-  const [x,y,dir]=track.point(track.total-Math.min(track.total,135)*(1-q));
-  if(layer.actors||sceneLevel(chosen,[x,y],factor))onStreet(layer,"lord",x,y,()=>local(x,y,1,()=>{
-   c.globalAlpha*=fade;
-   showRuler('visit',()=>indoorWalk(0,0,dir,1,t,true,()=>lordFigure(arm,t,true)))
-  }));
-  return
- }
- const [x,y]=places[b.at];
- if(!sceneLevel(chosen,[x,y],factor))return;
- layer(y+3,()=>local(x,y,1,()=>{
-  c.globalAlpha*=fade;
-  showRuler('visit',()=>{
-  if(b.k==='kneel'){
-   const bend=smooth(.09,.67,q);
-   line([-4,-10+6*bend,-5-10*bend,0,0,0,7,-10+6*bend,9,0,13,0],2.5);
-   c.translate(0,5*bend);c.rotate(.38*bend);lordFigure(arm,t,true)
-  }else if(b.k==='yield'){
-   lordFigure(arm,t);handTalk(t);
-   for(const side of [-1,1])local(side*40,3,1,()=>{c.scale(-side,1);civilianSample(chosen)})
-  }else smallCourt(b.k,q,t,arm,true)
-  })
- }))
 }
 function paintActors(d,part,layer,factor,detail){
  if(!part||view)return;
@@ -7728,7 +8126,7 @@ function paintActors(d,part,layer,factor,detail){
    }else if(b.who==='lord'){
     // An official represents the household when the lord is in the keep.
     indoorWalk(0,0,facing,1,t,walking?q<.95:q<.74,()=>{
-     civilian(d.i,1);line([6,-20,12,-15,15,-19],2)
+     civilian(d.i,1);line([6,-20,12,-15,15,-19],2);writ(14,-15,.72)
     })
    }else{
     const enemy=b.who==='a'&&part.from!==chosen;
@@ -7816,7 +8214,7 @@ function inkAction(d,part,layer,at,fade,factor){
   line([-4,-10+6*bend,-5-10*bend,0,0,0,7,-10+6*bend,9,0,13,0],2.65);
   c.translate(0,5*bend);c.rotate(.48*bend);
   civilian(home,1);
-  if(b.who==='lord')shield(home,-8,-16,.58);
+  if(b.who==='lord')writ(11,-16,.72);
   line([6,-19,15,-17,22,-22-5*bend],2.1)
  });
  else if(k==='banner')draw(()=>{
@@ -8101,7 +8499,7 @@ function coinBag(x,y,z=1){
 }
 function publicScene(v,t){
  const z=v.incident,damage=Object.values(v.damage||{}),f=damage.find(a=>!a.out)||damage.find(a=>a.builder);
- if(!z&&!f)return null;
+ if(!z&&!f)return justiceScene(v,t);
  let pt,k;
  if(z&&z.kind!=='kitchen'){
   pt=raiderAt(z,t).slice(0,2);
@@ -8206,12 +8604,11 @@ function handover(q,seal=false){
  if(seal)local(x,y,1,()=>{path('M-9 -6H9V6H-9ZM-8 -5L0 1L8 -5',1.6,paper);dot(0,1,1.8,verm)});
  else coinBag(x,y)
 }
-function smallCourt(k,q,t,arm,withLord=false){
+function smallCourt(k,q,t,arm){
  const writing=['trial','oath','parley','measure'].includes(k);
  for(const side of [-1,1])local(side*25,0,1,()=>{
   c.scale(-side,1);c.rotate(.05*sin(t*4+side));
-  if(side>0&&withLord)lordFigure(arm,t);
-  else{line([-4,-10,-6,0,3,-8,5,0],2.2);civilian(chosen,side+2)}
+  {line([-4,-10,-6,0,3,-8,5,0],2.2);civilian(chosen,side+2)}
   if(k==='feast'){
    const h=(1-cos(q*8+side))*.5;
    line([6,-18,13,-13,14-h*6,-17-9*h],2.2);
@@ -8221,9 +8618,7 @@ function smallCourt(k,q,t,arm,withLord=false){
    else line([6,-20,12,-14,3,-18],2.2)
   }
  });
- if(k==='crown'&&withLord){
-  local(25,-59+21*smooth(.2,.78,q),1,()=>path('M-11 0L-13 -12L-5 -6L0 -14L6 -6L13 -12L11 0Z',2,paper))
- }else if(writing||['give','bribe','loot'].includes(k))handover(q,writing)
+ if(writing||['give','bribe','loot'].includes(k))handover(q,writing)
 }
 function otherAction(k,q,t,a,home,draw){
  if(['parley','oath','give','bribe','trial','measure','loot','crown','feast','quarrel','murmur','preach'].includes(k))
@@ -8351,7 +8746,7 @@ function updateCaption(){
    const p=covertPosition(covertWatch,clock()+acc);
    line=clock()<covertWatch.arrive?'아직 마을에 도착하지 않았어요.':p.cover?'짐꾼으로 변장해 문을 지나가요.':p.climb?'줄을 잡고 담을 넘어요.':p.progress===1?'성 안에 도착했어요.':'들키지 않게 이동해요.'
   }else if(z?.b===chosen&&z.field&&clock()+acc>=z.field.start&&(director.origin||dist([cx,cy],estate().gate)<420))line=lineOfBattle(z,clock()+acc).line;
-  else if(part?.action)line='';
+  else if(part?.action)line=part.justice?part.beat.say:'';
   else if(performance.now()<director.until)line=director.intro;
   else if(part&&(onScreen||director.origin))line=part.beat.say;
   else if(!part&&director.shot?.spot?.k==='brewing'){
@@ -8917,7 +9312,7 @@ function localRender(factor){
  if(groundId!==chosen||groundSeason!==season()||stand?.d!==estate()||benchStamp!==benchPhases(estate()).join("/"))makeGround();
  c=ctx;c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle=paper;c.fillRect(0,0,w,h);c.translate(w/2,h/2);c.scale(sc*zoom*factor,sc*zoom*factor);c.translate(-cx,-cy);c.lineJoin=c.lineCap='round';
  const d=estate(),part=currentScene(),visible=townClip(factor);
- liveRuler=rulerLocation(clock()+acc,part);
+ liveRuler=rulerLocation(clock()+acc);
  c.drawImage(surface,0,0,W,H);
  currents(false,visible);
  for(let i=0;i<4;i++)if(visible(...d.fields[i],90,65))field(...d.fields[i],i);
@@ -8956,7 +9351,8 @@ function localRender(factor){
  if(visible(...d.hunt,130,80))for(let i=0;i<3;i++)if(!s.people.some(p=>p.job===3&&p.outwork&&(p.phase===1||p.outwork.slot===i&&p.phase>0)))layer(d.hunt[1],()=>deer(d.hunt[0]-55+i*50+sin(s.t*.32+i)*17,d.hunt[1]+i%2*24,.63+i*.08));
  if(!curfew(s.t))for(let i=0;i<4;i++){const x=(s.t*12+i*37+272)%1550,y=122+sin(s.t*.7+i)*13+i*4;if(visible(x,y,14,13))local(x,y,.85,()=>{let v=sin(s.t*3+i)*4;path('M-12 '+(v-3)+'Q-5 -7 0 0Q4 -6 12 '+(v-4),1.7)})}
  hoistArt(d,layer,visible,clock()+acc);frontierArt(d,layer,visible);refugeArt(d,layer,visible);insideArt(d,layer,visible);
- visitors(layer,visible);incidentArt(d,layer,visible);
+ if(chosen===4)saltLayers(d,layer);
+ justiceArt(layer,clock()+acc);visitors(layer,visible);incidentArt(d,layer,visible);
  // One fight per town. Use the original gate duel only when its location matches.
  const siegeNow=mapSiege(clock()+acc);
  if(siegeNow?.line&&!siegeNow.resolved)onMapArmy(d,siegeNow,layer,visible);
@@ -8965,7 +9361,7 @@ function localRender(factor){
  const retreat=part?.ph==='end'&&part.beat.k==='rout'&&routs.get(chosen)?.plan?.gate==='main'&&routs.get(chosen).plan.walls;
  const battle=!siegeNow&&(!part||gateDuel||retreat)&&sceneLevel(chosen,d.gate,factor)?gateStage(d):null;
  const stage=!['parade','return'].includes(liveRuler.place)&&!s.alarm&&!siegeNow&&!nearbyCare()&&!part?.action;
- const family=stage&&part?.family&&[part.a,part.b].every(p=>!p||p.id!==focus&&!p.station&&!p.flight&&!p.rescue&&!p.mission&&!atPost(p)&&!inChapel(p)&&!indoors(s,p));
+ const family=stage&&part?.family&&[part.a,part.b].every(p=>!p||p.id!==focus&&!p.station&&!p.flight&&!p.rescue&&!p.mission&&!packingSalt(p)&&!atPost(p)&&!inChapel(p)&&!indoors(s,p));
  if(stage&&(!part?.family||family))stageActors(d,part,layer,factor,battle);
  for(const p of figures()){
 
@@ -8984,7 +9380,7 @@ function localRender(factor){
  c.globalAlpha=1}
  liveRuler=null;
  twilight(false,visible);
- if(focus>=0){let p=s.people.find(p=>p.id===focus);if(p&&!p.station){p=atPost(p)?{...p,x:shopSite(s,postOf(p))[0],y:shopSite(s,postOf(p))[1]-25}:inChapel(p)?{...p,x:d.shrine[0],y:d.shrine[1]-25}:indoors(s,p)?{...p,x:doorOf(s,p)[0],y:doorOf(s,p)[1]-25}:shownResident(p);c.textAlign='center';c.font='21px Book';c.fillStyle=paper;const dy=p.outwork?-111:-85;c.fillRect(p.x-101,p.y+dy,202,32);c.fillStyle=ink;c.fillText(p.name+' · '+duty(p),p.x,p.y+dy+23,196)}}
+ if(focus>=0){let p=s.people.find(p=>p.id===focus);if(p&&!p.station&&!p.custody){p=atPost(p)?{...p,x:shopSite(s,postOf(p))[0],y:shopSite(s,postOf(p))[1]-25}:inChapel(p)?{...p,x:d.shrine[0],y:d.shrine[1]-25}:indoors(s,p)?{...p,x:doorOf(s,p)[0],y:doorOf(s,p)[1]-25}:shownResident(p);c.textAlign='center';c.font='21px Book';c.fillStyle=paper;const dy=p.outwork?-111:-85;c.fillRect(p.x-101,p.y+dy,202,32);c.fillStyle=ink;c.fillText(p.name+' · '+duty(p),p.x,p.y+dy+23,196)}}
 }
 function bound(){cx=limit(cx,W/(2*zoom),W-W/(2*zoom));cy=limit(cy,H/(2*zoom),H-H/(2*zoom))}
 function resize(){
@@ -9032,6 +9428,7 @@ function streetBlocks(d){
  const blocks=[],put=([x,y],r,h,b=3)=>blocks.push({l:x-r,r:x+r,t:y-h,b:y+b});
  put(d.hall,[85,114,74,84,40,74,89][d.i],48,5);
  if(d.i===4)put(offset(d.hall,-56,0),34,28);
+ if(d.i===4){put(saltYard(d),48,43,4);for(const b of saltCasks(d))put(b,13,26,3)}
  put(d.shrine,38,33);
  for(const [k,p] of Object.entries(d.sites)){
   if(k==='fence'||k==='wall'||k==='tower'&&s.b.wall||!s.b[k]&&s.build?.key!==k)continue;
@@ -9387,7 +9784,7 @@ function interpolate(p){
 function figures(){
  const list=[];
  for(const person of s.people){
-  if(person.flight||person.call||person.rescue||person.station||atPost(person)||inChapel(person)||indoors(s,person))continue;
+  if(packingSalt(person)||person.flight||person.call||person.rescue||person.station||atPost(person)||inChapel(person)||indoors(s,person))continue;
   const p=townPose(estate(),interpolate(person));
   list.push(p)
  }
@@ -9564,8 +9961,8 @@ function troop(x,y,enemy,hit,i,phase=(s.t+acc)*9,arm=armsOf(chosen),pose='march'
     path('M-3 5L9 -16L12 -19L11 -14L0 1M-4 -4L5 1',2.2,paper)
    })
   }else if(pose!=='run'){
-   line([14,-4,18,-47],2);
-   path('M15 -43L19 -52L21 -43Z',1,ink);
+   line([14,-4,18,-50],2);
+   path('M14 -46L19 -59L23 -46L19 -48Z',1,ink);
    if(i%3===0){
     const wave=gust(s.t+acc)*3;
     path('M18 -43Q29 -45 40 '+(-41+wave)+'l-5 5 4 6L18 -32Z',1.45,coat);
@@ -10414,7 +10811,7 @@ function alarmPanel(){
   text+=row('성 안 '+h+'명','예배당 '+c+'명')+row('이동·엄폐 '+running+'명','피난 따라가기　›','evacuate');
   text+='<small>농사와 사냥을 멈췄어요. 보급 수레 '+a.blocked+'대가 성 밖에서 기다려요.</small>'
  }
- return text+wardPanel(a)+row('경보 당시 식량 '+a.stock,(a.clear?'전투 직후 ':'남은 식량 ')+(a.clear?a.left:s.food))+row('배급 '+a.issued,'부족 '+a.short)
+ return text+wardPanel(a)+row('경보 당시 식량 '+a.stock,(a.clear?'전투 직후 ':'남은 식량 ')+(a.clear?(a.left??s.lastSiege?.left??s.food):s.food))+row('배급 '+a.issued,'부족 '+a.short)
 }
 function flightSummary(){
  const a=s.alarm;
@@ -11337,6 +11734,12 @@ function legislature(k){
   if(agents.length)html+='<h3>진행 중인 밀명</h3>'+agents.map(agentSummary).join('');
   const first=events[0];
   if(first)html+='<h3>최근 사건</h3>'+journalRows([first]);
+  html+='<h3>구금과 재판</h3>';
+  for(const v of world.v){
+   const scene=justiceScene(v,clock()+acc);
+   html+=row(villages[v.i],gaolName(v)+' · '+cellCount(v)+'명　›','gaol'+v.i);
+   if(scene)html+=row(scene.beat.say,'현장　›','justice'+v.i)
+  }
   html+='<h3>영지별 정무</h3>';
   for(const v of world.v){
    const i=v.i,q=v.council,l=leader(i);
@@ -11759,6 +12162,8 @@ function councilScene(t){
  if(s.occupation)return result('alarm',s.occupation.lord?.released?'통치자가 풀려나 철수를 기다려요.':'적군이 대청으로 다가오고 있어요.');
  if(s.alarm?.inner&&!s.alarm.clear)return result('alarm','성 안의 두 번째 방어선에서 싸우고 있어요.');
  if(sealed(s)||s.raid||s.raidAt>=t&&s.raidAt-t<6)return result('alarm','성문을 지킬 사람을 정하고 있어요.');
+ const event=currentScene(t),ceremony=hallCeremony(event);
+ if(ceremony)return result('ceremony',ceremony+' · 대청에 모였어요.',{ceremony,k:event.beat.k,q:event.q});
  const vote=s.relief?.vote;
  if(vote&&t>=vote.t&&t-vote.t<8){
   const elapsed=t-vote.t,speaker=Math.min(2,Math.floor(elapsed/1.5));
@@ -11794,6 +12199,7 @@ function councilScene(t){
  return result('write','서기가 오늘의 일을 장부에 적어요.')
 }
 function roomLife(key,t){
+ if(key==='salt'||key==='gaol')return justiceLife(key,t);
  if(trades[key])return workshopLife(key,t);
  if(key==='chapel')return chapelLife(t);
  if(key==='housing')return housingLife(t);
@@ -11978,6 +12384,9 @@ function drawCourt(scene,t,arm){
   const talking=phase==='debate'&&age<2||phase==='alarm';
   c.rotate(talking?.07*sin(t*5):.017*sin(t*2));
   if(seated)lordFigure(arm,t);else civilianSample(chosen);
+  if(seated&&phase==='ceremony'&&scene.k==='crown'){
+   local(0,-65+14*smooth(.18,.77,scene.q),.88,()=>path('M-11 0L-13 -12L-5 -6L0 -14L6 -6L13 -12L11 0Z',2,paper))
+  }
   if(talking)path('M15 -40l6 -4M17 -36l6 1',1.8);
   if(phase==='seal'){
    const press=smooth(9.2,10,age)-smooth(10.6,11,age);
@@ -11996,7 +12405,9 @@ function drawCourt(scene,t,arm){
   }
  }else{
   delegate(163,1,t,phase==='write'?'write':phase==='meal'?'eat':'speak',1);
-  if(phase==='report')delegate(279,2,t,'listen',-1);
+  if(phase==='ceremony'){
+   delegate(282,1,t,'speak',-1);writ(258-18*smooth(.25,.75,scene.q),183,.8)
+  }else if(phase==='report')delegate(279,2,t,'listen',-1);
   else if(present&&leader(chosen).heir)local(277,203,leader(chosen).heir.age<18?.71:.93,()=>{c.scale(-1,1);civilianSample(chosen)})
  }
  courtTable();
@@ -12014,7 +12425,7 @@ function roomText(el,value){if(el.textContent!==value)el.textContent=value}
 function flipRoom(dir){
  const key=activeRoom()?.dataset.key;
  if(!key)return;
- const keys=trades[key]&&!s.b[key]?shops:['hall',...homeKeys(s),'chapel',...shops.filter(k=>s.b[k]),'housing',...camps(s)];
+ const keys=trades[key]&&!s.b[key]?shops:['hall',...homeKeys(s),'chapel',...shops.filter(k=>s.b[k]),'housing',...camps(s),'gaol',...(chosen===4?['salt']:[])];
  openPane('room',keys[(keys.indexOf(key)+dir+keys.length)%keys.length])
 }
 function roomMemberArt(){
@@ -12045,6 +12456,7 @@ function updateRoomList(el,life,t){
   roomText($('petition'),s.pray?'기도 듣기':'지난 기도')
  }
  if(life.court){
+  if($('gaolCount'))roomText($('gaolCount'),'구금 '+cellCount(s)+'명　›');
   const q=s.council;
   const msg=life.court.ballot?.rule?'피난 순서 정하기':life.court.phase==='alarm'?'긴급 회의':life.court.phase==='hearing'?'분쟁 중재':
    life.court.phase==='gather'?'회의 준비':life.court.phase==='debate'?'의견 나누기':
@@ -12066,6 +12478,7 @@ function refreshRoom(el,force=false){
   $('roomPause').innerHTML=ic(paused?'play':'pause');
   $('roomPause').setAttribute('aria-label',paused?'계속하기':'일시 정지')
  }
+ if(key==='salt'||key==='gaol')return justiceRoom(el,life,t);
  const sheltered=refugeGuests(s,key).length;
  roomText($('roomLine'),sheltered&&s.occupation?(life.key==='chapel'&&s.alarm?.chapel?'주민들이 손을 들고 항복해요.':'적군이 떠날 때까지 몸을 낮춰요.'):sheltered?sheltered+'명이 이곳에 대피했어요. 식량 '+s.food:life.line);
  updateRoomList(el,life,t);
@@ -12162,8 +12575,8 @@ function nightKeep(scene,t,arm){
 function keepDetails(scene,t){
  const sleep=scene.phase==='sleep',night=sleep||scene.phase==='retire'||scene.phase==='wake';
  const role=scene.host;
- const state=scene.outing||({sleep:'침실에서 취침',retire:'침실로 이동',wake:'아래층으로 이동',alarm:'긴급 회의',meal:'저녁 식사',write:'기록 확인',report:'보고 듣기',hearing:'다툼 중재',ruins:'성 밖'})[scene.phase]||'평의회 참석';
- roomText($('hostDuty'),role+' · '+state);
+ const state=scene.outing||scene.ceremony||({sleep:'침실에서 취침',retire:'침실로 이동',wake:'아래층으로 이동',alarm:'긴급 회의',meal:'저녁 식사',write:'기록 확인',report:'보고 듣기',hearing:'다툼 중재',ruins:'성 밖'})[scene.phase]||'평의회 참석';
+ roomText($('hostDuty'),role+(scene.present&&!leader(chosen).regent?' '+leader(chosen).nm:'')+' · '+state);
  roomText($('guardDuty'),s.occupation?'점령 중':s.alarm?.inner&&!s.alarm.clear?'안쪽 방어선':scene.phase==='ruins'?'비어 있음':scene.phase==='alarm'?'성문 방어':night?dayTime(t)>=30.6&&dayTime(t)<32.2?'보초 교대':'복도와 대청 순찰':'성문 경비')
 }
 function keepInterior(t,life){
@@ -12379,7 +12792,7 @@ const workSteps={
  tower:[[2,'성벽 너머를 살펴봐요.'],[5,'반대편 창으로 걸어가요.'],[7,'숲과 언덕을 살펴봐요.']]
 };
 function shopIndex(){
- return shops.map(k=>{
+ return (chosen===4?row('소금 창고','소금 '+stock(s,4)+'　›','roomsalt'):'')+shops.map(k=>{
   const p=staffOf(s,k);
   const label=!s.b[k]?'미리 보기':s.damage?.[k]?'수리 중':p&&postOf(p)===k?(atPost(p)?p.name+' · 일하는 중':'출근 중'):dayTime(s.t)>=21?'문 닫음':'비어 있음';
   return row(roomNames[k],esc(label)+'　›','room'+k)
@@ -12420,6 +12833,10 @@ function updateWorkshop(f){
  roomText($('batchCount'),(Math.floor(s.t/dayLength)===batch.day?'오늘 ':'지난번 ')+batch.count+trades[f.key].unit)
 }
 function shopHit(pt){
+ if(chosen===4){
+  const [x,y]=saltYard(estate());
+  if(Math.abs(pt[0]-x)<49&&pt[1]>y-63&&pt[1]<y+6)return 'salt'
+ }
  let key=null,min=Infinity;
  for(const k of shops)if(s.b[k]){
   const tall=k==='tower'||k==='mill',pos=shopSite(s,k);
@@ -12836,7 +13253,7 @@ function kinRow(label,id){
 function roomShelf(key){
  const left='<canvas id="roomPlate" width="880" height="448" data-key="'+key+'"></canvas>'+
   '<nav><button data-do="previousRoom" aria-label="이전 집">‹</button><span id="roomLine"></span><button data-do="nextRoom" aria-label="다음 집">›</button></nav>';
- return [roomNames[key]?villages[chosen]+' · '+roomNames[key]:key==='hall'?villages[chosen]+' · '+estate().name:key==='chapel'?villages[chosen]+' · 예배당':placeName(key),bookSpread(left,'<div id="roomList"></div>')]
+ return [key==='gaol'?villages[chosen]+' · 구금과 재판':key==='salt'?villages[chosen]+' · 소금 창고':roomNames[key]?villages[chosen]+' · '+roomNames[key]:key==='hall'?villages[chosen]+' · '+estate().name:key==='chapel'?villages[chosen]+' · 예배당':placeName(key),bookSpread(left,'<div id="roomList"></div>')]
 }
 function roomRoster(key,life){
  if(life.shop)return (s.damage?.[key]?guestRows(key):'')+workshopList(life);
@@ -12846,7 +13263,7 @@ function roomRoster(key,life){
  let right=guestRows(key);
  if(s.damage?.[key])return right;
  if(hall){
-  right+=row('성곽 '+fortLevel(s)+'단계',fortNames[fortLevel(s)])+'<h3>성 안의 하루</h3>'+row('성주와 관리','<span id="hostDuty"></span>')+row('경비','<span id="guardDuty"></span>')+
+  right+=row(gaolName(s),'<span id="gaolCount"></span>','roomgaol')+row('성곽 '+fortLevel(s)+'단계',fortNames[fortLevel(s)])+'<h3>성 안의 하루</h3>'+row('성주와 관리','<span id="hostDuty"></span>')+row('경비','<span id="guardDuty"></span>')+
    '<h3>평의회 · <span id="agenda"></span></h3>'+row('세 모임이 아홉 표를 나눠 가져요.','기록　›','rule'+chosen)+'<h3>'+(present?'이 성의 주인':'이곳을 다스리는 가문')+'</h3>'+
    row(esc(SIM.nm(chief)),chief.gen+'대 · '+Math.floor(chief.age)+'세')+
    (chief.heir?row('후계자',Math.floor(chief.heir.age)+'세'):row('후계자','아직 정해지지 않음'))+
@@ -13442,7 +13859,7 @@ function date(t){
 const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 function notice(x){flash=x;flashUntil=performance.now()+3200;hud()}
 function hide(){readingPane('');director.last=performance.now();panelName='';$('pane').hidden=true;focus=-1;save();hud();render()}
-function duty(p){if(p.rescue)return p.rescue;if(p.job===4)return workInk.duty(p);if(p.outwork&&p.job===p.outwork.job)return workInk.duty(p);if(postOf(p))return atPost(p)?jobs[p.job]:'출근 중';if(inChapel(p))return '예배 중';if(p.job===7&&p.phase===0)return '예배당 가는 길';if(s.damage?.[p.house]&&p.job===15)return returned(p)?sleeping(p)?'취침 중':'피난 중':'대피 중';return indoors(s,p)?roomDuty(s,p,s.t):p.job===8&&darkAt(clock())?'야간 순찰':jobs[p.job]}
+function duty(p){if(packingSalt(p))return '소금 창고 · 포대에 담기';if(p.rescue)return p.rescue;if(p.job===4)return workInk.duty(p);if(p.outwork&&p.job===p.outwork.job)return workInk.duty(p);if(postOf(p))return atPost(p)?jobs[p.job]:'출근 중';if(inChapel(p))return '예배 중';if(p.job===7&&p.phase===0)return '예배당 가는 길';if(s.damage?.[p.house]&&p.job===15)return returned(p)?sleeping(p)?'취침 중':'피난 중':'대피 중';return indoors(s,p)?roomDuty(s,p,s.t):p.job===8&&darkAt(clock())?'야간 순찰':jobs[p.job]}
 function hud(){
  lightHUD();
  $('doors').hidden=!!view;
@@ -13567,7 +13984,7 @@ function openPane(k,extra=''){
  }
  t+=row('생산과 목장','작업 · 말 따라보기　›','husbandry');
  t+=row('집과 살림',s.relief?'피난처와 수리비　›':'잠자리와 공사비　›','roomhousing');
- t+=row('성 안 보기','주인과 무기고　›','roomhall')+row('옷과 장신구','유행 살펴보기　›','fashion');
+ t+=row('성 안 보기','주인과 무기고　›','roomhall')+row('구금과 재판',gaolName(s)+'　›','roomgaol')+row('옷과 장신구','유행 살펴보기　›','fashion');
  t+=row('영지 정무','평의회 · 경비 · 첩보　›','rule'+chosen);
  t+='<p>'+(ruins.has(s)?'마을이 불탔어요. 남은 사람들이 함께 버티고 있어요.':h.story)+'</p>';
  const ruler=leader(chosen);
@@ -13610,11 +14027,11 @@ function openPane(k,extra=''){
  hud();render()
 }
 function watch(id){hide();focus=id;zoom=1.85;follow();hud()}
-function follow(){let p=s.people.find(p=>p.id===focus);if(p&&atPost(p)){[cx,cy]=shopSite(s,postOf(p));cy-=44;bound();return}if(p&&inChapel(p)){[cx,cy]=estate().shrine;cy-=44;bound();return}if(p&&indoors(s,p)){[cx,cy]=doorOf(s,p);cy-=44;bound();return}if(p)p=shownResident(p);if(p?.station){focus=-1;setView(true);return}if(p){cx=p.x;cy=p.y-42;bound()}else focus=-1}
+function follow(){let p=s.people.find(p=>p.id===focus);if(p&&packingSalt(p)){focus=-1;return openPane('room','salt')}if(p?.custody){focus=-1;return openPane('room','gaol')}if(p&&atPost(p)){[cx,cy]=shopSite(s,postOf(p));cy-=44;bound();return}if(p&&inChapel(p)){[cx,cy]=estate().shrine;cy-=44;bound();return}if(p&&indoors(s,p)){[cx,cy]=doorOf(s,p);cy-=44;bound();return}if(p)p=shownResident(p);if(p?.station){focus=-1;setView(true);return}if(p){cx=p.x;cy=p.y-42;bound()}else focus=-1}
 function tap(x,y){
  if(panelName){hide();return}
  if(bare)return;
- let pt=[cx+(x-w/2)/sc/zoom,cy+(y-h/2)/sc/zoom],near=s.people.filter(p=>!p.station&&!p.flight?.inside&&!atPost(p)&&!inChapel(p)&&!indoors(s,p)).map(p=>shownResident(p)).map(p=>[p.id,dist(pt,[p.x,p.y-16])]).sort((a,b)=>a[1]-b[1])[0];
+ let pt=[cx+(x-w/2)/sc/zoom,cy+(y-h/2)/sc/zoom],near=s.people.filter(p=>!packingSalt(p)&&!p.station&&!p.custody&&!p.flight?.inside&&!atPost(p)&&!inChapel(p)&&!indoors(s,p)).map(p=>shownResident(p)).map(p=>[p.id,dist(pt,[p.x,p.y-16])]).sort((a,b)=>a[1]-b[1])[0];
  const d=estate();
  const patient=world.aid?.find(e=>tendingIn(e,clock())===chosen&&dist(pt,streetPoint(e,...aidSite(aidLayout(e),clock())))<42);
  if(patient)return watchAction(null,patient);
@@ -13627,6 +14044,7 @@ function tap(x,y){
   if(dist(pt,d.gate)<72)return command('battleView')
  }
  for(const k of camps(s))if(dist(pt,offset(tentSite(s,k),0,-16))<32)return openPane('room',k);
+ if(near&&near[1]<23&&s.people.find(p=>p.id===near[0])?.job===8)return openPane('bio',s.people.find(p=>p.id===near[0]));
  if(dist(pt,offset(d.hall,0,-54))<70)return openPane('home','hall');
  for(const k of homeKeys(s))if(dist(pt,offset(site(k),0,-29))<36)return openPane('room',k);
  if(dist(pt,offset(d.shrine,0,-30))<48)return openPane('room','chapel');
@@ -13678,6 +14096,9 @@ function command(k){
   const [i,id]=k.slice(8).split('-').map(Number);
   setView(false,i,false);return openPane('bio',s.people.find(p=>p.id===id))
  }
+ if(/^justice[0-6]$/.test(k))return followRaid(+k.slice(7));
+ if(/^gaol[0-6]$/.test(k)){setView(false,+k.slice(4),false);return openPane('room','gaol')}
+ if(/^writ[0-9]+$/.test(k)){const el=activeRoom();if(el){el.picked=+k.slice(4);refreshRoom(el,true)}return}
  if(k.startsWith('room'))return openPane('room',k.slice(4));
  if(k.startsWith('bio')){
   const person=s.people.find(p=>p.id===+k.slice(3));

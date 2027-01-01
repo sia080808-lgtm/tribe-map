@@ -68,7 +68,7 @@ function assign(p){
  else if(num(3)<(risk||f===3?Math.ceil(n*.28):Math.max(1,Math.floor(n*.12)))){j=3;pt=around(d.hunt,117,48)}
  else if(s.build?.yard&&masonryOpen(s)&&yardLot(s)>=0&&!curfew(s.t))return startMason(s,p,yardLot(s));
  else if(s.build&&s.build.key!=='wall'&&num(4)<Math.min(3,Math.ceil(n/6))){j=4;p.task=s.build.key;pt=[s.build.x+random()*60-30,s.build.y+15]}
- else if([1,4,5].includes(s.i)&&num(14)<1&&stock(s,s.i)<18){j=14;pt=d.work.slice()}
+ else if([1,4,5].includes(s.i)&&num(14)<1&&stock(s,s.i)<18){j=14;pt=s.i===4?offset(saltYard(d),0,30):d.work.slice()}
  else if(num(1)<Math.ceil(n*.13)&&(s.wood<35||s.wood<s.stone)){j=1;pt=around(d.wood,93,49)}
  else if(num(2)<Math.ceil(n*.11)&&s.stone<40){j=2;pt=around(d.ore,88,43)}
  else if(b.fence&&num(8)<1){j=8;pt=front(d,-30,random()*64-32)}
@@ -180,7 +180,7 @@ function tick(){
 
 
  stableTick(s);
- if(s.feud&&s.t>=s.feud){s.feud=0;s.gold=Math.max(0,s.gold-3);s.order=Math.min(100,s.order+6);add('마을 어른들이 중재해 두 집안이 화해했다.','갈등')}
+ if(s.feud&&s.t>=s.feud){detainBrawler(s);s.feud=0;s.gold=Math.max(0,s.gold-3);s.order=Math.min(100,s.order+6);add('마을 어른들이 중재해 두 집안이 화해했다.','갈등')}
  if(s.pray&&(s.t-s.pray.at>38||s.pray.ask==='rain'&&season()!==1||s.pray.ask==='peace'&&!s.feud&&s.order>57))s.pray=null;
  if(s.serviceAt&&s.serviceAt<=s.t)gatherForService();
  const daytime=dayTime(s.t);

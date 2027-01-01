@@ -98,6 +98,12 @@ function refreshYard(v){
   if(p.rescue||p.mission||p.station)continue;
   const here=[p.x,p.y],goal=p.aim||here;
   if(dist(nav.snap(here),here)>8)[p.x,p.y]=nav.snap(here);
+  if(p.outwork?.kind==='salt'&&dist(saltYard(before),saltYard(d))){
+   if(p.phase===1){p.phase=0;delete p.outwork.at}
+   if(p.phase===3)[p.x,p.y]=nav.snap(offset(saltYard(d),-18,15));
+   else walkTo(p,p.phase===2?offset(saltYard(d),-18,15):offset(saltYard(d),0,30));
+   continue
+  }
   if(p.phase!==0&&p.phase!==2)continue;
   let dest=goal;
   if(before.fields!==d.fields&&p.job===0&&p.phase===0){

@@ -8,7 +8,7 @@ const workSteps={
  tower:[[2,'성벽 너머를 살펴봐요.'],[5,'반대편 창으로 걸어가요.'],[7,'숲과 언덕을 살펴봐요.']]
 };
 function shopIndex(){
- return shops.map(k=>{
+ return (chosen===4?row('소금 창고','소금 '+stock(s,4)+'　›','roomsalt'):'')+shops.map(k=>{
   const p=staffOf(s,k);
   const label=!s.b[k]?'미리 보기':s.damage?.[k]?'수리 중':p&&postOf(p)===k?(atPost(p)?p.name+' · 일하는 중':'출근 중'):dayTime(s.t)>=21?'문 닫음':'비어 있음';
   return row(roomNames[k],esc(label)+'　›','room'+k)
@@ -49,6 +49,10 @@ function updateWorkshop(f){
  roomText($('batchCount'),(Math.floor(s.t/dayLength)===batch.day?'오늘 ':'지난번 ')+batch.count+trades[f.key].unit)
 }
 function shopHit(pt){
+ if(chosen===4){
+  const [x,y]=saltYard(estate());
+  if(Math.abs(pt[0]-x)<49&&pt[1]>y-63&&pt[1]<y+6)return 'salt'
+ }
  let key=null,min=Infinity;
  for(const k of shops)if(s.b[k]){
   const tall=k==='tower'||k==='mill',pos=shopSite(s,k);

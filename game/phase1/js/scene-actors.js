@@ -29,37 +29,10 @@ function sceneTrack(d,part,places){
 function stageActors(d,part,layer,factor,battle){
  if(!part||part.action)return;
  if(part.family)return familyActors(d,part,layer,factor);
- if(part.beat.who==='lord'&&rulerLocation(clock()+acc,part).place==='visit')return outdoorLord(d,part,layer,factor);
+ if(hallCeremony(part))return;
+ // A domestic report has no separate stand-in walking around the keep.
+ if(part.beat.who==='lord'&&['hall','home'].includes(part.beat.at)&&!['banner','burn','cart','haul','mourn'].includes(part.beat.k))return;
  if(!battle)paintActors(d,part,layer,factor,2)
-}
-function outdoorLord(d,part,layer,factor){
- const {beat:b,q}=part,t=clock()+acc,arm=armsOf(chosen),places=scenePlaces(d);
- const fade=smooth(0,.08,q)*(1-smooth(.9,1,q));
- if(b.k==='arrive'||b.k==='home'){
-  // Both homecoming scripts approach the gate from the road.
-  const track=sceneTrack(d,{beat:{k:"arrive",at:"road",who:"lord"}},places);
-  const [x,y,dir]=track.point(track.total-Math.min(track.total,135)*(1-q));
-  if(layer.actors||sceneLevel(chosen,[x,y],factor))onStreet(layer,"lord",x,y,()=>local(x,y,1,()=>{
-   c.globalAlpha*=fade;
-   showRuler('visit',()=>indoorWalk(0,0,dir,1,t,true,()=>lordFigure(arm,t,true)))
-  }));
-  return
- }
- const [x,y]=places[b.at];
- if(!sceneLevel(chosen,[x,y],factor))return;
- layer(y+3,()=>local(x,y,1,()=>{
-  c.globalAlpha*=fade;
-  showRuler('visit',()=>{
-  if(b.k==='kneel'){
-   const bend=smooth(.09,.67,q);
-   line([-4,-10+6*bend,-5-10*bend,0,0,0,7,-10+6*bend,9,0,13,0],2.5);
-   c.translate(0,5*bend);c.rotate(.38*bend);lordFigure(arm,t,true)
-  }else if(b.k==='yield'){
-   lordFigure(arm,t);handTalk(t);
-   for(const side of [-1,1])local(side*40,3,1,()=>{c.scale(-side,1);civilianSample(chosen)})
-  }else smallCourt(b.k,q,t,arm,true)
-  })
- }))
 }
 function paintActors(d,part,layer,factor,detail){
  if(!part||view)return;
@@ -133,7 +106,7 @@ function paintActors(d,part,layer,factor,detail){
    }else if(b.who==='lord'){
     // An official represents the household when the lord is in the keep.
     indoorWalk(0,0,facing,1,t,walking?q<.95:q<.74,()=>{
-     civilian(d.i,1);line([6,-20,12,-15,15,-19],2)
+     civilian(d.i,1);line([6,-20,12,-15,15,-19],2);writ(14,-15,.72)
     })
    }else{
     const enemy=b.who==='a'&&part.from!==chosen;

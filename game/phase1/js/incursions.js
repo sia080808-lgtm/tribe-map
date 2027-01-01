@@ -244,9 +244,12 @@ function raidTick(v,z){
    }
   }
   // Engine sabotage already applied its diplomatic consequences exactly once.
+  const seized=raiderAt(z,t).slice(0,2),escortAt=z.hit+z.run+1.25;
+  const crime=({convoy:'상단 약탈',cattle:'가축 절도',granary:'곳간 방화',gate:'문지기 매수',rumor:'유언비어 유포',fire:'방화',wreck:'시설 파괴'})[z.kind]||'습격';
+  const name=givenName(u?.i??v.i,z.id+31);
   if(!z.event&&u&&leader(z.a)!==leader(v.i)){
-   detain({a:z.a,b:v.i,name:'습격대원',kind:'raid',party:2,source:holder(z.a),target:holder(v.i)},'습격')
-  }
+   detain({a:z.a,b:v.i,name,kind:z.kind==='fire'?'arson':'raid',party:2,source:holder(z.a),target:holder(v.i),seized,escortAt},crime)
+  }else bookLocal(v,z.a,z.flame?'arson':'raid',name,crime,seized,{start:escortAt,proof:z.kind!=='rumor'})
  }
  if(t>=z.hit+z.run+(z.caught?1.25:.35)){
   if(z.kind==='convoy'&&z.loot&&!z.caught&&u)change(u,z.cargo,z.loot);

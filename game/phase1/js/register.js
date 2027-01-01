@@ -12,7 +12,7 @@ function kinRow(label,id){
 function roomShelf(key){
  const left='<canvas id="roomPlate" width="880" height="448" data-key="'+key+'"></canvas>'+
   '<nav><button data-do="previousRoom" aria-label="이전 집">‹</button><span id="roomLine"></span><button data-do="nextRoom" aria-label="다음 집">›</button></nav>';
- return [roomNames[key]?villages[chosen]+' · '+roomNames[key]:key==='hall'?villages[chosen]+' · '+estate().name:key==='chapel'?villages[chosen]+' · 예배당':placeName(key),bookSpread(left,'<div id="roomList"></div>')]
+ return [key==='gaol'?villages[chosen]+' · 구금과 재판':key==='salt'?villages[chosen]+' · 소금 창고':roomNames[key]?villages[chosen]+' · '+roomNames[key]:key==='hall'?villages[chosen]+' · '+estate().name:key==='chapel'?villages[chosen]+' · 예배당':placeName(key),bookSpread(left,'<div id="roomList"></div>')]
 }
 function roomRoster(key,life){
  if(life.shop)return (s.damage?.[key]?guestRows(key):'')+workshopList(life);
@@ -22,7 +22,7 @@ function roomRoster(key,life){
  let right=guestRows(key);
  if(s.damage?.[key])return right;
  if(hall){
-  right+=row('성곽 '+fortLevel(s)+'단계',fortNames[fortLevel(s)])+'<h3>성 안의 하루</h3>'+row('성주와 관리','<span id="hostDuty"></span>')+row('경비','<span id="guardDuty"></span>')+
+  right+=row(gaolName(s),'<span id="gaolCount"></span>','roomgaol')+row('성곽 '+fortLevel(s)+'단계',fortNames[fortLevel(s)])+'<h3>성 안의 하루</h3>'+row('성주와 관리','<span id="hostDuty"></span>')+row('경비','<span id="guardDuty"></span>')+
    '<h3>평의회 · <span id="agenda"></span></h3>'+row('세 모임이 아홉 표를 나눠 가져요.','기록　›','rule'+chosen)+'<h3>'+(present?'이 성의 주인':'이곳을 다스리는 가문')+'</h3>'+
    row(esc(SIM.nm(chief)),chief.gen+'대 · '+Math.floor(chief.age)+'세')+
    (chief.heir?row('후계자',Math.floor(chief.heir.age)+'세'):row('후계자','아직 정해지지 않음'))+

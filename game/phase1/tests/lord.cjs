@@ -28,7 +28,13 @@ const {pathToFileURL}=require('node:url');
      setView(false,i,false);
      const d=estate();
      for(const k of [1,1.7,2.5])outside(d.hall,k,0);
-     hall(leader(i).seat===i&&!leader(i).regent?1:0)
+     hall(leader(i).seat===i&&!leader(i).regent?1:0);
+     const path=footway(d,offset(d.hall,0,34),d.exit);
+     for(const fate of ['escape','captive']){
+      s.occupation={squad:[{i:(i+1)%7,j:0,at:8,end:11,exit:path,legs:[{task:'hall',route:path,start:0,arrive:7,until:8}]}],leave:8,lord:{arm:i,fate,route:path,contact:0,start:0,arrival:7}};
+      outside(d.hall,2,1);hall(0);
+      delete s.occupation
+     }
     }
     setView(false,0,false);
     const d=estate(),sites=scenePlaces(d);
@@ -38,12 +44,12 @@ const {pathToFileURL}=require('node:url');
     const play=(kind,k,at,who='lord')=>{event={kind,q:.5,ph:'local',beat:{who,k,at,say:'검사'}}};
     for(const k of [1,1.7,2.5]){
      play('trade','parley','gate');outside(sites.gate,k,0);hall(1);
-     play('ally','parley','gate');outside(sites.gate,k,1);
-     if(!hall(0).includes('성문'))throw Error('missing location');
-     play('ally','oath','gate');outside(sites.gate,k,1);
-     play('succ','crown','hall');outside(sites.hall,k,1);hall(0);
+     play('ally','parley','gate');outside(sites.gate,k,0);
+     hall(1);if(roomLife('hall',clock()).court.phase!=='ceremony')throw Error('missing location');
+     play('ally','oath','gate');outside(sites.gate,k,0);
+     play('succ','crown','hall');outside(sites.hall,k,0);hall(1);
      play('succ','oath','hall','folk');outside(sites.hall,k,0);hall(1);
-     play('ransom','home','road');outside(sites.road,k,1);hall(0);
+     play('ransom','home','road');outside(sites.road,k,0);hall(1);
      event=null;outside(d.hall,k,0);hall(1)
     }
     if(encodeGame(chosen,view,atlasMode,paused)!==start)throw Error('view changed world');

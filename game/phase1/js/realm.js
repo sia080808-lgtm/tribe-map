@@ -14,7 +14,7 @@ function broadcast(text,kind,a,b){
 function createWorld(seed=9243){
  resetFortPlans();
  chosen=0;
- world={version:4,topography:1,marches:1,estates:1,seed,v:[],roads:routes.map(([a,b],id)=>({a,b,id,trust:0,last:-100,ally:false,trip:null,war:null})),
+ world={version:4,topography:2,marches:1,estates:1,seed,v:[],roads:routes.map(([a,b],id)=>({a,b,id,trust:0,last:-100,ally:false,trip:null,war:null})),
    news:[],trades:0,fights:0,pacts:0,nextSale:4,lastId:0,pending:[],bonds:[]};
  const initial=startPolitics(seed);
  for(let i=0;i<7;i++){
@@ -202,6 +202,7 @@ function worldTick(){
  settleDues(clock());
  if(world.pending.length)dispatchPending();
  aidTick();nightEvent();incidentTick();
+ theftTick();for(const v of world.v)gaolTick(v);
  for(const v of world.v)if(v.gap)mendBreach(v);
  if(!curfew(clock())&&clock()>=world.nextSale){exchange();world.nextSale=clock()+5}
 }

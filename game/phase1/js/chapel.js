@@ -87,8 +87,8 @@ function nightKeep(scene,t,arm){
 function keepDetails(scene,t){
  const sleep=scene.phase==='sleep',night=sleep||scene.phase==='retire'||scene.phase==='wake';
  const role=scene.host;
- const state=scene.outing||({sleep:'침실에서 취침',retire:'침실로 이동',wake:'아래층으로 이동',alarm:'긴급 회의',meal:'저녁 식사',write:'기록 확인',report:'보고 듣기',hearing:'다툼 중재',ruins:'성 밖'})[scene.phase]||'평의회 참석';
- roomText($('hostDuty'),role+' · '+state);
+ const state=scene.outing||scene.ceremony||({sleep:'침실에서 취침',retire:'침실로 이동',wake:'아래층으로 이동',alarm:'긴급 회의',meal:'저녁 식사',write:'기록 확인',report:'보고 듣기',hearing:'다툼 중재',ruins:'성 밖'})[scene.phase]||'평의회 참석';
+ roomText($('hostDuty'),role+(scene.present&&!leader(chosen).regent?' '+leader(chosen).nm:'')+' · '+state);
  roomText($('guardDuty'),s.occupation?'점령 중':s.alarm?.inner&&!s.alarm.clear?'안쪽 방어선':scene.phase==='ruins'?'비어 있음':scene.phase==='alarm'?'성문 방어':night?dayTime(t)>=30.6&&dayTime(t)<32.2?'보초 교대':'복도와 대청 순찰':'성문 경비')
 }
 function keepInterior(t,life){

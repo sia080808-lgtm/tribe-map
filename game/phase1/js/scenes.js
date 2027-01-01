@@ -116,17 +116,15 @@ function mapSiege(t){
  const last=visualWorld===world?routs.get(chosen)?.z:null;
  return last?.field&&t-last.end<4?last:null
 }
-// A 'lord' beat can also mean an envoy, a cart or a flag. Only personal
-// appearances take the reigning lord away from the keep, at every zoom.
-function lordOuting(part,t){
- const b=part?.beat;
- if(b?.who!=='lord'||leader(chosen).seat!==chosen||leader(chosen).regent||ruins.has(s))return '';
- if(sealed(s)||s.raid||s.raidAt>=t&&s.raidAt-t<6||mapSiege(t)||nearbyCare(t))return '';
- if(b.k==='crown')return '성 앞에서 즉위식 참석';
- if(b.k==='yield')return '성 앞에서 주민과 대화';
- if(b.k==='kneel')return b.at==='gate'?'성문에서 서약':'성 앞에서 서약';
- if(part.kind==='ally'&&['parley','oath'].includes(b.k))return '성문에서 동맹 회담';
- if(part.kind==='release'&&b.k==='arrive'||part.kind==='ransom'&&b.k==='home')return '성으로 돌아오는 중';
+// Ceremonies take place at the high table. Reports may also be addressed
+// to a steward in a dependent manor.
+function hallCeremony(part){
+ const b=part?.beat;if(!b||part.action||part.family||b.who!=='lord')return '';
+ if(b.k==='crown')return '새 통치자의 취임식';
+ if(b.k==='yield')return '주민 대표 접견';
+ if(b.k==='kneel')return '충성 서약';
+ if(part.kind==='ally'&&['parley','oath'].includes(b.k))return '동맹 사절 접견';
+ if(part.kind==='release'&&b.k==='arrive'||part.kind==='ransom'&&b.k==='home')return '귀환 보고';
  return ''
 }
 function currentScene(time=clock()+acc){
@@ -157,7 +155,7 @@ function visibleStories(){
  const base=(sceneBooks.get(world)?.spots||[]).filter(x=>x.k!=='sabotage'||!world.covert),extra=[];
  for(const v of world.v){
   const action=publicScene(v,clock()+acc);
-  if(action)base.push({at:v.i,k:'sabotage',pri:action.beat.k==='repair'?49:70,live:true,say:''})
+  if(action)base.push({at:v.i,k:'sabotage',pri:action.beat.k==='repair'?49:70,live:true,say:action.justice?action.beat.say:''})
  }
  base.sort((a,b)=>b.pri-a.pri);
  for(const v of world.v){

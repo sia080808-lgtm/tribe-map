@@ -88,16 +88,20 @@ function freightRoad(d){
 }
 function cartRock(d,x,y){return cliffAt(d,x,y-8,56)}
 function adoptGround(){
- if(world.topography===1)return;
- world.topography=1;
- for(const v of world.v){
+ if(world.topography===2)return;
+ const upgraded=world.topography===1;world.topography=2;
+ if(!upgraded)for(const v of world.v){
   if(v.build?.yard?.level===4)for(const q of v.build.yard.lots)q.graded=true
  }
  resetFortPlans(world.v);
- for(const v of world.v)for(const p of v.people){
+ for(const v of upgraded?[world.v[4]]:world.v)for(const p of v.people){
   if(p.rescue||p.station||p.mission)continue;
   const d=estates[v.i],nav=paths(d),a=p.outwork;
-  if(roadRock(d,p.x,p.y))[p.x,p.y]=nav.snap([p.x,p.y]);
+  if(v.i===4&&a?.kind==='salt'){
+   p.aim=nav.snap(p.phase>=2?offset(saltYard(d),-18,15):offset(saltYard(d),0,30));
+   if(p.phase===1||p.phase===3)[p.x,p.y]=p.aim
+  }
+  if(roadRock(d,p.x,p.y)||v.i===4&&dist([p.x,p.y],saltYard(d))<117)[p.x,p.y]=nav.snap([p.x,p.y]);
   if(p.phase===0||p.phase===2){
    const moving=a?.kind==='mason'&&!a.collect&&v.build?.yard;
    walkTo(p,moving?blockSite(v,a.lot,a.action):p.aim||[p.x,p.y])

@@ -71,6 +71,8 @@ function councilScene(t){
  if(s.occupation)return result('alarm',s.occupation.lord?.released?'통치자가 풀려나 철수를 기다려요.':'적군이 대청으로 다가오고 있어요.');
  if(s.alarm?.inner&&!s.alarm.clear)return result('alarm','성 안의 두 번째 방어선에서 싸우고 있어요.');
  if(sealed(s)||s.raid||s.raidAt>=t&&s.raidAt-t<6)return result('alarm','성문을 지킬 사람을 정하고 있어요.');
+ const event=currentScene(t),ceremony=hallCeremony(event);
+ if(ceremony)return result('ceremony',ceremony+' · 대청에 모였어요.',{ceremony,k:event.beat.k,q:event.q});
  const vote=s.relief?.vote;
  if(vote&&t>=vote.t&&t-vote.t<8){
   const elapsed=t-vote.t,speaker=Math.min(2,Math.floor(elapsed/1.5));
@@ -106,6 +108,7 @@ function councilScene(t){
  return result('write','서기가 오늘의 일을 장부에 적어요.')
 }
 function roomLife(key,t){
+ if(key==='salt'||key==='gaol')return justiceLife(key,t);
  if(trades[key])return workshopLife(key,t);
  if(key==='chapel')return chapelLife(t);
  if(key==='housing')return housingLife(t);
@@ -290,6 +293,9 @@ function drawCourt(scene,t,arm){
   const talking=phase==='debate'&&age<2||phase==='alarm';
   c.rotate(talking?.07*sin(t*5):.017*sin(t*2));
   if(seated)lordFigure(arm,t);else civilianSample(chosen);
+  if(seated&&phase==='ceremony'&&scene.k==='crown'){
+   local(0,-65+14*smooth(.18,.77,scene.q),.88,()=>path('M-11 0L-13 -12L-5 -6L0 -14L6 -6L13 -12L11 0Z',2,paper))
+  }
   if(talking)path('M15 -40l6 -4M17 -36l6 1',1.8);
   if(phase==='seal'){
    const press=smooth(9.2,10,age)-smooth(10.6,11,age);
@@ -308,7 +314,9 @@ function drawCourt(scene,t,arm){
   }
  }else{
   delegate(163,1,t,phase==='write'?'write':phase==='meal'?'eat':'speak',1);
-  if(phase==='report')delegate(279,2,t,'listen',-1);
+  if(phase==='ceremony'){
+   delegate(282,1,t,'speak',-1);writ(258-18*smooth(.25,.75,scene.q),183,.8)
+  }else if(phase==='report')delegate(279,2,t,'listen',-1);
   else if(present&&leader(chosen).heir)local(277,203,leader(chosen).heir.age<18?.71:.93,()=>{c.scale(-1,1);civilianSample(chosen)})
  }
  courtTable();
@@ -326,7 +334,7 @@ function roomText(el,value){if(el.textContent!==value)el.textContent=value}
 function flipRoom(dir){
  const key=activeRoom()?.dataset.key;
  if(!key)return;
- const keys=trades[key]&&!s.b[key]?shops:['hall',...homeKeys(s),'chapel',...shops.filter(k=>s.b[k]),'housing',...camps(s)];
+ const keys=trades[key]&&!s.b[key]?shops:['hall',...homeKeys(s),'chapel',...shops.filter(k=>s.b[k]),'housing',...camps(s),'gaol',...(chosen===4?['salt']:[])];
  openPane('room',keys[(keys.indexOf(key)+dir+keys.length)%keys.length])
 }
 function roomMemberArt(){
@@ -357,6 +365,7 @@ function updateRoomList(el,life,t){
   roomText($('petition'),s.pray?'기도 듣기':'지난 기도')
  }
  if(life.court){
+  if($('gaolCount'))roomText($('gaolCount'),'구금 '+cellCount(s)+'명　›');
   const q=s.council;
   const msg=life.court.ballot?.rule?'피난 순서 정하기':life.court.phase==='alarm'?'긴급 회의':life.court.phase==='hearing'?'분쟁 중재':
    life.court.phase==='gather'?'회의 준비':life.court.phase==='debate'?'의견 나누기':
@@ -378,6 +387,7 @@ function refreshRoom(el,force=false){
   $('roomPause').innerHTML=ic(paused?'play':'pause');
   $('roomPause').setAttribute('aria-label',paused?'계속하기':'일시 정지')
  }
+ if(key==='salt'||key==='gaol')return justiceRoom(el,life,t);
  const sheltered=refugeGuests(s,key).length;
  roomText($('roomLine'),sheltered&&s.occupation?(life.key==='chapel'&&s.alarm?.chapel?'주민들이 손을 들고 항복해요.':'적군이 떠날 때까지 몸을 낮춰요.'):sheltered?sheltered+'명이 이곳에 대피했어요. 식량 '+s.food:life.line);
  updateRoomList(el,life,t);

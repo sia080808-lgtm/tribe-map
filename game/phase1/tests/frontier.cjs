@@ -55,12 +55,12 @@ const army=V(4).rising.line.units;assert(army.every(x=>Number.isFinite(x.hp)));a
 replay(133);assert(V(4).lastRising.won);assert(V(4).returnParade);
 assert(!V(4).marchland);assert.equal(leader(4).house,old);assert.equal(leader(4).nm,oldTitle);
 assert(bonded(treaty(leader(4).id,leader(3).id)));
-frontierFixture(31,'restore');jump(132);assert(!V(4).lastRising.won);assert.equal(exile().stage,'shelter');
+frontierFixture(31,'restore');V(4).marchland.post=6;jump(142);assert(!V(4).lastRising.won);assert.equal(exile().stage,'shelter');
 console.log('PASS restoration, ownership, second defeat');
 frontierFixture(31,'rebel');jump(25);
 const rebels=V(4).rising.line.units.filter(x=>x.special==='rebel');
 assert(rebels.length&&rebels.every(x=>kin(V(4),x.uid).rescue==='주민 봉기'));
-replay(35);
+replay(55);
 assert(!V(4).lastRising.restore&&!V(4).lastRising.won);
 assert(!V(4).people.some(p=>p.rescue==='주민 봉기'));
 frontierFixture(31,'rebel');V(0).food=0;V(0).gold=0;V(4).marchland.post=1;jump(55);
