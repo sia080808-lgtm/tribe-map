@@ -44,9 +44,9 @@ function houseOffer(v,key){
   (fix||houseLimit(v)>=target&&m.band>=target)&&v.t-h.at>=96;
  return {key,h,m,target,bill,fix,eligible}
 }
-function improveHouse(v){
+function improveHouse(v,urgent=false){
  if(v.t<144||v.t<(v.nextHouse||0)||v.build||!houseOpen(v)||v.hunger||v.food<count(v)||v.risk||v.damage&&Object.keys(v.damage).length)return;
- const pick=homeKeys(v).map(k=>houseOffer(v,k)).filter(q=>q?.eligible&&v.wood>=q.bill[0]+5&&v.stone>=q.bill[1]+2)
+ const pick=homeKeys(v).map(k=>houseOffer(v,k)).filter(q=>q?.eligible&&(!urgent||!q.fix&&q.target>=2&&freeBeds(v,q.key)<=1)&&v.wood>=q.bill[0]+5&&v.stone>=q.bill[1]+2)
   .sort((a,b)=>Number(a.fix)-Number(b.fix)||b.target-a.target||a.h.at-b.h.at||b.m.spare-a.m.spare)[0];
  if(!pick)return;
  const {key,h,m,target,bill,fix}=pick,[w,r,fee]=bill;
@@ -63,13 +63,15 @@ function improveHouse(v){
  add(homeName(key)+' · 식구들이 금화 '+fee+'닢을 모아 '+v.build.change+' 공사를 시작했다.','건축')
 }
 function finishHouse(v,z){
- const h=homeRecord(v,z.key);
+ const h=homeRecord(v,z.key),before=beds(v,z.key);
  h.level=z.target??0;h.wear=0;h.at=v.t;
  if(z.change){
-  add(homeName(z.key)+' '+z.change+' 완료 · '+extensionsOfHome[h.level],'건축');
+  const after=beds(v,z.key);
+  add(homeName(z.key)+' '+z.change+' 완료 · '+extensionsOfHome[h.level]+(after>before?' · 정원 '+before+'명 → '+after+'명':''),'건축');
   for(const p of occupants(v,z.key))noteLife(p,'살던 집의 '+z.change+' 공사를 마쳤다.',v.t)
  }else{
   v.b[z.key]=1;delete v.abandoned[z.key];delete v.emptySince[z.key];
+  if(z.settler)moveBranch(v,z.key,branchFamily(v,z.settler));
   v.order+=4;add(homeName(z.key)+' 완공 · 이제 '+capacity(v)+'명까지 살 수 있다.','건축')
  }
  v.build=null

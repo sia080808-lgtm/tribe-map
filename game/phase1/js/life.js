@@ -31,9 +31,17 @@ function plan(){
  if(s.build||s.alarm||ruins.has(s))return;
  let n=pop(),b=s.b;
  const h=houseCount(s);
- const vacant=Object.keys(s.abandoned)[0],more=(n>=housing(s)-2&&housing(s)<landLimit(s))||(fortLevel(s)>=4&&h<Math.min(12,8+Math.floor((n-21)/3))&&s.gold>10&&s.food>n);
+ const branch=b.market&&branchFamily(s),vacant=Object.keys(s.abandoned).find(k=>!branch||capacities[k]>=branch.length);
+ const next='h'+(h+1),split=branch&&!homeKeys(s).some(k=>freeBeds(s,k)>=branch.length&&!sleepersAt(s,k).length)&&
+  (vacant||h<estate().homes.length&&capacities[next]>=branch.length);
+ const more=split||(n>=housing(s)-2&&housing(s)<landLimit(s))||(fortLevel(s)>=4&&h<Math.min(12,8+Math.floor((n-21)/3))&&s.gold>10&&s.food>n);
  let opts=[[more&&(vacant||h<estate().homes.length),vacant||'h'+(h+1)],[1,'barn'],[n>=11,'book'],[n>=12,'market'],[year()>=2||s.risk,'fence'],[know(2),'mill'],[know(3)&&n>=14,'wall'],[n>=16&&b.wall,'tower'],[know(4)&&n>=18,'forge']];
  let key=opts.find(([ok,k])=>ok&&(!b[k]||s.abandoned[k]))?.[1];s.goal=key||'';
+ // Build up before spending the last inner plots. A failed offer must
+ // not block a public build or a needed extension of the walls.
+ if(more&&b.barn&&h>=6&&!vacant&&s.t>=(s.nextHouse||0)){
+  improveHouse(s,true);if(s.build)return
+ }
  if((!key||key[0]!=='h')&&planFort(s))return;
  if(!key)return improveHouse(s);
  // A good year can fund domestic work between civic projects. Housing
@@ -46,6 +54,7 @@ function plan(){
  if(s.wood<w+wood||s.stone<r+stone||s.gold<g+coins)return;
  recordBuild(s,key,'신축',[w,r,g]);
  s.wood-=w;s.stone-=r;s.gold-=g;s.build={key,x,y,timber:w,boards:0,done:0,need:key==='wall'?10:key==='fence'?6:key[0]==='h'?4:5};
+ if(split&&dwellingKey(key))s.build.settler=branch[0].uid;
  if(dwellingKey(key)&&!s.b.barn&&key==='h4')s.build.need=3;
  else if(dwellingKey(key))Object.assign(s.build,{steps:[0,1,2,3],bill:[w,r,g]});
  add(name+' 터에 자재를 모아 공사를 시작했다.','건축')

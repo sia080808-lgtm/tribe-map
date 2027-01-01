@@ -219,7 +219,7 @@ function cottageRoom(h,f,t){
   if(high){
    path('M33 74L330 74V140H317V76M106 76V138M37 139L100 78',2);
    local(69,125,.93,()=>roomWindow(0,0,true));
-   path('M265 78Q288 105 301 85L311 78L308 88L315 104',1.45);
+   if(beds(s,f.key)<=4)path('M265 78Q288 105 301 85L311 78L308 88L315 104',1.45);
    line([44,149,321,149],1.5)
   }else local(63,132,.73,()=>roomWindow(0,0,h.stone));
   hearthDrawing(365,hearthFloor,t,lit)
@@ -253,7 +253,7 @@ function cottageRoom(h,f,t){
    path('M-22 0V-22Q-12 -29 20 -23V0ZM-22 -16H20M-16 -19V-1M14 -20V0',1.6,paper);
    path('M-3 -18H3V-10H-3Z',1.5,ink)
   });
-  if(high)roomCandle(302,139,t)
+  if(high)roomCandle(96,136,t)
  }
  if(band>=1||level){
   const x=loft?48:361;
@@ -281,7 +281,10 @@ function cottageRoom(h,f,t){
 function houseDetails(v,key){
  const h=homeProfile(v,key),z=v.build,offer=houseOffer(v,key);
  let text=row(h.style,extensionsOfHome[h.level])+row('가구 재산 '+h.money.total+'닢',h.money.family.length?['빠듯함','보통','넉넉함','부유함'][h.band]:'빈집');
- if(z?.key===key)text+=row(z.change||'신축',buildingSteps[houseStep(z)]+'　›','homeWork');
+ if(z?.key===key){
+  text+=row(z.change||'신축',buildingSteps[houseStep(z)]+'　›','homeWork');
+  if(z.target>h.level)text+='<small>완공 후 정원　'+beds(v,key)+'명 → '+fittedBeds(key,z.target)+'명</small>'
+ }
  else if(h.wear)text+=row('지붕과 벽','보수 필요');
  else if(offer){
   const min=offer.target;
@@ -289,7 +292,8 @@ function houseDetails(v,key){
    h.band<min?['','보통','넉넉함','부유함'][min]+' 이상 필요':
    offer.m.spare<offer.bill[2]?'성인 여윳돈 '+offer.bill[2]+'닢 필요':
    offer.eligible?'자재와 일손 대기':'다음 공사 대기';
-  text+='<small>다음 증축 · '+extensionsOfHome[min]+'　'+condition+'</small>'
+  const next=fittedBeds(key,min);
+  text+='<small>다음 증축 · '+extensionsOfHome[min]+(next>beds(v,key)?' ('+next+'명)':'')+'　'+condition+'</small>'
  }
  return text
 }

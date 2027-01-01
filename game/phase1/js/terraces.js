@@ -64,7 +64,7 @@ function townReport(v){
  const b=v.borough,old=b?.years?.[5],n=count(v),diff=old?n-old.n:0;
  let out='<h3>'+townRanks[townRank(v)]+' · 주민 '+n+'명</h3>';
  if(old)out+=row('5년 전보다',diff===0?'변동 없음':Math.abs(diff)+'명 '+(diff>0?'증가':'감소'));
- out+=row('살림집',houseCount(v)+'채 · 정원 '+housing(v)+'명')+row('부양 가능 인구',landLimit(v)+'명');
+ out+=row('살림집',houseCount(v)+'채 · 정원 '+housing(v)+'명')+row('부양 가능 인구',landLimit(v)+'명')+row('민가의 빈자리',spareRooms(v)+'명')+row('분가한 가구',(v.branches||0)+'가구');
  if(b?.land)out+=row('최근 개발',farmWorks[b.land-1]);
  if(b)out+=row('전쟁 피로',b.fatigue>=21?'재정비 필요':b.fatigue>=10?'높음':b.fatigue?'회복 중':'안정');
  return out

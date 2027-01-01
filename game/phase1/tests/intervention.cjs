@@ -52,20 +52,22 @@ for(const mode of ['army','large']){
  console.log('PASS',mode,'automatic entry, diplomacy, peace, grievance + save')
 }
 // Unmodified play, including the AI's own war plan and a second expedition.
-createWorld(14);advanceTo(2976);
-const source=world.roads.find(r=>r.war?.id===28).war;
-assert.equal(source.appeal.host,1);assert.equal(source.appeal.kind,'gold');assert(source.appeal.exposed);
+createWorld(14);advanceTo(2900);
+const source=world.roads.find(r=>r.war?.id===25).war;
+assert.equal(source.appeal.host,6);assert.equal(source.appeal.kind,'gold');assert(source.appeal.exposed);
+// This world also sees two regular deployments against the same house.
+advanceTo(3800);
 const claim=()=>world.wrongs.find(q=>q.id===28);
-advanceTo(3200);
-const hostile=()=>SIM.hostile(st,leader(4).id,leader(1).id);
+assert.equal(claim().kind,'army');assert.equal(claim().count,2);
+const hostile=()=>SIM.hostile(st,leader(3).id,leader(5).id);
 assert(!claim().war&&!hostile());
-const pact=SIM.tr(st,leader(4).id,leader(1).id),end=pact.truce;
-pact.truce=st.t+17;assert.match(vendettaReason(claim(),leader(4),leader(1)),/휴전/);pact.truce=end;
-repeatTo(3400);
+const pact=SIM.tr(st,leader(3).id,leader(5).id),end=pact.truce;
+pact.truce=st.t+17;assert.match(vendettaReason(claim(),leader(3),leader(5)),/휴전/);pact.truce=end;
+repeatTo(3944);
 const revengeId=claim().war,w=liveWar(revengeId);
-assert.equal(w.a,leader(4).id);assert.equal(w.d,leader(1).id);assert.equal(claim().started-claim().last,53);
+assert.equal(w.a,leader(3).id);assert.equal(w.d,leader(5).id);assert.equal(claim().started-claim().last,52);
 assert.equal(w.reprisal,claim().id);assert.match(claim().window,/타국 원정/);
-repeatTo(3424);assert(world.roads.find(r=>r.war?.id===revengeId).war.line.units.some(u=>u.hp<u.max));
-repeatTo(3456);assert(claim().closed);assert(!hostile());
-console.log('PASS autonomous reprisal after 53 months, battle, peace + save');
+repeatTo(3978);assert(world.roads.find(r=>r.war?.id===revengeId).war.line.units.some(u=>u.hp<u.max));
+repeatTo(4024);assert(claim().closed);assert(!hostile());
+console.log('PASS autonomous reprisal after 52 months, battle, peace + save');
 `)(assert)

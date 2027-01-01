@@ -4,7 +4,11 @@ const capacities={h1:4,h2:4,h3:4,h4:2,h5:6,h6:4,h7:8,h8:4,h9:4,h10:4,h11:4,h12:4
 const homeName=k=>k==='hall'?'성 안 숙소':({2:'오두막',4:'민가',6:'큰 민가',8:'상인 저택'})[capacities[k]]+' '+k.slice(1)+'호';
 const homeKeys=v=>Object.keys(v.b).filter(k=>/^h([1-9]|1[0-2])$/.test(k)&&v.b[k]);
 const occupants=(v,k)=>v.people.filter(p=>p.house===k);
-const beds=(v,k)=>v.abandoned?.[k]?0:capacities[k];
+// Lot dimensions and names never change. Only a completed loft or upper
+// floor creates new places. A damaged house keeps its deed during relief.
+const fittedBeds=(k,level)=>capacities[k]+[0,0,2,4][level];
+const beds=(v,k)=>v.abandoned?.[k]?0:fittedBeds(k,dwelling(v,k).level);
+const spareRooms=v=>homeKeys(v).reduce((n,k)=>n+Math.max(0,freeBeds(v,k)),0);
 const freeBeds=(v,k)=>v.damage?.[k]?0:beds(v,k)-sleepersAt(v,k).length;
 const housing=v=>homeKeys(v).reduce((n,k)=>n+beds(v,k),v.lodging?8:0);
 const ageOf=(p,t=s.t)=>Math.max(0,Math.floor((t-p.birth)/96));
@@ -129,6 +133,11 @@ function storyBeat(v,kind,a,b,text,at){
 function coupleHome(v,a,b){
  if(v.damage?.[a.house]||v.damage?.[b.house])return null;
  if(a.house===b.house)return a.house;
+ // A new couple can stay in either extended parental home with space
+ // for their spouse and a baby. Keep one place free when possible.
+ const shared=[a,b].find(p=>dwelling(v,p.house).level>=2&&freeBeds(v,p.house)>=2&&
+  p.parents.some(id=>kin(v,id)?.house===p.house));
+ if(shared)return shared.house;
  const vacant=homeKeys(v).find(k=>freeBeds(v,k)>=2&&!sleepersAt(v,k).length);
  if(vacant)return vacant;
  return [a.house,b.house].find(k=>freeBeds(v,k)>0)||freeHome(v,2)
@@ -188,11 +197,46 @@ function neighbours(v){
   a.coins--;v.order+=2;noteLife(a,'이웃에게 음식을 나눠 주었다.')
  }
 }
-function cradle(v){
+// Look for a second generation sharing a full address. Never separate
+// spouses or reassign dependent children while someone is away.
+function branchFamily(v,who){
+ if(v.relief||v.raid||v.alarm||v.occupation||v.rising||ruins.has(v))return;
+ for(const p of v.people){
+  if(who&&who!==p.uid||!dwellingKey(p.house)||ageOf(p,v.t)<18||!p.parents.some(id=>kin(v,id)?.house===p.house))continue;
+  if(v.damage?.[p.house]||freeBeds(v,p.house)>0)continue;
+  const mate=kin(v,p.spouse);
+  if(!mate&&(ageOf(p,v.t)<23||p.coins<4||p.crush))continue;
+  const group=[p];if(mate)group.push(mate);
+  for(const q of v.people)if(ageOf(q,v.t)<18&&(q.parents.includes(p.uid)||mate&&q.parents.includes(mate.uid)))group.push(q);
+  if(group.some(q=>q.mission||q.rescue||q.house!==p.house))continue;
+  return group
+ }
+}
+function moveBranch(v,key,group){
+ if(!group||!working(v,key)||v.abandoned[key]||sleepersAt(v,key).length||beds(v,key)<group.length)return false;
+ const old=group[0].house;
+ for(const p of group){
+  setAddress(v,p,key);
+  noteLife(p,homeName(old)+'에서 '+homeName(key)+'로 분가했다.',v.t)
+ }
+ const text=group[0].name+' 가족 · '+group.length+'명이 '+homeName(key)+'로 분가했다.';
+ add(text,'분가');v.branches=(v.branches||0)+1;
+ return true
+}
+function settleBranch(v){
+ if(!v.b.market)return;
+ const group=branchFamily(v);
+ if(!group)return;
+ const empty=homeKeys(v).filter(k=>k!==v.build?.key&&freeBeds(v,k)>=group.length&&!sleepersAt(v,k).length);
+ const key=empty.sort((a,b)=>beds(v,a)-beds(v,b))[0];
+ if(key)moveBranch(v,key,group)
+}
+function cradle(v,extra=false){
  const moms=v.people.filter(p=>p.sex==='여'&&ageOf(p,v.t)>=18&&ageOf(p,v.t)<=43&&!p.mission&&!p.rescue&&p.spouse&&v.t-(p.lastBirth??-500)>=192);
  for(const mother of moms.sort((a,b)=>ageOf(a,v.t)-ageOf(b,v.t))){
   const father=kin(v,mother.spouse);
   if(!father||father.mission||father.rescue||father.house!==mother.house)continue;
+  if(extra&&(dwelling(v,mother.house).level<2||freeBeds(v,mother.house)<2))continue;
   if(freeBeds(v,mother.house)<1){
    const family=[mother,father,...v.people.filter(p=>p.parents.includes(mother.uid)&&ageOf(p,v.t)<18)];
    const next=freeHome(v,family.length+1);
@@ -213,7 +257,7 @@ function maintainHouses(v){
  for(const key of homeKeys(v)){
   if(v.build?.key===key||v.damage?.[key]||sleepersAt(v,key).length){delete v.emptySince[key];continue}
   v.emptySince[key]??=v.t;
-  if(v.t-v.emptySince[key]>=96*5&&!v.abandoned[key]&&housing(v)-capacities[key]>=count(v)+3){
+  if(v.t-v.emptySince[key]>=96*5&&!v.abandoned[key]&&housing(v)-beds(v,key)>=count(v)+3){
    v.abandoned[key]=true;add(homeName(key)+'에 오래도록 사람이 없어 지붕이 내려앉았다.','건축')
   }
  }
@@ -251,6 +295,7 @@ function seasonsOfLife(v,f){
   seasonalStyle(v)
  }
  if(ruins.has(v))return;
+ settleBranch(v);
  maintainHouses(v);
  if(f===0)dwellingYear(v);
  if(f===2)villageVoice(v);
@@ -258,7 +303,12 @@ function seasonsOfLife(v,f){
  if(v.raid||count(v)>=capacity(v)||!freeHome(v))return;
  const fed=v.food>=count(v)*(v.t>=192?1.03:1.15)&&v.order>=38;
  const adults=v.people.filter(p=>ageOf(p,v.t)>=18).length;
- if(f===0&&fed&&adults>=Math.max(6,count(v)*(v.t>=192?.62:.70)))cradle(v);
+ if(fed&&adults>=Math.max(6,count(v)*(v.t>=192?.62:.70))){
+  if(f===0)cradle(v);
+  // A second opportunity over summer. The same two-year spacing,
+  // land limit, food check and parents' address still apply.
+  else if(f===1&&!v.relief&&!v.alarm&&!v.hunger&&v.food>=count(v)*1.5)cradle(v,true)
+ }
  if(f===2&&(fed||adults<5)){
   const newcomer=person();add(newcomer.name+' · 새 이웃이 이사 왔다.','인구')
  }
@@ -308,6 +358,11 @@ function villageVoice(v){
 }
 // A rejected suitor may settle with a trading partner if it really has room.
 // Called after all seven ticks to avoid giving a migrant two work shifts.
+function settlementScore(v){
+ const open=homeKeys(v).filter(k=>freeBeds(v,k)>0&&!sleepersAt(v,k).length).length;
+ const room=Math.min(spareRooms(v),Math.max(0,capacity(v)-count(v)));
+ return v.order+Math.min(room,8)*3+Math.min(open,3)*5
+}
 function moveOn(v){
  const p=v.people.find(p=>p.moveAfter&&p.moveAfter<=v.t&&!p.spouse&&!p.mission&&!p.rescue);
  if(!p||v.raid)return;
@@ -315,7 +370,7 @@ function moveOn(v){
  if(count(v)<=8||v.people.some(q=>q.parents.includes(p.uid)&&ageOf(q,v.t)<18))return;
  const dest=world.roads.filter(r=>involved(r,v.i)&&!blocked(r)).map(r=>V(partner(r,v.i)))
   .filter(q=>!q.raid&&!sealed(q)&&!ruins.has(q)&&q.food>count(q)*1.6&&q.order>=50&&count(q)<capacity(q)&&freeHome(q))
-  .sort((a,b)=>b.order-a.order)[0];
+  .sort((a,b)=>settlementScore(b)-settlementScore(a))[0];
  if(!dest)return;
  leaveResident(v,p,'이주');atVillage(dest.i,()=>person(false,p));
  broadcast(SIM.josa(p.name+'이(가) 지난 사랑을 잊으려 '+villages[dest.i]+'(으)로 이사했다.'),'이주',v.i,dest.i)

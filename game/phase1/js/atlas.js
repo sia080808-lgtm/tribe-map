@@ -19,6 +19,10 @@ function townAt(x,y,must=false){
  let k=-1,best=must?1.15:Infinity;
  towns.forEach(([a,b,u,v],i)=>{
  let score=Math.min(Math.hypot((x-a)/(i?129:165),(y-b)/93),Math.hypot((x-u)/126,(y-v)/53));
+ const [mx,my]=mapCentres[i];
+ // Include the roof of a mature seat in the town's touch target.
+ if(fortLevel(V(i))>=3&&!ruins.has(V(i))&&y<=my)
+  score=Math.min(score,Math.hypot((x-mx)/72,(y-my+57)/84));
  if(score<best){best=score;k=i}
  });return k
 }

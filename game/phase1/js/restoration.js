@@ -222,6 +222,6 @@ function endRising(v,won,t,cancelled){
   g.post=Math.max(1,z.line.units.filter(u=>!u.attack&&u.hp).length);g.anger=21;g.cool=t+96;calm(v,-7);
   if(e){e.stage=e.host>=0?'shelter':'camp';e.ready=t+144;e.road=footway(estates[e.here],estates[e.here].exit,estates[e.here].shrine);e.start=t;e.walkEnd=e.until=t+e.road.total/78+1.58}
  }
- v.lastRising={won,restore:z.restore,locals:z.local,tries:g.exile?.tries,at:t,leader:SIM.nm(leader(v.i))};
+ v.lastRising={won,restore:z.restore,locals:z.local,tries:g.exile?.tries.slice(),at:t,leader:SIM.nm(leader(v.i))};
  borderNote(v,z.restore?'탈환전':'주민 봉기',won?(e?'옛 가문이 귀환했다.':'주민이 새 영주를 세웠다.'):'주둔군이 봉기를 진압했다.')
 }

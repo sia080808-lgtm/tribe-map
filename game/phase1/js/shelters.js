@@ -51,6 +51,8 @@ function buildingRows(){
   const z=s.build,p=homeBuildProgress(s,s.t).p;
   html+=row(projectName(k)+' '+(z.change||'신축'),buildingSteps[houseStep(z)]+'　›','homeWork');
   html+='<small>'+(z.change?'가구 부담　':'마을 부담　')+costLine(z.bill||buildings[k].slice(3))+'</small>';
+  if(z.change==='증축')html+=row('완공 후 정원',beds(s,k)+'명 → '+fittedBeds(k,z.target)+'명');
+  if(z.settler&&kin(s,z.settler))html+=row('분가 예정',kin(s,z.settler).name);
   if(p)html+=row(p.name,duty(p)+'　›','trail'+p.id)
  }else if(k&&!ruins.has(s))html+=row(projectName(k),s.build?'짓는 중　'+s.build.done+' / '+s.build.need:'지을 준비 중')+'<small>'+(s.build?'쓴 비용　':'필요한 비용　')+costLine(buildings[k].slice(3))+'</small>';
  html+='<h3>지금 가진 것</h3>'+row('마을 창고','나무 '+s.wood+' · 돌 '+s.stone+' · 금화 '+s.gold)+
@@ -59,9 +61,9 @@ function buildingRows(){
   html+=row(villages[z.a]+'에서 오는 중',items[z.g]+' '+z.n+' · 금화 '+z.fee);
  html+='<small>숲에서 나무를 베고 바위를 깨서 돌을 모아요. 모자라면 이웃에게 사 와요. 수레가 도착해야 쓸 수 있어요.</small>';
  if(s.buildLedger?.length)html+='<h3>최근 공사비</h3>'+s.buildLedger.map(e=>row(projectName(e.key)+' '+e.kind,costLine(e.bill))).join('');
- html+='<h3>가구별 살림</h3>'+homeKeys(s).map(key=>{
+ html+='<h3>가구별 살림</h3>'+row('민가의 빈자리',spareRooms(s)+'명')+homeKeys(s).map(key=>{
   const h=homeProfile(s,key);
-  return row(projectName(key),s.abandoned[key]?'빈집　›':h.money.total+'닢 · '+(h.wear?'보수 필요':extensionsOfHome[h.level])+'　›','room'+key)
+  return row(projectName(key)+(s.abandoned[key]?'':'　'+spaceLine(key)),s.abandoned[key]?'빈집　›':h.money.total+'닢 · '+(h.wear?'보수 필요':extensionsOfHome[h.level])+'　›','room'+key)
  }).join('');
  return html
 }

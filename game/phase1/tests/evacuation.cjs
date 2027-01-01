@@ -30,7 +30,7 @@ createWorld();
 let snapshot,until,escaped=0,inside=0,firstShort=false,resumed=false;
 const seen=new Set(),residents=new Map();
 // Expanded defenses change the sequence of wars. Keep full seven-realm coverage.
-while(clock()<950||seen.size<7&&clock()<5300){
+while(clock()<950||seen.size<7&&clock()<9600){
  worldTick();
  for(const v of world.v){
   const a=v.alarm;

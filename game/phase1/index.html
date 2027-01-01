@@ -4438,7 +4438,7 @@ function endRising(v,won,t,cancelled){
   g.post=Math.max(1,z.line.units.filter(u=>!u.attack&&u.hp).length);g.anger=21;g.cool=t+96;calm(v,-7);
   if(e){e.stage=e.host>=0?'shelter':'camp';e.ready=t+144;e.road=footway(estates[e.here],estates[e.here].exit,estates[e.here].shrine);e.start=t;e.walkEnd=e.until=t+e.road.total/78+1.58}
  }
- v.lastRising={won,restore:z.restore,locals:z.local,tries:g.exile?.tries,at:t,leader:SIM.nm(leader(v.i))};
+ v.lastRising={won,restore:z.restore,locals:z.local,tries:g.exile?.tries.slice(),at:t,leader:SIM.nm(leader(v.i))};
  borderNote(v,z.restore?'탈환전':'주민 봉기',won?(e?'옛 가문이 귀환했다.':'주민이 새 영주를 세웠다.'):'주둔군이 봉기를 진압했다.')
 }
 
@@ -4657,9 +4657,17 @@ function plan(){
  if(s.build||s.alarm||ruins.has(s))return;
  let n=pop(),b=s.b;
  const h=houseCount(s);
- const vacant=Object.keys(s.abandoned)[0],more=(n>=housing(s)-2&&housing(s)<landLimit(s))||(fortLevel(s)>=4&&h<Math.min(12,8+Math.floor((n-21)/3))&&s.gold>10&&s.food>n);
+ const branch=b.market&&branchFamily(s),vacant=Object.keys(s.abandoned).find(k=>!branch||capacities[k]>=branch.length);
+ const next='h'+(h+1),split=branch&&!homeKeys(s).some(k=>freeBeds(s,k)>=branch.length&&!sleepersAt(s,k).length)&&
+  (vacant||h<estate().homes.length&&capacities[next]>=branch.length);
+ const more=split||(n>=housing(s)-2&&housing(s)<landLimit(s))||(fortLevel(s)>=4&&h<Math.min(12,8+Math.floor((n-21)/3))&&s.gold>10&&s.food>n);
  let opts=[[more&&(vacant||h<estate().homes.length),vacant||'h'+(h+1)],[1,'barn'],[n>=11,'book'],[n>=12,'market'],[year()>=2||s.risk,'fence'],[know(2),'mill'],[know(3)&&n>=14,'wall'],[n>=16&&b.wall,'tower'],[know(4)&&n>=18,'forge']];
  let key=opts.find(([ok,k])=>ok&&(!b[k]||s.abandoned[k]))?.[1];s.goal=key||'';
+ // Build up before spending the last inner plots. A failed offer must
+ // not block a public build or a needed extension of the walls.
+ if(more&&b.barn&&h>=6&&!vacant&&s.t>=(s.nextHouse||0)){
+  improveHouse(s,true);if(s.build)return
+ }
  if((!key||key[0]!=='h')&&planFort(s))return;
  if(!key)return improveHouse(s);
  // A good year can fund domestic work between civic projects. Housing
@@ -4672,6 +4680,7 @@ function plan(){
  if(s.wood<w+wood||s.stone<r+stone||s.gold<g+coins)return;
  recordBuild(s,key,'신축',[w,r,g]);
  s.wood-=w;s.stone-=r;s.gold-=g;s.build={key,x,y,timber:w,boards:0,done:0,need:key==='wall'?10:key==='fence'?6:key[0]==='h'?4:5};
+ if(split&&dwellingKey(key))s.build.settler=branch[0].uid;
  if(dwellingKey(key)&&!s.b.barn&&key==='h4')s.build.need=3;
  else if(dwellingKey(key))Object.assign(s.build,{steps:[0,1,2,3],bill:[w,r,g]});
  add(name+' 터에 자재를 모아 공사를 시작했다.','건축')
@@ -5009,9 +5018,9 @@ function houseOffer(v,key){
   (fix||houseLimit(v)>=target&&m.band>=target)&&v.t-h.at>=96;
  return {key,h,m,target,bill,fix,eligible}
 }
-function improveHouse(v){
+function improveHouse(v,urgent=false){
  if(v.t<144||v.t<(v.nextHouse||0)||v.build||!houseOpen(v)||v.hunger||v.food<count(v)||v.risk||v.damage&&Object.keys(v.damage).length)return;
- const pick=homeKeys(v).map(k=>houseOffer(v,k)).filter(q=>q?.eligible&&v.wood>=q.bill[0]+5&&v.stone>=q.bill[1]+2)
+ const pick=homeKeys(v).map(k=>houseOffer(v,k)).filter(q=>q?.eligible&&(!urgent||!q.fix&&q.target>=2&&freeBeds(v,q.key)<=1)&&v.wood>=q.bill[0]+5&&v.stone>=q.bill[1]+2)
   .sort((a,b)=>Number(a.fix)-Number(b.fix)||b.target-a.target||a.h.at-b.h.at||b.m.spare-a.m.spare)[0];
  if(!pick)return;
  const {key,h,m,target,bill,fix}=pick,[w,r,fee]=bill;
@@ -5028,13 +5037,15 @@ function improveHouse(v){
  add(homeName(key)+' · 식구들이 금화 '+fee+'닢을 모아 '+v.build.change+' 공사를 시작했다.','건축')
 }
 function finishHouse(v,z){
- const h=homeRecord(v,z.key);
+ const h=homeRecord(v,z.key),before=beds(v,z.key);
  h.level=z.target??0;h.wear=0;h.at=v.t;
  if(z.change){
-  add(homeName(z.key)+' '+z.change+' 완료 · '+extensionsOfHome[h.level],'건축');
+  const after=beds(v,z.key);
+  add(homeName(z.key)+' '+z.change+' 완료 · '+extensionsOfHome[h.level]+(after>before?' · 정원 '+before+'명 → '+after+'명':''),'건축');
   for(const p of occupants(v,z.key))noteLife(p,'살던 집의 '+z.change+' 공사를 마쳤다.',v.t)
  }else{
   v.b[z.key]=1;delete v.abandoned[z.key];delete v.emptySince[z.key];
+  if(z.settler)moveBranch(v,z.key,branchFamily(v,z.settler));
   v.order+=4;add(homeName(z.key)+' 완공 · 이제 '+capacity(v)+'명까지 살 수 있다.','건축')
  }
  v.build=null
@@ -6217,7 +6228,7 @@ function doorOf(v,p){
 }
 function wakeAt(p){
  const residents=occupants(s,p.house),slot=residents.indexOf(p);
- return 36+(p.house==='hall'?0:Number(p.house.slice(1))%4)*.23+slot*.42
+ return 36+(p.house==='hall'?0:Number(p.house.slice(1))%4)*.23+slot*(residents.length>8?3.05/(residents.length-1):.42)
 }
 function nightShift(p){
  const a=dayTime(s.t),d=estate();
@@ -6297,7 +6308,11 @@ const capacities={h1:4,h2:4,h3:4,h4:2,h5:6,h6:4,h7:8,h8:4,h9:4,h10:4,h11:4,h12:4
 const homeName=k=>k==='hall'?'성 안 숙소':({2:'오두막',4:'민가',6:'큰 민가',8:'상인 저택'})[capacities[k]]+' '+k.slice(1)+'호';
 const homeKeys=v=>Object.keys(v.b).filter(k=>/^h([1-9]|1[0-2])$/.test(k)&&v.b[k]);
 const occupants=(v,k)=>v.people.filter(p=>p.house===k);
-const beds=(v,k)=>v.abandoned?.[k]?0:capacities[k];
+// Lot dimensions and names never change. Only a completed loft or upper
+// floor creates new places. A damaged house keeps its deed during relief.
+const fittedBeds=(k,level)=>capacities[k]+[0,0,2,4][level];
+const beds=(v,k)=>v.abandoned?.[k]?0:fittedBeds(k,dwelling(v,k).level);
+const spareRooms=v=>homeKeys(v).reduce((n,k)=>n+Math.max(0,freeBeds(v,k)),0);
 const freeBeds=(v,k)=>v.damage?.[k]?0:beds(v,k)-sleepersAt(v,k).length;
 const housing=v=>homeKeys(v).reduce((n,k)=>n+beds(v,k),v.lodging?8:0);
 const ageOf=(p,t=s.t)=>Math.max(0,Math.floor((t-p.birth)/96));
@@ -6422,6 +6437,11 @@ function storyBeat(v,kind,a,b,text,at){
 function coupleHome(v,a,b){
  if(v.damage?.[a.house]||v.damage?.[b.house])return null;
  if(a.house===b.house)return a.house;
+ // A new couple can stay in either extended parental home with space
+ // for their spouse and a baby. Keep one place free when possible.
+ const shared=[a,b].find(p=>dwelling(v,p.house).level>=2&&freeBeds(v,p.house)>=2&&
+  p.parents.some(id=>kin(v,id)?.house===p.house));
+ if(shared)return shared.house;
  const vacant=homeKeys(v).find(k=>freeBeds(v,k)>=2&&!sleepersAt(v,k).length);
  if(vacant)return vacant;
  return [a.house,b.house].find(k=>freeBeds(v,k)>0)||freeHome(v,2)
@@ -6481,11 +6501,46 @@ function neighbours(v){
   a.coins--;v.order+=2;noteLife(a,'이웃에게 음식을 나눠 주었다.')
  }
 }
-function cradle(v){
+// Look for a second generation sharing a full address. Never separate
+// spouses or reassign dependent children while someone is away.
+function branchFamily(v,who){
+ if(v.relief||v.raid||v.alarm||v.occupation||v.rising||ruins.has(v))return;
+ for(const p of v.people){
+  if(who&&who!==p.uid||!dwellingKey(p.house)||ageOf(p,v.t)<18||!p.parents.some(id=>kin(v,id)?.house===p.house))continue;
+  if(v.damage?.[p.house]||freeBeds(v,p.house)>0)continue;
+  const mate=kin(v,p.spouse);
+  if(!mate&&(ageOf(p,v.t)<23||p.coins<4||p.crush))continue;
+  const group=[p];if(mate)group.push(mate);
+  for(const q of v.people)if(ageOf(q,v.t)<18&&(q.parents.includes(p.uid)||mate&&q.parents.includes(mate.uid)))group.push(q);
+  if(group.some(q=>q.mission||q.rescue||q.house!==p.house))continue;
+  return group
+ }
+}
+function moveBranch(v,key,group){
+ if(!group||!working(v,key)||v.abandoned[key]||sleepersAt(v,key).length||beds(v,key)<group.length)return false;
+ const old=group[0].house;
+ for(const p of group){
+  setAddress(v,p,key);
+  noteLife(p,homeName(old)+'에서 '+homeName(key)+'로 분가했다.',v.t)
+ }
+ const text=group[0].name+' 가족 · '+group.length+'명이 '+homeName(key)+'로 분가했다.';
+ add(text,'분가');v.branches=(v.branches||0)+1;
+ return true
+}
+function settleBranch(v){
+ if(!v.b.market)return;
+ const group=branchFamily(v);
+ if(!group)return;
+ const empty=homeKeys(v).filter(k=>k!==v.build?.key&&freeBeds(v,k)>=group.length&&!sleepersAt(v,k).length);
+ const key=empty.sort((a,b)=>beds(v,a)-beds(v,b))[0];
+ if(key)moveBranch(v,key,group)
+}
+function cradle(v,extra=false){
  const moms=v.people.filter(p=>p.sex==='여'&&ageOf(p,v.t)>=18&&ageOf(p,v.t)<=43&&!p.mission&&!p.rescue&&p.spouse&&v.t-(p.lastBirth??-500)>=192);
  for(const mother of moms.sort((a,b)=>ageOf(a,v.t)-ageOf(b,v.t))){
   const father=kin(v,mother.spouse);
   if(!father||father.mission||father.rescue||father.house!==mother.house)continue;
+  if(extra&&(dwelling(v,mother.house).level<2||freeBeds(v,mother.house)<2))continue;
   if(freeBeds(v,mother.house)<1){
    const family=[mother,father,...v.people.filter(p=>p.parents.includes(mother.uid)&&ageOf(p,v.t)<18)];
    const next=freeHome(v,family.length+1);
@@ -6506,7 +6561,7 @@ function maintainHouses(v){
  for(const key of homeKeys(v)){
   if(v.build?.key===key||v.damage?.[key]||sleepersAt(v,key).length){delete v.emptySince[key];continue}
   v.emptySince[key]??=v.t;
-  if(v.t-v.emptySince[key]>=96*5&&!v.abandoned[key]&&housing(v)-capacities[key]>=count(v)+3){
+  if(v.t-v.emptySince[key]>=96*5&&!v.abandoned[key]&&housing(v)-beds(v,key)>=count(v)+3){
    v.abandoned[key]=true;add(homeName(key)+'에 오래도록 사람이 없어 지붕이 내려앉았다.','건축')
   }
  }
@@ -6544,6 +6599,7 @@ function seasonsOfLife(v,f){
   seasonalStyle(v)
  }
  if(ruins.has(v))return;
+ settleBranch(v);
  maintainHouses(v);
  if(f===0)dwellingYear(v);
  if(f===2)villageVoice(v);
@@ -6551,7 +6607,12 @@ function seasonsOfLife(v,f){
  if(v.raid||count(v)>=capacity(v)||!freeHome(v))return;
  const fed=v.food>=count(v)*(v.t>=192?1.03:1.15)&&v.order>=38;
  const adults=v.people.filter(p=>ageOf(p,v.t)>=18).length;
- if(f===0&&fed&&adults>=Math.max(6,count(v)*(v.t>=192?.62:.70)))cradle(v);
+ if(fed&&adults>=Math.max(6,count(v)*(v.t>=192?.62:.70))){
+  if(f===0)cradle(v);
+  // A second opportunity over summer. The same two-year spacing,
+  // land limit, food check and parents' address still apply.
+  else if(f===1&&!v.relief&&!v.alarm&&!v.hunger&&v.food>=count(v)*1.5)cradle(v,true)
+ }
  if(f===2&&(fed||adults<5)){
   const newcomer=person();add(newcomer.name+' · 새 이웃이 이사 왔다.','인구')
  }
@@ -6601,6 +6662,11 @@ function villageVoice(v){
 }
 // A rejected suitor may settle with a trading partner if it really has room.
 // Called after all seven ticks to avoid giving a migrant two work shifts.
+function settlementScore(v){
+ const open=homeKeys(v).filter(k=>freeBeds(v,k)>0&&!sleepersAt(v,k).length).length;
+ const room=Math.min(spareRooms(v),Math.max(0,capacity(v)-count(v)));
+ return v.order+Math.min(room,8)*3+Math.min(open,3)*5
+}
 function moveOn(v){
  const p=v.people.find(p=>p.moveAfter&&p.moveAfter<=v.t&&!p.spouse&&!p.mission&&!p.rescue);
  if(!p||v.raid)return;
@@ -6608,7 +6674,7 @@ function moveOn(v){
  if(count(v)<=8||v.people.some(q=>q.parents.includes(p.uid)&&ageOf(q,v.t)<18))return;
  const dest=world.roads.filter(r=>involved(r,v.i)&&!blocked(r)).map(r=>V(partner(r,v.i)))
   .filter(q=>!q.raid&&!sealed(q)&&!ruins.has(q)&&q.food>count(q)*1.6&&q.order>=50&&count(q)<capacity(q)&&freeHome(q))
-  .sort((a,b)=>b.order-a.order)[0];
+  .sort((a,b)=>settlementScore(b)-settlementScore(a))[0];
  if(!dest)return;
  leaveResident(v,p,'이주');atVillage(dest.i,()=>person(false,p));
  broadcast(SIM.josa(p.name+'이(가) 지난 사랑을 잊으려 '+villages[dest.i]+'(으)로 이사했다.'),'이주',v.i,dest.i)
@@ -7547,7 +7613,7 @@ function cottageRoom(h,f,t){
   if(high){
    path('M33 74L330 74V140H317V76M106 76V138M37 139L100 78',2);
    local(69,125,.93,()=>roomWindow(0,0,true));
-   path('M265 78Q288 105 301 85L311 78L308 88L315 104',1.45);
+   if(beds(s,f.key)<=4)path('M265 78Q288 105 301 85L311 78L308 88L315 104',1.45);
    line([44,149,321,149],1.5)
   }else local(63,132,.73,()=>roomWindow(0,0,h.stone));
   hearthDrawing(365,hearthFloor,t,lit)
@@ -7581,7 +7647,7 @@ function cottageRoom(h,f,t){
    path('M-22 0V-22Q-12 -29 20 -23V0ZM-22 -16H20M-16 -19V-1M14 -20V0',1.6,paper);
    path('M-3 -18H3V-10H-3Z',1.5,ink)
   });
-  if(high)roomCandle(302,139,t)
+  if(high)roomCandle(96,136,t)
  }
  if(band>=1||level){
   const x=loft?48:361;
@@ -7609,7 +7675,10 @@ function cottageRoom(h,f,t){
 function houseDetails(v,key){
  const h=homeProfile(v,key),z=v.build,offer=houseOffer(v,key);
  let text=row(h.style,extensionsOfHome[h.level])+row('가구 재산 '+h.money.total+'닢',h.money.family.length?['빠듯함','보통','넉넉함','부유함'][h.band]:'빈집');
- if(z?.key===key)text+=row(z.change||'신축',buildingSteps[houseStep(z)]+'　›','homeWork');
+ if(z?.key===key){
+  text+=row(z.change||'신축',buildingSteps[houseStep(z)]+'　›','homeWork');
+  if(z.target>h.level)text+='<small>완공 후 정원　'+beds(v,key)+'명 → '+fittedBeds(key,z.target)+'명</small>'
+ }
  else if(h.wear)text+=row('지붕과 벽','보수 필요');
  else if(offer){
   const min=offer.target;
@@ -7617,7 +7686,8 @@ function houseDetails(v,key){
    h.band<min?['','보통','넉넉함','부유함'][min]+' 이상 필요':
    offer.m.spare<offer.bill[2]?'성인 여윳돈 '+offer.bill[2]+'닢 필요':
    offer.eligible?'자재와 일손 대기':'다음 공사 대기';
-  text+='<small>다음 증축 · '+extensionsOfHome[min]+'　'+condition+'</small>'
+  const next=fittedBeds(key,min);
+  text+='<small>다음 증축 · '+extensionsOfHome[min]+(next>beds(v,key)?' ('+next+'명)':'')+'　'+condition+'</small>'
  }
  return text
 }
@@ -7625,10 +7695,10 @@ function houseDetails(v,key){
 ;
 // Atlas distances are schematic. Every roof has the same address and
 // construction state as the street view. Cache the dry ink, never the lights.
-const mapCentres=[[771,479],[279,320],[866,208],[1384,285],[1154,686],[471,721],[201,509]];
+const mapCentres=[[771,479],[279,320],[866,218],[1384,285],[1154,686],[471,721],[164,518]];
 const villagePrints=new WeakMap();
-const atlasLots=[[-53,6],[53,5],[-20,31],[-76,3],[20,32],[76,3],[-48,30],[48,30],[-73,28],[73,28],[-43,-19],[43,-19]];
-const atlasTrades={mill:[-98,25],market:[-29,10],barn:[-67,-16],forge:[67,-16],tower:[97,0],book:[29,10]};
+const atlasLots=[[-53,6],[53,5],[-20,31],[-76,3],[20,32],[76,3],[-48,30],[48,30],[-73,28],[73,28],[-56,-19],[56,-19]];
+const atlasTrades={mill:[-98,25],market:[-29,10],barn:[-79,-17],forge:[79,-17],tower:[97,0],book:[29,10]};
 function atlasScale(v,h){return Math.min(.42,(v.b.market||v.b.fence||v.b.h5 ? .275 : .39)/(h.wide*h.scale))}
 function atlasLotsFor(v){
  const keys=homeKeys(v),z=v.build;
@@ -7658,7 +7728,16 @@ function atlasRing(level,front,gap){
   })
  }else if(front)path('M-14 42l7 -4 4 5 6 -4 7 5',1.8)
 }
+// The original landmarks grow out of the completed fort. Keep their
+// high roof lines clear of the village and leave the district gate visible.
 function atlasSeat(v,level){
+ const scale=v.i===2&&level===5?1.02:[0,1,1.07,1.14,1.34,1.5][level];
+ const base=level>=3?-8:0;
+ let height;
+ local(0,base,scale,()=>{height=seatDrawing(v,level)});
+ return height*scale-base
+}
+function seatDrawing(v,level){
  const i=v.i;
  if(level<3){
   const scale=level===2?1.12:1;
@@ -7673,11 +7752,11 @@ function atlasSeat(v,level){
   path('M-5 0V-12Q0 -22 5 -12V0Z',1.7,ink);return 84
  }
  if(i===0||i===2&&level===5){
-  keep(0,1,level===5?.58:.47);return level===5?76:63
+  keep(0,1,level>=4?.66:.61);return level>=4?88:81
  }
- if(i===2){manor(0,0,.56);return 51}
+ if(i===2){manor(0,0,.62);return 55}
  if(i!==6){
-  const size=level===3?.81:level===4?.94:1.07;
+  const size=level===3?.96:level===4?1.03:1.12;
   local(0,0,size,()=>{
    path('M-21 -1V-45L-25 -45L-10 -68H9L25 -45H21V-1Z',1.9,paper);
    shadeRoof('M-10 -68H9L25 -45H6Z',-10,-68,25,-45);
@@ -7687,6 +7766,11 @@ function atlasSeat(v,level){
    path('M-6 0V-9Q0 -21 6 -9V0Z',1.5,ink)
   });
   return 68*size
+ }
+ if(level>=4){
+  path('M-26 1L-18 -55L-23 -59V-80H-13V-71H-5V-82H6V-71H15V-80H24V-57L19 -55L27 1Z',2,paper);
+  path('M-19 -56H20M-23 -60H24M-9 -44V-35M8 -44V-35M0 -66V-60M13 -14H20M17 -19H12M-18 -26H-13',1.75);
+  path('M-7 0V-12Q0 -24 7 -12V0Z',1.5,ink);return 78
  }
  path('M-22 2L-19 -44L-22 -49V-63H-12V-55H-4V-64H6V-55H14V-63H22V-49L19 -44L22 1ZM-21 -47H20M-8 -34V-25M8 -34V-25',1.8,paper);
  path('M-6 1V-12Q0 -23 6 -12V1Z',1.4,ink);return 63
@@ -7704,14 +7788,25 @@ function settlementPlate(v,lots,t){
  const cached=villagePrints.get(v);
  if(cached?.stamp===stamp)return cached;
  const pen=c,canvas=document.createElement('canvas'),result={canvas,stamp,level,dead};
- canvas.width=750;canvas.height=516;
+ canvas.width=750;canvas.height=657;
  try{
-  c=canvas.getContext('2d');c.scale(3,3);c.translate(125,103);c.lineCap=c.lineJoin='round';
+  c=canvas.getContext('2d');c.scale(3,3);c.translate(125,150);c.lineCap=c.lineJoin='round';
   if(!dead&&level===5)path('M-114 0L-92 -40L0 -53L89 -40L115 -1L94 48L18 57M-16 57L-95 47L-114 0',4.5,'', [1,3,6].includes(v.i)?'#c8b699':'#aabfbd');
   if(level>=2&&!dead)atlasRing(level,false);
   const draw=[];
   const stampAt=(y,fn)=>draw.push({y,fn});
-  stampAt(0,()=>{if(dead){local(0,0,.73,fallenFrame);return}result.mast=atlasSeat(v,level)});
+  stampAt(level>=3?-9:0,()=>{if(dead){local(0,0,.73,fallenFrame);return}result.mast=atlasSeat(v,level)});
+  if(level>=4&&!dead)stampAt(-7,()=>{
+   // Rear curtain of the inner ward, flanked by two guard towers.
+   for(const side of [-1,1])local(0,0,1,()=>{
+    c.scale(side,1);
+    path('M13 -8V-25H20V-21H25V-25H33V-21H39V-25H47V-21H53V-8Z',1.6,paper);
+    local(53,-9,level===5?1:.82,()=>{
+     path('M-10 0L-8 -29L-11 -33V-43H-5V-38H-2V-43H3V-38H6V-43H11V-33L8 -29L10 0ZM-10 -32H10M0 -24V-18',1.65,paper);
+     if(level===5)path('M-12 -43L0 -60L12 -43Z',1.6,'#e6ddca')
+    })
+   })
+  });
   for(const [key,[x,y]] of Object.entries(atlasTrades)){
    if(v.b[key])stampAt(key==='mill'||key==='tower'?57:y,()=>dead||v.damage?.[key]?.out?local(x,y,.39,fallenFrame):atlasShop(key,x,y));
    else if(z?.key===key)stampAt(y,()=>path('M'+(x-12)+' '+y+'v-17l12 -9 12 9v17m-24 -16l24 16m-24 0l24 -16',1.4))
@@ -7719,7 +7814,7 @@ function settlementPlate(v,lots,t){
   if(v.i===4)stampAt(58,()=>{croft(105,28,.35);local(99,32,.37,saltBarrel)});
   for(const a of lots){
    const [x,y]=a.pos;
-   if(!a.work)stampAt(y,()=>{
+   if(!a.work)stampAt(a.h.n>=11?-6:y,()=>{
     if(dead||a.status==='empty'||a.status==='burnt')local(x,y,.29,fallenFrame);
     else homePrint(a.h,x,y,atlasScale(v,a.h))
    })
@@ -7736,9 +7831,9 @@ function atlasDistricts(){
  const t=clock()+acc;
  for(const v of world.v)local(...mapCentres[v.i],1,()=>{
   const lots=atlasLotsFor(v),plate=settlementPlate(v,lots,t);
-  c.drawImage(plate.canvas,-125,-103,250,172);
+  c.drawImage(plate.canvas,-125,-150,250,219);
   if(plate.dead)return;
-  standard(armsOf(v.i),0,-plate.mast,.78,t,!!conflict(v.i));
+  standard(armsOf(v.i),0,-plate.mast,v.i===2?.58:.78,t,!!conflict(v.i));
   if(working(v,'mill'))local(...atlasTrades.mill,.61,()=>{
    c.translate(0,-43);c.rotate(.56+millAngle(t));
    for(let k=0;k<4;k++)local(0,0,1,()=>{c.rotate(k*Math.PI/2);path('M0 0V-42H11V-14H0M1 -23H11M1 -32H11',2,paper)});dot(0,0,4)
@@ -8021,7 +8116,7 @@ function townReport(v){
  const b=v.borough,old=b?.years?.[5],n=count(v),diff=old?n-old.n:0;
  let out='<h3>'+townRanks[townRank(v)]+' · 주민 '+n+'명</h3>';
  if(old)out+=row('5년 전보다',diff===0?'변동 없음':Math.abs(diff)+'명 '+(diff>0?'증가':'감소'));
- out+=row('살림집',houseCount(v)+'채 · 정원 '+housing(v)+'명')+row('부양 가능 인구',landLimit(v)+'명');
+ out+=row('살림집',houseCount(v)+'채 · 정원 '+housing(v)+'명')+row('부양 가능 인구',landLimit(v)+'명')+row('민가의 빈자리',spareRooms(v)+'명')+row('분가한 가구',(v.branches||0)+'가구');
  if(b?.land)out+=row('최근 개발',farmWorks[b.land-1]);
  if(b)out+=row('전쟁 피로',b.fatigue>=21?'재정비 필요':b.fatigue>=10?'높음':b.fatigue?'회복 중':'안정');
  return out
@@ -9582,6 +9677,10 @@ function townAt(x,y,must=false){
  let k=-1,best=must?1.15:Infinity;
  towns.forEach(([a,b,u,v],i)=>{
  let score=Math.min(Math.hypot((x-a)/(i?129:165),(y-b)/93),Math.hypot((x-u)/126,(y-v)/53));
+ const [mx,my]=mapCentres[i];
+ // Include the roof of a mature seat in the town's touch target.
+ if(fortLevel(V(i))>=3&&!ruins.has(V(i))&&y<=my)
+  score=Math.min(score,Math.hypot((x-mx)/72,(y-my+57)/84));
  if(score<best){best=score;k=i}
  });return k
 }
@@ -12797,10 +12896,13 @@ function walkingGuest(p,x,y,z,dir,t){
 // The floor and table never move. The left-hand stair is the only route
 // between the dining room and the sleeping loft, in both directions.
 const hearthFloor=206,loftFloor=140;
-function homeLayout(n){
- const large=n>4,seat=j=>218+(j-(n-1)/2)*Math.min(54,188/Math.max(1,n-1));
- const bed=i=>[136+54*(i%4),loftFloor-(i>3?32:0)];
- return {large,seat,bed,span:Math.min(228,Math.max(90,seat(n-1)-seat(0)+42))}
+function homeLayout(n,places=n){
+ const large=n>4,seat=j=>218+(j-(n-1)/2)*Math.min(54,196/Math.max(1,n-1));
+ // The upper bunks must stay between the landing and the chimney.
+ const columns=Math.max(4,Math.ceil(places/2)),pitch=210/columns;
+ const size=Math.min(.75,(pitch-3)/64);
+ const bed=i=>[108+pitch*(.5+i%columns),loftFloor-(i>=columns?32:0)];
+ return {large,seat,bed,size,span:Math.min(226,Math.max(90,seat(n-1)-seat(0)+38))}
 }
 function householdRoute(x,bx,by,q){
  if(q<.34)return [tween(x,66,q/.34),hearthFloor,-1];
@@ -12813,20 +12915,22 @@ function householdRoute(x,bx,by,q){
 }
 function drawHousehold(f,t){
  const n=Math.max(1,f.group.length),{people}=f;
- const layout=homeLayout(n),{large,seat,span}=layout,z=large?.8:1.13;
+ const places=f.home?.loft?Math.max(n,beds(s,f.key)):n;
+ const layout=homeLayout(n,places),{large,seat,span}=layout,z=large?Math.min(.8,6.5/n):1.13;
  const bed=f.home&&!f.home.loft?i=>[[118,168,270,320][i%4],145-(i>3?26:0)]:layout.bed;
  const face=a=>{
   if(f.awake.length<2)return seat(a.slot)<218?1:-1;
   const other=f.voice&&a!==f.voice?f.voice:f.awake[f.awake.indexOf(a)+1]||f.awake[f.awake.length-2];
   return other.slot>a.slot?1:-1
  };
- for(let i=0;i<n;i++){
+ for(let i=0;i<places;i++){
   const [x,y]=bed(i),a=people.find(a=>a.slot===i);
-  if(i>3&&(!f.home||f.home.loft)){
-   line([x-24,y,x-24,loftFloor],1.6);line([x+23,y,x+23,loftFloor],1.6)
+  if(y<loftFloor&&(!f.home||f.home.loft)){
+   const r=layout.size*31;
+   line([x-r,y,x-r,loftFloor],1.6);line([x+r,y,x+r,loftFloor],1.6)
   }
   if(f.home&&!f.home.loft)rushPallet(x,y,t,a?.act==='sleep',f.home.band>=2);
-  else restingBed(x,y,.76,t,a?.act==='sleep')
+  else restingBed(x,y,layout.size,t,a?.act==='sleep')
  }
  for(const a of people){
   const {p,slot:i,act}=a,x=seat(i);
@@ -12847,7 +12951,7 @@ function drawHousehold(f,t){
  }
  diningTable(218,hearthFloor,span);
  for(const a of f.awake)if(a.act==='eat'){
-  local(seat(a.slot)+face(a)*(large?9:16),hearthFloor-21,large?.68:1,()=>path('M-8 -4Q0 5 8 -4ZM-3 -7q-3 -4 0 -7',1.2,paper))
+  local(seat(a.slot)+face(a)*(large?z*10:16),hearthFloor-21,large?z*.8:1,()=>path('M-8 -4Q0 5 8 -4ZM-3 -7q-3 -4 0 -7',1.2,paper))
  }
 }
 function drawLodging(f,t){
@@ -13680,6 +13784,8 @@ function buildingRows(){
   const z=s.build,p=homeBuildProgress(s,s.t).p;
   html+=row(projectName(k)+' '+(z.change||'신축'),buildingSteps[houseStep(z)]+'　›','homeWork');
   html+='<small>'+(z.change?'가구 부담　':'마을 부담　')+costLine(z.bill||buildings[k].slice(3))+'</small>';
+  if(z.change==='증축')html+=row('완공 후 정원',beds(s,k)+'명 → '+fittedBeds(k,z.target)+'명');
+  if(z.settler&&kin(s,z.settler))html+=row('분가 예정',kin(s,z.settler).name);
   if(p)html+=row(p.name,duty(p)+'　›','trail'+p.id)
  }else if(k&&!ruins.has(s))html+=row(projectName(k),s.build?'짓는 중　'+s.build.done+' / '+s.build.need:'지을 준비 중')+'<small>'+(s.build?'쓴 비용　':'필요한 비용　')+costLine(buildings[k].slice(3))+'</small>';
  html+='<h3>지금 가진 것</h3>'+row('마을 창고','나무 '+s.wood+' · 돌 '+s.stone+' · 금화 '+s.gold)+
@@ -13688,9 +13794,9 @@ function buildingRows(){
   html+=row(villages[z.a]+'에서 오는 중',items[z.g]+' '+z.n+' · 금화 '+z.fee);
  html+='<small>숲에서 나무를 베고 바위를 깨서 돌을 모아요. 모자라면 이웃에게 사 와요. 수레가 도착해야 쓸 수 있어요.</small>';
  if(s.buildLedger?.length)html+='<h3>최근 공사비</h3>'+s.buildLedger.map(e=>row(projectName(e.key)+' '+e.kind,costLine(e.bill))).join('');
- html+='<h3>가구별 살림</h3>'+homeKeys(s).map(key=>{
+ html+='<h3>가구별 살림</h3>'+row('민가의 빈자리',spareRooms(s)+'명')+homeKeys(s).map(key=>{
   const h=homeProfile(s,key);
-  return row(projectName(key),s.abandoned[key]?'빈집　›':h.money.total+'닢 · '+(h.wear?'보수 필요':extensionsOfHome[h.level])+'　›','room'+key)
+  return row(projectName(key)+(s.abandoned[key]?'':'　'+spaceLine(key)),s.abandoned[key]?'빈집　›':h.money.total+'닢 · '+(h.wear?'보수 필요':extensionsOfHome[h.level])+'　›','room'+key)
  }).join('');
  return html
 }

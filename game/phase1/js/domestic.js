@@ -185,10 +185,13 @@ function walkingGuest(p,x,y,z,dir,t){
 // The floor and table never move. The left-hand stair is the only route
 // between the dining room and the sleeping loft, in both directions.
 const hearthFloor=206,loftFloor=140;
-function homeLayout(n){
- const large=n>4,seat=j=>218+(j-(n-1)/2)*Math.min(54,188/Math.max(1,n-1));
- const bed=i=>[136+54*(i%4),loftFloor-(i>3?32:0)];
- return {large,seat,bed,span:Math.min(228,Math.max(90,seat(n-1)-seat(0)+42))}
+function homeLayout(n,places=n){
+ const large=n>4,seat=j=>218+(j-(n-1)/2)*Math.min(54,196/Math.max(1,n-1));
+ // The upper bunks must stay between the landing and the chimney.
+ const columns=Math.max(4,Math.ceil(places/2)),pitch=210/columns;
+ const size=Math.min(.75,(pitch-3)/64);
+ const bed=i=>[108+pitch*(.5+i%columns),loftFloor-(i>=columns?32:0)];
+ return {large,seat,bed,size,span:Math.min(226,Math.max(90,seat(n-1)-seat(0)+38))}
 }
 function householdRoute(x,bx,by,q){
  if(q<.34)return [tween(x,66,q/.34),hearthFloor,-1];
@@ -201,20 +204,22 @@ function householdRoute(x,bx,by,q){
 }
 function drawHousehold(f,t){
  const n=Math.max(1,f.group.length),{people}=f;
- const layout=homeLayout(n),{large,seat,span}=layout,z=large?.8:1.13;
+ const places=f.home?.loft?Math.max(n,beds(s,f.key)):n;
+ const layout=homeLayout(n,places),{large,seat,span}=layout,z=large?Math.min(.8,6.5/n):1.13;
  const bed=f.home&&!f.home.loft?i=>[[118,168,270,320][i%4],145-(i>3?26:0)]:layout.bed;
  const face=a=>{
   if(f.awake.length<2)return seat(a.slot)<218?1:-1;
   const other=f.voice&&a!==f.voice?f.voice:f.awake[f.awake.indexOf(a)+1]||f.awake[f.awake.length-2];
   return other.slot>a.slot?1:-1
  };
- for(let i=0;i<n;i++){
+ for(let i=0;i<places;i++){
   const [x,y]=bed(i),a=people.find(a=>a.slot===i);
-  if(i>3&&(!f.home||f.home.loft)){
-   line([x-24,y,x-24,loftFloor],1.6);line([x+23,y,x+23,loftFloor],1.6)
+  if(y<loftFloor&&(!f.home||f.home.loft)){
+   const r=layout.size*31;
+   line([x-r,y,x-r,loftFloor],1.6);line([x+r,y,x+r,loftFloor],1.6)
   }
   if(f.home&&!f.home.loft)rushPallet(x,y,t,a?.act==='sleep',f.home.band>=2);
-  else restingBed(x,y,.76,t,a?.act==='sleep')
+  else restingBed(x,y,layout.size,t,a?.act==='sleep')
  }
  for(const a of people){
   const {p,slot:i,act}=a,x=seat(i);
@@ -235,7 +240,7 @@ function drawHousehold(f,t){
  }
  diningTable(218,hearthFloor,span);
  for(const a of f.awake)if(a.act==='eat'){
-  local(seat(a.slot)+face(a)*(large?9:16),hearthFloor-21,large?.68:1,()=>path('M-8 -4Q0 5 8 -4ZM-3 -7q-3 -4 0 -7',1.2,paper))
+  local(seat(a.slot)+face(a)*(large?z*10:16),hearthFloor-21,large?z*.8:1,()=>path('M-8 -4Q0 5 8 -4ZM-3 -7q-3 -4 0 -7',1.2,paper))
  }
 }
 function drawLodging(f,t){

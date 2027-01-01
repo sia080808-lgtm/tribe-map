@@ -1,9 +1,9 @@
 // Atlas distances are schematic. Every roof has the same address and
 // construction state as the street view. Cache the dry ink, never the lights.
-const mapCentres=[[771,479],[279,320],[866,208],[1384,285],[1154,686],[471,721],[201,509]];
+const mapCentres=[[771,479],[279,320],[866,218],[1384,285],[1154,686],[471,721],[164,518]];
 const villagePrints=new WeakMap();
-const atlasLots=[[-53,6],[53,5],[-20,31],[-76,3],[20,32],[76,3],[-48,30],[48,30],[-73,28],[73,28],[-43,-19],[43,-19]];
-const atlasTrades={mill:[-98,25],market:[-29,10],barn:[-67,-16],forge:[67,-16],tower:[97,0],book:[29,10]};
+const atlasLots=[[-53,6],[53,5],[-20,31],[-76,3],[20,32],[76,3],[-48,30],[48,30],[-73,28],[73,28],[-56,-19],[56,-19]];
+const atlasTrades={mill:[-98,25],market:[-29,10],barn:[-79,-17],forge:[79,-17],tower:[97,0],book:[29,10]};
 function atlasScale(v,h){return Math.min(.42,(v.b.market||v.b.fence||v.b.h5 ? .275 : .39)/(h.wide*h.scale))}
 function atlasLotsFor(v){
  const keys=homeKeys(v),z=v.build;
@@ -33,7 +33,16 @@ function atlasRing(level,front,gap){
   })
  }else if(front)path('M-14 42l7 -4 4 5 6 -4 7 5',1.8)
 }
+// The original landmarks grow out of the completed fort. Keep their
+// high roof lines clear of the village and leave the district gate visible.
 function atlasSeat(v,level){
+ const scale=v.i===2&&level===5?1.02:[0,1,1.07,1.14,1.34,1.5][level];
+ const base=level>=3?-8:0;
+ let height;
+ local(0,base,scale,()=>{height=seatDrawing(v,level)});
+ return height*scale-base
+}
+function seatDrawing(v,level){
  const i=v.i;
  if(level<3){
   const scale=level===2?1.12:1;
@@ -48,11 +57,11 @@ function atlasSeat(v,level){
   path('M-5 0V-12Q0 -22 5 -12V0Z',1.7,ink);return 84
  }
  if(i===0||i===2&&level===5){
-  keep(0,1,level===5?.58:.47);return level===5?76:63
+  keep(0,1,level>=4?.66:.61);return level>=4?88:81
  }
- if(i===2){manor(0,0,.56);return 51}
+ if(i===2){manor(0,0,.62);return 55}
  if(i!==6){
-  const size=level===3?.81:level===4?.94:1.07;
+  const size=level===3?.96:level===4?1.03:1.12;
   local(0,0,size,()=>{
    path('M-21 -1V-45L-25 -45L-10 -68H9L25 -45H21V-1Z',1.9,paper);
    shadeRoof('M-10 -68H9L25 -45H6Z',-10,-68,25,-45);
@@ -62,6 +71,11 @@ function atlasSeat(v,level){
    path('M-6 0V-9Q0 -21 6 -9V0Z',1.5,ink)
   });
   return 68*size
+ }
+ if(level>=4){
+  path('M-26 1L-18 -55L-23 -59V-80H-13V-71H-5V-82H6V-71H15V-80H24V-57L19 -55L27 1Z',2,paper);
+  path('M-19 -56H20M-23 -60H24M-9 -44V-35M8 -44V-35M0 -66V-60M13 -14H20M17 -19H12M-18 -26H-13',1.75);
+  path('M-7 0V-12Q0 -24 7 -12V0Z',1.5,ink);return 78
  }
  path('M-22 2L-19 -44L-22 -49V-63H-12V-55H-4V-64H6V-55H14V-63H22V-49L19 -44L22 1ZM-21 -47H20M-8 -34V-25M8 -34V-25',1.8,paper);
  path('M-6 1V-12Q0 -23 6 -12V1Z',1.4,ink);return 63
@@ -79,14 +93,25 @@ function settlementPlate(v,lots,t){
  const cached=villagePrints.get(v);
  if(cached?.stamp===stamp)return cached;
  const pen=c,canvas=document.createElement('canvas'),result={canvas,stamp,level,dead};
- canvas.width=750;canvas.height=516;
+ canvas.width=750;canvas.height=657;
  try{
-  c=canvas.getContext('2d');c.scale(3,3);c.translate(125,103);c.lineCap=c.lineJoin='round';
+  c=canvas.getContext('2d');c.scale(3,3);c.translate(125,150);c.lineCap=c.lineJoin='round';
   if(!dead&&level===5)path('M-114 0L-92 -40L0 -53L89 -40L115 -1L94 48L18 57M-16 57L-95 47L-114 0',4.5,'', [1,3,6].includes(v.i)?'#c8b699':'#aabfbd');
   if(level>=2&&!dead)atlasRing(level,false);
   const draw=[];
   const stampAt=(y,fn)=>draw.push({y,fn});
-  stampAt(0,()=>{if(dead){local(0,0,.73,fallenFrame);return}result.mast=atlasSeat(v,level)});
+  stampAt(level>=3?-9:0,()=>{if(dead){local(0,0,.73,fallenFrame);return}result.mast=atlasSeat(v,level)});
+  if(level>=4&&!dead)stampAt(-7,()=>{
+   // Rear curtain of the inner ward, flanked by two guard towers.
+   for(const side of [-1,1])local(0,0,1,()=>{
+    c.scale(side,1);
+    path('M13 -8V-25H20V-21H25V-25H33V-21H39V-25H47V-21H53V-8Z',1.6,paper);
+    local(53,-9,level===5?1:.82,()=>{
+     path('M-10 0L-8 -29L-11 -33V-43H-5V-38H-2V-43H3V-38H6V-43H11V-33L8 -29L10 0ZM-10 -32H10M0 -24V-18',1.65,paper);
+     if(level===5)path('M-12 -43L0 -60L12 -43Z',1.6,'#e6ddca')
+    })
+   })
+  });
   for(const [key,[x,y]] of Object.entries(atlasTrades)){
    if(v.b[key])stampAt(key==='mill'||key==='tower'?57:y,()=>dead||v.damage?.[key]?.out?local(x,y,.39,fallenFrame):atlasShop(key,x,y));
    else if(z?.key===key)stampAt(y,()=>path('M'+(x-12)+' '+y+'v-17l12 -9 12 9v17m-24 -16l24 16m-24 0l24 -16',1.4))
@@ -94,7 +119,7 @@ function settlementPlate(v,lots,t){
   if(v.i===4)stampAt(58,()=>{croft(105,28,.35);local(99,32,.37,saltBarrel)});
   for(const a of lots){
    const [x,y]=a.pos;
-   if(!a.work)stampAt(y,()=>{
+   if(!a.work)stampAt(a.h.n>=11?-6:y,()=>{
     if(dead||a.status==='empty'||a.status==='burnt')local(x,y,.29,fallenFrame);
     else homePrint(a.h,x,y,atlasScale(v,a.h))
    })
@@ -111,9 +136,9 @@ function atlasDistricts(){
  const t=clock()+acc;
  for(const v of world.v)local(...mapCentres[v.i],1,()=>{
   const lots=atlasLotsFor(v),plate=settlementPlate(v,lots,t);
-  c.drawImage(plate.canvas,-125,-103,250,172);
+  c.drawImage(plate.canvas,-125,-150,250,219);
   if(plate.dead)return;
-  standard(armsOf(v.i),0,-plate.mast,.78,t,!!conflict(v.i));
+  standard(armsOf(v.i),0,-plate.mast,v.i===2?.58:.78,t,!!conflict(v.i));
   if(working(v,'mill'))local(...atlasTrades.mill,.61,()=>{
    c.translate(0,-43);c.rotate(.56+millAngle(t));
    for(let k=0;k<4;k++)local(0,0,1,()=>{c.rotate(k*Math.PI/2);path('M0 0V-42H11V-14H0M1 -23H11M1 -32H11',2,paper)});dot(0,0,4)

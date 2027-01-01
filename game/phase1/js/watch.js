@@ -65,7 +65,7 @@ function doorOf(v,p){
 }
 function wakeAt(p){
  const residents=occupants(s,p.house),slot=residents.indexOf(p);
- return 36+(p.house==='hall'?0:Number(p.house.slice(1))%4)*.23+slot*.42
+ return 36+(p.house==='hall'?0:Number(p.house.slice(1))%4)*.23+slot*(residents.length>8?3.05/(residents.length-1):.42)
 }
 function nightShift(p){
  const a=dayTime(s.t),d=estate();
