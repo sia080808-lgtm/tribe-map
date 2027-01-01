@@ -42,7 +42,7 @@ SIM.view = st => {
       const A = SIM.top(st, st.lords[st.prov[e.a].owner]), B = SIM.top(st, st.lords[st.prov[e.b].owner]), same = A == B, T = same ? {} : st.tr[SIM.key(A.id, B.id)] || {};      // 읽기만 한다: SIM.tr은 없는 칸을 새로 만든다
       const w = same ? null : st.wars.find(w => !w.over && SIM.hostile(st, A.id, B.id) && [w.a, w.d, ...w.al, ...w.dl].includes(A.id) && [w.a, w.d, ...w.al, ...w.dl].includes(B.id));
       return { id: e.id, a: e.a, b: e.b, type: e.type, closed: winter && !!D.ROUTE[e.type].winterClosed, flow: r1(e.flow), same,
-        trust: same ? 100 : Math.round((A.op[B.id] + B.op[A.id]) / 2), pact: !!T.pact, ally: !!T.ally, marriage: !!T.marriage, truce: T.truce > st.t, embargo: !!T.embargo,
+        trust: same ? 100 : Math.round((A.op[B.id] + B.op[A.id]) / 2), pact: !!T.pact, ally: (T.ally || 0) > st.t || !!T.marriage, allyUntil: (T.ally || 0) > st.t ? T.ally : 0, marriage: !!T.marriage, truce: T.truce > st.t, embargo: !!T.embargo,
         tribute: T.tribute ? { from: T.tribute.from, to: T.tribute.to } : null, war: w ? w.id : 0 };
     }),
     lords: lords.map(l => ({ id: l.id, name: l.nm, title: D.CULTURE[l.cul].title, culture: l.cul, look: D.CULTURE[l.cul].look, seat: l.seat, liege: l.liege, age: Math.floor(l.age), regent: l.regent > 0, generation: l.gen,

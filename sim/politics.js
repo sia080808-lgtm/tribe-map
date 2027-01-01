@@ -108,6 +108,8 @@ SIM.hostile = (st, a, b) => { const A = st.lords[a], B = st.lords[b]; for (const
 // 다달이: 호감의 흐름, 봉신의 마음, 농민 봉기, 조공, 파문
 SIM.polStep = st => {
   const live = st.lords.filter(l => l.alive);
+  for (const k in st.tr) { const T = st.tr[k]; if (T.ally && T.ally <= st.t) { T.ally = 0; const [a, b] = k.split('-').map(i => st.lords[i]);      // 기한이 다한 동맹은 끝났다고 알린다
+    if (a.alive && b.alive && !T.marriage) log(st, 'expire', `${nm(a)}와(과) ${nm(b)}의 동맹이 기한이 다해 끝났다.`, { lords: [a.id, b.id] }); } }
   if (st.t % 3 == 0) for (const a of live) for (const b of live) if (a != b) {
     const T = tr(st, a.id, b.id); let tg = SIM.baseOp(st, a, b) - (a.grudge[b.id] || 0) * .5 + (SIM.allied(st, a.id, b.id) ? 20 : 0) + (T.pact ? 8 : 0) + (T.tribute && T.tribute.from == a.id ? -12 : 0);
     if (a.liege == b.id) tg += (b.legit - 50) * .5 + b.v.sin * 2 + b.pres * .15 - a.wex * .25 - (b.regent ? 15 : 0) - (b.excom ? 20 : 0) - (a.cul != b.cul ? 12 : 0) + (T.hostage > st.t ? 12 : 0) + (b.v.eom - 5) * 1.5;

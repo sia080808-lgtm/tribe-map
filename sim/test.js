@@ -70,4 +70,12 @@ for (const world of ['seven', 'feudal']) {
   for (const k of ['war', 'peace', 'succ']) assert(seen[k], k + ' 사건이 없다');
   ok('바깥 싸움 모드 (전쟁 ' + n + '번: ' + JSON.stringify(res) + ')');
 }
+// 9. 동맹은 기한이 지나면 끝났다고 알리고, 0번 우두머리의 금수도 참으로 읽힌다
+{
+  const st = SIM.create(2, 'seven'); SIM.tr(st, 0, 1).ally = st.t + 2; assert.equal(SIM.view(st).roads[0].ally, true);
+  SIM.step(st); assert.equal(SIM.view(st).roads[0].ally, true); SIM.step(st); SIM.step(st);
+  assert.equal(SIM.view(st).roads[0].ally, false); assert(SIM.feed(st).some(e => e.kind == 'expire' && e.road == 0));
+  const T = SIM.tr(st, 0, 4); T.embargo = true; T.embargoBy = 0; assert.equal(SIM.view(st).roads[3].embargo, true);
+  ok('동맹 만료와 금수');
+}
 console.log('모두 통과');
