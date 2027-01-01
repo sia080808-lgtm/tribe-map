@@ -12,9 +12,9 @@ function homeAct(v,p,t){
   if(ageOf(p,t)<5)return hour>=30&&hour<36?'sleep':'play';
   return 'rest'
  }
- if(hour>=36)return 'rise';
+ if(hour>=riseFrom(p))return 'rise';
  if(hour>=bed)return 'sleep';
- if(hour>=bed-.95)return 'bed';
+ if(hour>=bed-1.42)return 'bed';
  if(hour-arrival<.85)return 'enter';
  if(v.food>0&&hour<Math.max(28.8,arrival+2.7))return 'eat';
  return 'talk'
@@ -37,9 +37,9 @@ function familyLine(f,t){
   return '모두 나갔어요. 해 질 무렵 돌아와요.'
  }
  if(f.asleep)return '식구들이 잠들었어요.';
- if(people.some(a=>a.act==='rise'))return '아침을 맞아 일어났어요.';
+ if(people.some(a=>a.act==='rise'))return '하루를 시작하러 아래층으로 내려와요.';
  if(people.some(a=>a.act==='enter'))return SIM.josa(people.find(a=>a.act==='enter').p.name+'이(가) 문을 열고 들어와요.');
- if(!voice&&people.some(a=>a.act==='bed'))return '이부자리를 펴고 불을 줄여요.';
+ if(!voice&&people.some(a=>a.act==='bed'))return '잠을 자러 다락으로 올라가요.';
  if(voice){
   const who=voice.p;
   const lines=s.hunger||!s.food?['곳간에 곡식이 얼마나 남았을까?','내일은 숲에 가 볼까?']:
@@ -57,11 +57,18 @@ function familyLine(f,t){
 const dailyIssues={bread:'겨울 식량을 모을까요?',fair:'장터를 더 열까요?',watch:'밤에 경비를 늘릴까요?',levy:'병사를 더 훈련할까요?',tax:'세금을 더 걷을까요?',court:'마을의 다툼을 중재할까요?'};
 const approvedIssues={bread:'곡식을 더 모으기로 했어요.',fair:'장터를 더 열기로 했어요.',watch:'경비를 늘리기로 했어요.',levy:'병사를 훈련하기로 했어요.',tax:'세금을 더 걷기로 했어요.',court:'다툼을 중재하기로 했어요.'};
 function councilScene(t){
- const q=s.council,ballot=q.ballot,age=ballot?t-ballot.t:Infinity;
+ const q=s.council,ballot=q.ballot,age=ballot?openHours(t)-openHours(ballot.t):Infinity;
  const present=leader(chosen).seat===chosen,host=present?leader(chosen).regent?'섭정':houses[chosen].title:'성의 관리인';
  const result=(phase,line,extra={})=>({phase,line,present,host,...extra});
  if(ruins.has(s))return result('ruins','사람들이 성을 다시 세울 날을 기다려요.');
  if(s.raid||s.raidAt>=t&&s.raidAt-t<6)return result('alarm','성문을 지킬 사람을 정하고 있어요.');
+ const rest=keepSchedule(t);
+ if(rest){
+  const subject=SIM.josa(host+'이(가) ');
+  const line=rest.phase==='retire'?subject+'침실로 올라가요.':rest.phase==='wake'?subject+'대청으로 내려와요.':
+   dayTime(t)>=30.6&&dayTime(t)<32.2?'대청에서 보초가 교대해요.':subject+'잠든 사이 보초가 두 층을 지켜요.';
+  return result(rest.phase,line,rest)
+ }
  // Animate the actual nine-seat vote once it is in the ledger. Never vote here.
  if(age>=0&&age<11.8){
   const speaker=Math.max(0,Math.min(2,Math.floor((age-2)/1.6))),chair=estatesOfPower[chosen][speaker];
@@ -75,7 +82,6 @@ function councilScene(t){
  const until=q.next*8-t;
  if(until>0&&until<=4)return result('gather','세 모임의 대표들이 모여요.',{arrive:4-until});
  if(q.cases.length&&!darkAt(t))return result('hearing',host+' 앞에서 양쪽의 말을 들어요.');
- if(darkAt(t))return result('sleep',present?'성 안이 잠들고 보초가 지켜요.':'보초가 성 안을 순찰해요.');
  if(q.alarm>st.t||conflict(chosen))return result('report','수비대가 성 밖의 소식을 전해요.');
  if(dayTime(t)>=20)return result('meal','하루 일을 마치고 식탁에 앉아요.');
  if(s.feud>t)return result('hearing','두 집안의 다툼을 풀고 있어요.');
@@ -83,6 +89,7 @@ function councilScene(t){
  return result('write','서기가 오늘의 일을 장부에 적어요.')
 }
 function roomLife(key,t){
+ if(key==='chapel')return chapelLife(t);
  const group=occupants(s,key);
  if(key==='hall')group.push(...s.people.filter(p=>s.damage?.[p.house]&&returned(p)));
  const people=group.filter(p=>!s.damage?.[key]&&indoors(s,p)).map(p=>({p,slot:group.indexOf(p),act:homeAct(s,p,t)}));
@@ -154,67 +161,65 @@ function walkingGuest(p,x,y,z,dir,t){
   c.translate(0,-Math.abs(step)*1.6);dressResident(p);line([6,-20,10+step*4,-13],2)
  })
 }
-function drawHousehold(f,t,loft){
- const large=f.group.length>4,n=Math.max(1,f.group.length),{people}=f;
- const seat=j=>195+(j-(n-1)/2)*Math.min(56,213/Math.max(1,n-1));
- const z=large?.8:loft?.9:1.26;
- // Neighbours sharing just one end of a long table still face each other.
+// The floor and table never move. The left-hand stair is the only route
+// between the dining room and the sleeping loft, in both directions.
+const hearthFloor=206,loftFloor=140;
+function homeLayout(n){
+ const large=n>4,seat=j=>218+(j-(n-1)/2)*Math.min(54,188/Math.max(1,n-1));
+ const bed=i=>[136+54*(i%4),loftFloor-(i>3?32:0)];
+ return {large,seat,bed,span:Math.min(228,Math.max(90,seat(n-1)-seat(0)+42))}
+}
+function householdRoute(x,bx,by,q){
+ if(q<.34)return [tween(x,66,q/.34),hearthFloor,-1];
+ if(q<.68){
+  const v=(q-.34)/.34;
+  return [66+40*v,hearthFloor-66*v,1]
+ }
+ const f=limit((q-.68)/.32,0,1);
+ return [tween(106,bx,Math.min(1,f*(by===loftFloor?1:1.35))),tween(loftFloor,by,smooth(.74,1,f)),1]
+}
+function drawHousehold(f,t){
+ const n=Math.max(1,f.group.length),{people}=f;
+ const {large,seat,bed,span}=homeLayout(n),z=large?.8:1.13;
  const face=a=>{
-  if(f.awake.length<2)return seat(a.slot)<195?1:-1;
+  if(f.awake.length<2)return seat(a.slot)<218?1:-1;
   const other=f.voice&&a!==f.voice?f.voice:f.awake[f.awake.indexOf(a)+1]||f.awake[f.awake.length-2];
   return other.slot>a.slot?1:-1
  };
- // Fold the table back gradually as the first bedding is unrolled.
- const fold=Math.max(0,...people.map(({p,act})=>{
-  if(act==='sleep'||act==='rise')return 1;
-  if(act!=='bed')return 0;
-  const {hour,bed}=restTime(p,t);
-  return smooth(bed-.95,bed-.35,hour)
- }));
- if(fold<1)local(0,0,1,()=>{c.globalAlpha*=1-fold;localTrade(61,205,chosen)});
- if(loft||fold){
-  for(let i=0;i<n;i++){
-   const a=people.find(a=>a.slot===i),up=loft&&i<4;
-   if(!up&&!fold)continue;
-   c.save();if(!up)c.globalAlpha*=fold;
-   restingBed(77+(i%4)*65,up?140:206,.89,t,a?.act==='sleep');c.restore()
+ for(let i=0;i<n;i++){
+  const [x,y]=bed(i),a=people.find(a=>a.slot===i);
+  if(i>3){
+   line([x-24,y,x-24,loftFloor],1.6);line([x+23,y,x+23,loftFloor],1.6)
   }
- }else if(!people.length)chamberBed(112,205);
- const tableY=205-fold*24;
+  restingBed(x,y,.76,t,a?.act==='sleep')
+ }
  for(const a of people){
-  const {p,slot:i,act}=a,x=seat(i),side=x<195?1:-1;
-  if(atTable(act))atSupper(a,t,x,tableY,z,face(a),f.voice===a);
+  const {p,slot:i,act}=a,x=seat(i);
+  if(atTable(act))atSupper(a,t,x,hearthFloor,z,face(a),f.voice===a);
   else if(act==='play'){
    const ball=sin(t*2.2+p.id);
-   likeness(p,99+ball*14,201,.9,t);
-   dot(123+ball*18,201-Math.abs(cos(t*2.2))*5,3.8);
+   likeness(p,109+ball*12,hearthFloor,.9,t);
+   dot(127+ball*14,202-Math.abs(cos(t*2.2))*5,3.8)
   }else if(act==='enter'){
-   const walk=smooth(0,.85,t-p.homeSince);
-   walkingGuest(p,tween(313,x,walk),203,z,-1,t)
-  }else if(act==='rise')likeness(p,x,179,z,t,side<0);
-  else if(act==='bed'){
-   const {bed,hour}=restTime(p,t),q=smooth(bed-.95,bed,hour),up=loft&&i<4;
-   const bx=77+(i%4)*65;
-   if(up){
-    // The loft is only accessible by the ladder on the right.
-    const climb=smooth(.3,.62,q),cross=smooth(.62,1,q);
-    const xx=tween(tween(x,269,smooth(0,.3,q))+22*climb,bx,cross);
-    walkingGuest(p,xx,tween(tableY,140,climb),z,q<.62?1:-1,t)
-   }else walkingGuest(p,tween(x,bx,q),tween(tableY,203,q),z,Math.sign(bx-x)||1,t)
+   walkingGuest(p,tween(319,x,smooth(0,.85,t-(p.homeSince??t-dayTime(t)+25))),hearthFloor,z,-1,t)
+  }else if(act==='bed'||act==='rise'){
+   const {bed:when,hour}=restTime(p,t),down=act==='rise';
+   const q=down?1-limit((hour-riseFrom(p))/(wakeAt(p)-riseFrom(p)),0,1):limit((hour-when+1.42)/1.42,0,1);
+   const [u,v,dir]=householdRoute(down?319:x,...bed(i),q);
+   walkingGuest(p,u,v,Math.min(z,.83+smooth(140,202,v)*.22),down?-dir:dir,t)
   }
  }
- if(fold<1||f.awake.length){
-  diningTable(195,tableY,Math.min(243,Math.max(92,seat(n-1)-seat(0)+45)));
-  for(const a of f.awake)if(a.act==='eat'){
-   const x=seat(a.slot);
-   local(x+face(a)*(large?10:18),tableY-21,large?.7:1.05,()=>path('M-8 -4Q0 5 8 -4ZM-3 -7q-3 -4 0 -7',1.2,paper))
-  }
+ diningTable(218,hearthFloor,span);
+ for(const a of f.awake)if(a.act==='eat'){
+  local(seat(a.slot)+face(a)*(large?9:16),hearthFloor-21,large?.68:1,()=>path('M-8 -4Q0 5 8 -4ZM-3 -7q-3 -4 0 -7',1.2,paper))
  }
 }
 function drawLodging(f,t){
- for(const [j,a] of f.people.entries()){
-  const x=147+(j%4)*48,y=j<4?89:120;
-  if(a.act==='sleep')restingBed(x,y,.65,t,true);
+ const bunk=f.people.length>4;
+ for(const [j,a] of f.people.slice(0,8).entries()){
+  const x=289+(j%4)*32,y=j<4&&bunk?91:120;
+  if(y===91)line([x-15,120,x-15,y,x+15,y,x+15,120],1.35);
+  if(a.act==='sleep')restingBed(x,y,.47,t,true);
   else atSupper(a,t,x,y,.57,j%4<2?1:-1,a===f.voice)
  }
 }
@@ -246,6 +251,10 @@ function delegate(x,party,t,stance,dir){
   }else line([6,-20,11,-15,14,-19],2)
  })
 }
+function courtChair(){
+ path('M201 203L202 149H237V205ZM204 150L208 142H233L237 150',1.65,paper);
+}
+function courtTable(){diningTable(219,207,172)}
 function drawCourt(scene,t,arm){
  const {phase,age,ballot,present}=scene;
  const seated=present&&!leader(chosen).regent;
@@ -253,12 +262,7 @@ function drawCourt(scene,t,arm){
  if(phase==='ruins'){
   path('M130 209L158 176L185 207M158 176L225 207M277 205L306 169',2.1);return
  }
- path('M201 203L202 149H237V205ZM204 150L208 142H233L237 150',1.65,paper);
- if(phase==='sleep'){
-  const x=220+65*sin(t*1.1);
-  local(x,207,.97,()=>{if(cos(t*1.1)<0)c.scale(-1,1);troop(0,0,false,false,0,t*8,arm)});
-  trestle(221,209,0);return
- }
+ courtChair();
  local(218,201,1.02,()=>{
   const talking=phase==='debate'&&age<2||phase==='alarm';
   c.rotate(talking?.07*sin(t*5):.017*sin(t*2));
@@ -284,7 +288,7 @@ function drawCourt(scene,t,arm){
   if(phase==='report')delegate(279,2,t,'listen',-1);
   else if(present&&leader(chosen).heir)local(277,203,leader(chosen).heir.age<18?.71:.93,()=>{c.scale(-1,1);civilianSample(chosen)})
  }
- diningTable(219,207,172);
+ courtTable();
  if(phase==='meal'){
   for(const x of [172,225,266])local(x,185,1,()=>path('M-8 -5Q0 5 8 -5Z',1.6,paper))
  }else{
@@ -299,7 +303,7 @@ function roomText(el,value){if(el.textContent!==value)el.textContent=value}
 function flipRoom(dir){
  const key=activeRoom()?.dataset.key;
  if(!key)return;
- const keys=['hall',...homeKeys(s)];
+ const keys=['hall',...homeKeys(s),'chapel'];
  openPane('room',keys[(keys.indexOf(key)+dir+keys.length)%keys.length])
 }
 function roomMemberArt(){
@@ -315,12 +319,17 @@ function updateRoomList(el,life,t){
   // Do not replace an active touch target just as a birth or departure occurs.
   if(director.held.size&&el.members)return;
   el.members=signature;
-  $('roomList').innerHTML=roomRoster(life.key);
+  $('roomList').innerHTML=roomRoster(life.key,life);
   roomMemberArt()
  }
  for(const p of life.group){
   const label=$('duty'+p.id);
   if(label)roomText(label,indoors(s,p)?roomDuty(s,p,t):duty(p))
+ }
+ if(life.key==='chapel'){
+  roomText($('priestState'),life.priest);
+  roomText($('wardenState'),life.warden);
+  roomText($('petition'),s.pray?'기도 듣기':'지난 기도')
  }
  if(life.court){
   const q=s.council;
@@ -328,7 +337,7 @@ function updateRoomList(el,life,t){
    life.court.phase==='gather'?'회의 준비':life.court.phase==='debate'?'의견 나누기':
    life.court.phase==='vote'?'표결 중':life.court.phase==='seal'?'결정 기록':
    life.court.phase==='ruins'?'휴회 중':'다음 회의까지 '+Math.max(1,q.next-st.t)+'개월';
-  roomText($('agenda'),msg)
+  roomText($('agenda'),msg);keepDetails(life.court,t)
  }
 }
 function refreshRoom(el,force=false){
@@ -346,5 +355,5 @@ function refreshRoom(el,force=false){
  }
  roomText($('roomLine'),life.line);
  updateRoomList(el,life,t);
- sketch(el,()=>key==='hall'?hallPlate(t,life):housePlate(key,t,life))
+ sketch(el,()=>key==='hall'?keepInterior(t,life):key==='chapel'?chapelPlate(t,life):housePlate(key,t,life))
 }

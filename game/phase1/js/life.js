@@ -96,13 +96,23 @@ function learn(n){
  for(let [v,name,info] of techs)if(old<v&&s.lore>=v){add(name+' 발견 · '+info,'기술');s.history.push([s.t,name])}
 }
 function rite(){
- const shrine=estate().shrine;
- s.ritual=s.t+14;s.faith=Math.min(9,s.faith+1);
+ s.faith=Math.min(9,s.faith+1);
  let poor=s.food<pop()*1.6,ask=s.order<57||s.feud>s.t?'peace':poor?'food':s.raidAt-s.t<50||s.risk?'shield':season()===3?'food':'rain';
  let voice=s.people[Math.floor(random()*pop())].name;
  s.pray={ask,voice,at:s.t};add(voice+'의 기도 · “'+prayers[ask]+'”','예배');
- for(let p of s.people.filter(p=>!p.mission&&p.child<=s.t&&p.job!==5&&p.job!==8).sort((a,b)=>dist([a.x,a.y],shrine)-dist([b.x,b.y],shrine)).slice(0,Math.min(5,Math.floor(pop()*.45))))assign(p);
+ // A petition can be made at night. The congregation travels in daylight.
+ const h=dayTime(s.t);
+ if(h>=14&&h<38){
+  s.serviceAt=s.t+38-h;s.ritual=0
+ }else gatherForService();
  s.order+=4
+}
+function gatherForService(){
+ delete s.serviceAt;
+ if(s.raid||ruins.has(s)){s.ritual=0;return}
+ const shrine=estate().shrine;
+ s.ritual=s.t+Math.min(14,dayTime(s.t)<20?21-dayTime(s.t):14);
+ for(let p of s.people.filter(p=>!p.mission&&!p.rescue&&p.child<=s.t&&p.job!==5&&p.job!==8).sort((a,b)=>dist([a.x,a.y],shrine)-dist([b.x,b.y],shrine)).slice(0,Math.min(5,Math.floor(pop()*.45))))assign(p);
 }
 const prayers={rain:'신이시여, 메마른 밭에 물을 보낼 수 있게 하소서.',peace:'이웃들이 다툼을 멈추고 화해하게 하소서.',food:'아이들이 이번 겨울을 무사히 나게 해 주소서.',shield:'적군의 창끝에서 저희를 지켜 주소서.'};
 const favors={rain:'관개 수로 정비',peace:'마을 중재',food:'구휼 곡물 배급',shield:'경비대 증원'};
@@ -157,6 +167,7 @@ function tick(){
 
  if(s.feud&&s.t>=s.feud){s.feud=0;s.gold=Math.max(0,s.gold-3);s.order=Math.min(100,s.order+6);add('마을 어른들이 중재해 두 집안이 화해했다.','갈등')}
  if(s.pray&&(s.t-s.pray.at>38||s.pray.ask==='rain'&&season()!==1||s.pray.ask==='peace'&&!s.feud&&s.order>57))s.pray=null;
+ if(s.serviceAt&&s.serviceAt<=s.t)gatherForService();
  const daytime=dayTime(s.t);
  if(!curfew(s.t)&&Math.floor(s.t*10)%10===0)plan();
  for(let p of s.people){
@@ -170,7 +181,7 @@ function tick(){
  let d=Math.hypot(x-p.x,y-p.y),v=(p.job===15?10.4:p.job===8||p.job===7?9.4:p.job===5?7:8.1)+(p.id%5)*.4;
  if(d<=v){p.x=x;p.y=y;p.path.shift();if(p.path.length)continue;if(p.mission){p.station=true;continue}
  if(p.phase===2)complete(p);
- else{p.phase=1;if(p.job===15)p.homeSince=s.t;p.until=p.job===7?s.ritual:p.job===10?s.feud:p.job===8&&s.raid?s.raid.at+21:s.t+(p.job===6?6:p.job===8?2.4:1.85)+random()*1.25}}
+ else{p.phase=1;if(p.job===15)p.homeSince=s.t;if(p.job===7)p.pewSince=s.t;p.until=p.job===7?s.ritual:p.job===10?s.feud:p.job===8&&s.raid?s.raid.at+21:s.t+(p.job===6?6:p.job===8?2.4:1.85)+random()*1.25}}
  else{p.dir=x<p.x?-1:1;p.x+=(x-p.x)*v/d;p.y+=(y-p.y)*v/d}
  }
 }

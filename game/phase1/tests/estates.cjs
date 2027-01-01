@@ -16,7 +16,7 @@ const assert=require('node:assert/strict');
      const p=nav.snap(pos);
      if(dist(p,pos)>45||!nav.pathFrom(d.square,p).length)throw Error(d.name+' inaccessible '+pos);
     }
-    const targets=[[offset(d.hall,0,-52),'home'],[offset(d.shrine,0,-24),'pray'],[d.touch,'place'],[d.fields[0],'place']];
+    const targets=[[offset(d.hall,0,-52),'home'],[offset(d.shrine,0,-24),'room'],[d.touch,'place'],[d.fields[0],'place']];
     return targets.map(([[x,y],action])=>[w/2+(x-cx)*sc,h/2+(y-cy)*sc,action]);
    })
   });
@@ -25,6 +25,13 @@ const assert=require('node:assert/strict');
    for(const [x,y,action] of plan){
     await p.touchscreen.tap(x,y);
     assert.equal(await p.evaluate('panelName'),action,'estate '+i+' at '+x+','+y);
+    if(action==='room'){
+     assert.equal(await p.evaluate('activeRoom().dataset.key'),'chapel');
+     await p.locator('[data-do=pray]').tap();
+     assert.equal(await p.evaluate('panelName'),'pray');
+     await p.locator('[data-do=roomchapel]').tap();
+     assert.equal(await p.evaluate('activeRoom().dataset.key'),'chapel')
+    }
     await p.evaluate('hide()');
    }
    await p.evaluate(()=>{
@@ -32,6 +39,6 @@ const assert=require('node:assert/strict');
     if(!Number.isFinite(defense()))throw Error('invalid defense');
    });
   }
-  assert.deepEqual(errors,[]);console.log('PASS 7 estates, all access points, 28 taps, 7 battle entrances');
+  assert.deepEqual(errors,[]);console.log('PASS 7 estates, all access points, 42 taps, 7 battle entrances');
  }finally{await b.close()}
 })()

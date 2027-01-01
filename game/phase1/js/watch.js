@@ -43,10 +43,14 @@ function restTime(p,t){
  const bed=Math.min(34.35,Math.max(31.6,arrival+4.6))+(p.id%4)*.19;
  return {arrival,bed,hour}
 }
+function riseFrom(p){
+ const v=V(p.home),slot=occupants(v,p.house).indexOf(p);
+ return 35.05+Math.max(0,slot)*.28+(p.house==='hall'?0:Number(p.house.slice(1))%4)*.16
+}
 function sleeping(p){
  if(!returned(p))return false;
  const {bed,hour}=restTime(p,V(p.home).t);
- return hour>=bed&&hour<36
+ return hour>=bed&&hour<riseFrom(p)
 }
 function doorOf(v,p){
  const d=estates[v.i],base=p.house==='hall'||v.damage?.[p.house]?d.hall:d.sites[p.house];

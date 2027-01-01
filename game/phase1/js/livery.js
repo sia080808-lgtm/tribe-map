@@ -79,9 +79,9 @@ function helm(i,coat,trim){
  if(i!==3&&i!==5)line([1,-30,7,-30],2.2,trim)
 }
 // A landholder or borough officer is a political actor, not an extra farm worker.
-function lordFigure(i,t){
+function lordFigure(i,t,walking=false){
  const sway=sin(t*1.75)*1.4,black=i%2===0,fill=black?ink:paper,trim=black?paper:ink;
- line([-5,-10,-5,-1,-2,0],2.5);line([6,-11,7,-1,11,0],2.5);
+ if(!walking){line([-5,-10,-5,-1,-2,0],2.5);line([6,-11,7,-1,11,0],2.5)}
  path('M-10 -33Q-14 -22 '+(-20+sway)+' -4L-4 -7L10 -5L8 -32Z',2,fill);
  path('M-8 -31L7 -30L13 -8L-6 -6Z',1.95,paper);
  line([-6,-18,9,-19],1.8);
