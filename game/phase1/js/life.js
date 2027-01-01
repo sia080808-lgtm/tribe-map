@@ -27,7 +27,7 @@ function start(seed,i,room){
  plan();for(let p of s.people)assign(p)
 }
 function plan(){
- if(s.build)return;
+ if(s.build||ruins.has(s))return;
  let n=pop(),b=s.b;
  const h=houseCount(s);
  let opts=[[n>=h*4-2&&h<estate().homes.length&&h*4<landLimit(s),'h'+(h+1)],[1,'barn'],[n>=11,'book'],[n>=12,'market'],[year()>=2||s.risk,'fence'],[know(2),'mill'],[know(3)&&n>=14,'wall'],[n>=16&&b.wall,'tower'],[know(4)&&n>=18,'forge']];
@@ -77,6 +77,7 @@ function complete(p){
  }
  if(j===1)s.wood+=(know(4)?4:3)+(s.i===3?2:0);
  if(j===2)s.stone+=(know(0)?3:2)+(s.i===6?2:0);
+ if(j===3&&s.hunger&&s.food<pop()*2)s.food+=s.i===3?2:1;
  if(j===3&&random()<(f===3?.6:.75)){s.food+=know(0)?5:4;s.hides=Math.min(60,s.hides+1);if(!s.firstHunt){s.firstHunt=true;add(p.name+' · 첫 사냥에서 고기와 가죽을 가져왔다.','사냥')}}
  if(j===4&&s.build&&p.task===s.build.key){
  let z=s.build;z.done++;
@@ -112,7 +113,12 @@ function answer(k){
  if(k==='rain'||k==='shield'){s.bless=k;s.until=s.t+(k==='rain'?Math.max(6,48-s.t%96):115)}
  add('기도에 응답했다. '+favors[k],'응답')
 }
-function defense(){let b=s.b;return drillBonus(s)+(s.raid?.extra||0)+s.people.filter(p=>p.job===8&&dist([p.x,p.y],estate().gate)<108).length+(b.fence?2:0)+(b.wall?5:0)+(b.tower?2:0)+(b.forge?3:0)+(s.until>s.t&&s.bless==='shield'?9:0)}
+function defense(raid=s.raid){
+ const b=s.b,plan=raid?.plan;
+ const walls=plan?.walls===0?0:(b.fence?2:0)+(b.wall?5:0)+(b.tower?2:0);
+ const guards=s.people.filter(p=>p.job===8&&dist([p.x,p.y],estate().gate)<108).length;
+ return Math.max(0,drillBonus(s)+(raid?.extra||0)+guards+walls+(plan?.def||0)+(b.forge?3:0)+(s.until>s.t&&s.bless==='shield'?9:0));
+}
 function turn(){
  let f=season(),n=pop(),b=s.b;s.gold+=Math.floor(n/5);if(b.wall&&f===0)s.gold=Math.max(0,s.gold-8);learn(1);
  if(stock(s,5)>0&&s.order<95){change(s,5,-1);s.order=Math.min(100,s.order+8)}
@@ -130,7 +136,8 @@ function turn(){
  }else if(f===1){add('밭을 돌보며 사냥꾼이 겨울 가죽을 모은다.','여름')}
  else if(f===2){add('황금빛 이삭이 고개를 숙인다. 추수가 시작됐다.','가을')}
  else {add('첫눈이 내렸다. 가을에 거둔 곡식은 '+s.harvest+'이다.','겨울');s.crops=0}
- if(f===0||f===2){
+ recover(s,f);
+ if(!ruins.has(s)&&(f===0||f===2)){
  if(f===0&&year()>17&&pop()>=28){let old=s.people.splice(s.people.findIndex(q=>!q.mission),1)[0];add(old.name+'의 삶을 기록관에 남겼다.','추모');s.order=Math.max(0,s.order-6)}
  if(pop()<cap()&&s.food>=n*1.15&&s.order>=38){let p=person(f===0);add(p.name+(f===0?' · 새 생명이 태어났다.':' · 새 주민이 마을에 정착했다.'),'인구')}
  else if(n>cap()||(n===cap()&&n<landLimit(s)&&houseCount(s)<estate().homes.length))s.order-=6;

@@ -74,10 +74,11 @@ SIM.declare = (st, A, Dn, goal, target, cb) => {
     } else if (SIM.allied(st, o.id, A.id) && goal != 'raid' && goal != 'rebel' && !SIM.allied(st, o.id, Dn.id) && !SIM.truce(st, o.id, Dn.id) && o.op[A.id] + o.v.yong * 3 > 70 && !SIM.atWar(st, o)) w.al.push(o.id);
   }
   const G = { raid: '약탈하러', conquer: `${st.prov[target].n}을(를) 빼앗으러`, subjugate: '무릎 꿇리려고', rebel: '맹세를 깬 봉신을 벌하러', claim: '물려받을 권리를 내세워', free: '너무 커진 나라를 깎으려고' }[goal];
-  log(st, 'war', `${nm(A)}이(가) ${nm(Dn)}에게 ${G} 군대를 일으켰다. 명분: ${cb}.`, { lords: [A.id, Dn.id], big: goal != 'raid', war: w.id, goal, target, route: [A.seat, ...(SIM.path(st, A, A.seat, target) || [])],
+  const pl = SIM.plansOn(st) && goal != 'rebel' ? SIM.plan(st, w) : null;
+  log(st, 'war', `${nm(A)}이(가) ${nm(Dn)}에게 ${G} 군대를 일으켰다. 명분: ${cb}.${pl ? ' ' + pl.P.text : ''}`, { lords: [A.id, Dn.id], big: goal != 'raid', war: w.id, goal, target, ...(pl ? { plan: pl.P } : {}), route: [A.seat, ...(SIM.path(st, A, A.seat, target) || [])],
     help: { att: [...new Set([...SIM.realmProv(st, A).map(q => q.id), ...w.al.map(i => st.lords[i].seat)])].filter(i => i != A.seat), def: [...new Set([...SIM.realmProv(st, Dn).map(q => q.id), ...w.dl.map(i => st.lords[i].seat)])].filter(i => i != target) } });
   SIM.grudge(st, Dn, A.id, goal == 'raid' ? 15 : 25, `${A.nm}이(가) 쳐들어왔다`);
-  if (st.ext) { A.awayUntil = st.t + 5; const c = Math.round(clamp(A.tre * (goal == 'raid' ? .05 : .12), 20, 1500)); if (A.tre >= c) { A.tre -= c; st.log[st.log.length - 1].fx = [{ k: 'gold', n: Math.max(1, Math.round(c / 10)), from: A.seat, to: -1 }]; st.log[st.log.length - 1].cost = c; } return w; }   // 군자금: 삯과 군량과 화살값                                                                      // 싸움은 화면 쪽이 치른다: 군대를 모으지 않고 SIM.resolve를 기다린다
+  if (st.ext) { A.awayUntil = st.t + 5; const c = Math.round(clamp(A.tre * (goal == 'raid' ? .05 : .12), 20, 1500)); if (A.tre >= c) { A.tre -= c; st.log[st.log.length - 1].fx = [{ k: 'gold', n: Math.max(1, Math.round(c / 10)), from: A.seat, to: -1 }]; st.log[st.log.length - 1].cost = c; } if (pl && pl.fx.length) { const ev = st.log[st.log.length - 1]; ev.fx = [...(ev.fx || []), ...pl.fx]; } return w; }   // 군자금: 삯과 군량과 화살값                                                                      // 싸움은 화면 쪽이 치른다: 군대를 모으지 않고 SIM.resolve를 기다린다
   for (const id of [w.a, ...w.al]) { const a = SIM.muster(st, st.lords[id], w, .25); a.mode = 'march'; a.war = w.id; }
   for (const id of [w.d, ...w.dl]) { const l = st.lords[id]; if (!l.army) { const a = SIM.muster(st, l, w, .15); a.mode = 'hold'; } }
   return w;
@@ -86,6 +87,7 @@ SIM.declare = (st, A, Dn, goal, target, cb) => {
 const battle = (st, w, X, Y, p) => {                       // X가 들어오는 쪽, Y가 지키는 쪽
   const ax = X.army, ay = Y.army; let sx = SIM.armyStr(st, X, ax, p, false), sy = SIM.armyStr(st, Y, ay, p, true), trick = '';
   const fx = SIM.faults(X.v), fy = SIM.faults(Y.v);
+  if (w.plan && !w.plan.used && p.id == w.target && (X.id == w.a || w.al.includes(X.id))) { w.plan.used = 1; sx *= 1 + w.plan.att * .05; sy *= (1 + w.plan.def * .05) * (w.plan.walls ? 1 : .88); }
   // 궤도(詭道): 꾀 많은 장수는 상대의 약점을 쓴다. 초원 기병의 거짓 후퇴는 성급한 적을 끌어낸다
   if (Y.v.ji >= 7 && (fx.includes('reckless') || fx.includes('hot')) && rnd(st) < .6) { sy *= 1.3; trick = ` ${Y.nm}은(는) 달아나는 척하다 돌아서서 쳤다.`; }
   else if (X.v.ji >= 7 && (fy.includes('reckless') || fy.includes('hot')) && rnd(st) < .6) { sx *= 1.3; trick = ` ${X.nm}은(는) 욕을 퍼부어 적을 성 밖으로 끌어냈다.`; }
@@ -137,7 +139,8 @@ const settle = (st, w) => SIM.settleWar(st, w);
 SIM.settle = settle;
 
 SIM.warStep = st => {
-  if (st.ext) { for (const w of st.wars) if (!w.over) { const A = st.lords[w.a], Dn = st.lords[w.d]; if (!A.alive || !Dn.alive || SIM.sameRealm(st, A, Dn)) { endWar(st, w, A.alive && Dn.alive ? 'none' : 'fall'); st.stat.moot = (st.stat.moot || 0) + 1; } else if (st.t - w.start > 12) endWar(st, w, 'none', `${nm(A)}와(과) ${nm(Dn)}의 싸움은 흐지부지 끝났다.`); } return; }
+  if (st.ext) { for (const w of st.wars) if (!w.over) { const A = st.lords[w.a], Dn = st.lords[w.d]; if (!A.alive || !Dn.alive || SIM.sameRealm(st, A, Dn)) { endWar(st, w, A.alive && Dn.alive ? 'none' : 'fall'); st.stat.moot = (st.stat.moot || 0) + 1; } else if (w.plan && w.plan.battle === false && st.t - w.start >= 2) { st.stat.moot = (st.stat.moot || 0) + 1; A.pres = clamp(A.pres + 3, 0, 100); Dn.pres = clamp(Dn.pres - 5, 0, 100); Dn.legit = clamp(Dn.legit - 4, 0, 100); endWar(st, w, 'att', `${nm(A)}의 무리가 ${st.prov[w.target].n}의 들을 태우고 짐승을 몰아 돌아갔다. ${Dn.nm}은(는) 담 안에서 지켜보기만 했다.`, { field: 1 }); }
+    else if (st.t - w.start > 12) endWar(st, w, 'none', `${nm(A)}와(과) ${nm(Dn)}의 싸움은 흐지부지 끝났다.`); } return; }
   const winter = st.m == 11 || st.m < 2, harvest = st.m == 6 || st.m == 7;
   for (const l of st.lords) { const a = l.army; if (!l.alive || !a) continue;
     const w = st.wars.find(w => w.id == a.war && !w.over), C = D.CULTURE[l.cul], here = st.prov[a.at], mine = SIM.top(st, st.lords[here.owner]).id == l.id; a.months++;
@@ -239,4 +242,73 @@ const peace = (st, w) => {
   if (w.score < -35 && (!A.army || aArmy < 20 || A.wex > 45)) return repel(st, w);
   if (mo > 30 || (A.wex > 60 && Dn.wex > 50) || (mo > 8 && !A.army)) { if (w.goal == 'rebel' && w.score <= 10) { Dn.exLiege = null; for (const id of w.dl) st.lords[id].exLiege = null; return endWar(st, w, 'def', `오랜 싸움 끝에 ${nm(Dn)}은(는) 홀로 섰다.`); } endWar(st, w, 'none', `${nm(A)}과(와) ${nm(Dn)}은(는) 지쳐서 싸움을 그만두었다. 얻은 것은 없다.`); }
 };
+
+// ════════════════════════════════════════════════════════════
+// 계책: 어떻게 칠 것인가, 어떻게 막을 것인가
+// 치는 쪽은 여섯 가지에서, 막는 쪽은 다섯 가지에서 고른다. 사람됨, 아는 만큼, 철, 땅이 고르는 무게를 바꾼다.
+// 엔진 혼자 돌 때는 늘 쓰고, 바깥 싸움 모드에서는 화면이 st.plans = true로 켰을 때만 쓴다.
+// ════════════════════════════════════════════════════════════
+const PLAN = { storm: '정면 공격', night: '야습', feint: '양동', ruse: '위장 침투', starve: '보급로 차단', ravage: '들판 태우기' };
+const COUNTER = { hold: '농성', sally: '출격', scorch: '청야', ambush: '매복', watch: '경계' };
+const ENV = { frost: '얼어붙은 물길이 길이 되었다', cold: '추위에 군사가 지쳤다', flood: '불어난 물이 길을 막았다', harvest: '추수철이라 장정들이 밭에 있었다', mud: '긴 비에 길이 진창이다' };
+SIM.PLAN = PLAN; SIM.COUNTER = COUNTER; SIM.ENV = ENV;
+SIM.plansOn = st => !st.ext || !!st.plans;
+const gold = (silver, from, to) => ({ k: 'gold', n: Math.max(1, Math.round(silver / 10)), from, to });
+const choose = (st, ws) => { let t = 0; for (const k in ws) t += Math.max(0, ws[k]); let r = rnd(st) * t; for (const k in ws) { r -= Math.max(0, ws[k]); if (r <= 0) return k; } return Object.keys(ws)[0]; };
+
+SIM.plan = (st, w) => {
+  const A = st.lords[w.a], Dn = st.lords[w.d], p = st.prov[w.target], m = st.m, raid = w.goal == 'raid';
+  const fa = SIM.faults(A.v), fd = SIM.faults(Dn.v), know = A.intel[Dn.id] || 0, seen = Dn.intel[A.id] || 0;
+  const rough = ['forest', 'hill', 'mountain', 'marsh'].includes(p.ter), wet = p.ter == 'marsh' || p.ter == 'river';
+  const winter = m == 11 || m <= 1, spring = m >= 2 && m <= 4, autumn = m == 8 || m == 9;
+  const strong = p.fort >= 1 || (p.xDef || 0) >= 14, many = w.al.length > 0 || SIM.realmProv(st, A).length > 1, inside = !!(A.inside && A.inside[Dn.id] > st.t);
+  const a = choose(st, { storm: 2 + A.v.yong * .3 + (fa.includes('reckless') ? 2 : 0), night: A.v.ji * .35 + (winter ? 1 : 0) - (m >= 5 && m <= 7 ? .8 : 0), feint: many ? A.v.ji * .35 + 1 : A.v.ji * .1,
+    ruse: ((know > .45 || inside ? A.v.ji * .5 : A.v.ji * .1) + p.unrest / 40 + (inside ? 3 : 0)) * (1.3 - A.v.sin * .1), starve: raid ? 0 : (strong ? A.v.eom * .3 + 1 : .2) * (A.tre > 300 ? 1 : .4), ravage: raid ? 7 - A.v.in * .3 : (10 - A.v.in) * .15 });
+  const d = choose(st, { hold: 2 + (p.fort ? 2 : 0) + Dn.v.eom * .2, sally: Dn.v.yong * .3 + (fd.includes('reckless') || fd.includes('hot') ? 2 : 0), scorch: Dn.v.ji * .25 + Dn.v.eom * .2 - Dn.v.in * .15,
+    ambush: rough ? Dn.v.ji * .5 + 1 : Dn.v.ji * .1, watch: seen > .5 ? Dn.v.ji * .5 + 1 : .3 });
+  const P = { a, d, att: 0, def: 0, walls: 1, when: 'day', gate: 'main', delay: 0, battle: true, env: [] }, fx = [], note = [];
+  // 치는 쪽
+  if (a == 'night') { P.when = 'night'; if (d == 'watch') { P.att -= 2; note.push('지키는 쪽이 밤새 기다리고 있었다.'); } else P.att += 3; }
+  if (a == 'feint') { P.gate = 'both'; if (d == 'watch') note.push('둘로 나눈 무리에 속지 않았다.'); else if (d == 'sally') { P.att -= 2; note.push('나뉜 무리가 따로따로 맞았다.'); } else P.def -= 3; }
+  if (a == 'ruse') { P.gate = 'back'; P.when = 'dawn';
+    P.ok = rnd(st) < clamp(.2 + A.v.ji * .05 + p.unrest / 250 + (know > .6 ? .1 : 0) + (inside ? .25 : 0) - Dn.v.ji * .03 - (d == 'watch' ? .35 : 0), .05, .85);
+    if (P.ok) { P.walls = 0; P.def -= 2; note.push('문이 안에서 열렸다.'); }
+    else { P.att -= 3; A.pres = clamp(A.pres - 6, 0, 100); for (const o of st.lords) if (o.alive && o != A) SIM.like(o, A.id, -3); note.push('속임수는 들켰고 이름만 더러워졌다.'); } }
+  if (a == 'starve') { const c = Math.round(clamp(A.tre * .06, 10, 600)); if (A.tre >= c) { A.tre -= c; fx.push(gold(c, A.seat, -1)); }
+    if (d == 'scorch') { P.att -= 2; note.push('에워쌌으나 들에 먹을 것이 없어 오래 버티지 못했다.'); } else if (d == 'sally') { P.walls = 0; P.delay = 1; }
+    else { P.delay = 3; P.def -= winter ? 3 : 2; fx.push({ k: 'food', at: p.id, frac: -.3 }); if (!st.ext) p.food *= .7; } }
+  if (a == 'ravage') { const loot = d == 'scorch' ? 0 : Math.round(clamp((p.xSilver == null ? 200 : p.xSilver) * .12 * (autumn ? 1.5 : 1), 0, 400)), burn = d == 'scorch' ? .1 : autumn ? .3 : .2;
+    fx.push({ k: 'food', at: p.id, frac: -burn }, { k: 'order', at: p.id, n: -8 }); if (d != 'scorch') fx.push({ k: 'people', at: p.id, frac: -.06 }); if (loot) fx.push(gold(loot, p.id, A.seat));
+    if (!st.ext) { p.food *= 1 - burn; p.unrest = clamp(p.unrest + 8, 0, 100); const take = Math.min(loot, Math.max(0, Dn.tre)); Dn.tre -= take; A.tre += take; }
+    if (d == 'sally' || (d == 'ambush' && rough)) P.walls = 0; else P.battle = false;
+    if (SIM.faithOf(A) == 'church' && SIM.faithOf(Dn) == 'church') A.piety = clamp(A.piety - 6, 0, 100); }
+  // 막는 쪽
+  if (d == 'hold') P.def += p.fort ? 2 : 1;
+  if (d == 'sally') { P.walls = 0; P.def += Math.round((Dn.v.yong - 5) * .6) + 1; }
+  if (d == 'scorch') { if (a != 'starve') P.att -= 1; if (a != 'ravage') { fx.push({ k: 'food', at: p.id, frac: -.12 }); if (!st.ext) p.food *= .88; } }
+  if (d == 'ambush') { if (!rough) note.push('숨을 곳 없는 땅이라 매복은 헛일이었다.'); else if (a == 'night') note.push('밤길이라 매복을 그냥 지나쳤다.'); else if (know > .6) { P.att += 1; note.push('매복은 미리 새어 나갔다.'); } else P.att -= 3; }
+  if (d == 'watch' && a != 'night' && a != 'feint' && a != 'ruse') P.def += 1;
+  // 철과 땅과 날씨
+  if (winter) { if (wet) { P.def -= 2; P.env.push('frost'); } else { P.att -= 1; P.env.push('cold'); } }
+  if (spring && wet) { P.def += 2; P.delay += 1; P.env.push('flood'); }
+  if (autumn) { P.def -= 1; P.env.push('harvest'); }
+  if (st.wx.type == 'wet' && !winter) { P.att -= 1; P.env.push('mud'); }
+  P.text = `${A.nm}은(는) ${PLAN[a]}을(를) 꾀했고 ${Dn.nm}은(는) ${COUNTER[d]}(으)로 맞섰다.` + note.map(x => ' ' + x).join('') + P.env.map(k => ' ' + ENV[k] + '.').join('');
+  w.plan = P; return { P, fx };
+};
+
+// 방해 공작: 꾀 많은 영주가 미운 이웃에게 몰래 하는 짓. 들키면 원한과 명분을 준다
+const SAB = { granary: '곳간에 불이 났다', cattle: '소 떼가 밤사이 사라졌다', rumor: '영주를 헐뜯는 소문이 돌았다', gate: '문지기가 낯선 돈을 받았다' };
+SIM.sabotage = st => { if (!SIM.plansOn(st)) return;
+  for (const l of st.lords) if (l.alive && l.liege == null && l.v.ji >= 6 && !(l.regent > 0) && (l.cd.sab || 0) <= st.t && l.tre >= 80 && rnd(st) < .4) {
+    const n = SIM.neigh(st, l).filter(o => o.alive && o.liege == null && !SIM.allied(st, l.id, o.id) && !SIM.hostile(st, l.id, o.id) && ((l.op[o.id] || 0) < -8 || (l.grudge[o.id] || 0) > 15)).sort((x, y) => (l.op[x.id] || 0) - (l.op[y.id] || 0))[0]; if (!n) continue;
+    const p = st.prov[n.seat], k = choose(st, { granary: 2, cattle: 2, rumor: 2, gate: l.v.sin <= 5 ? 2 : .5 }), caught = rnd(st) < clamp(.25 + n.v.ji * .04 - l.v.ji * .03, .08, .7), fx = [gold(40, l.seat, -1)];
+    l.cd.sab = st.t + 36; l.tre -= 40;
+    if (k == 'granary') { fx.push({ k: 'food', at: p.id, frac: -.18 }); if (!st.ext) p.food *= .82; }
+    if (k == 'cattle') { fx.push({ k: 'food', at: p.id, frac: -.08 }, gold(60, p.id, l.seat)); if (!st.ext) { p.food *= .92; l.tre += 60; } }
+    if (k == 'rumor') { fx.push({ k: 'order', at: p.id, n: -10 }); if (!st.ext) p.unrest = clamp(p.unrest + 10, 0, 100); }
+    if (k == 'gate' && !caught) (l.inside ||= {})[n.id] = st.t + 36;
+    if (caught) { SIM.grudge(st, n, l.id, 25, `${l.nm}이(가) 몰래 해코지했다`); l.pres = clamp(l.pres - 4, 0, 100); for (const o of st.lords) if (o.alive && o != l && o != n) SIM.like(o, l.id, -2); }
+    log(st, 'sabotage', `${p.n}의 ${SAB[k]}.` + (caught ? ` ${nm(l)}이(가) 보낸 자가 붙잡혔다.` : ' 누구 짓인지는 아무도 모른다.'), { prov: p.id, lords: caught ? [n.id, l.id] : [n.id], big: caught ? 1 : 0, sub: k, by: l.id, caught, ...(st.ext ? { fx } : {}) });
+  } };
 }

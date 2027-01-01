@@ -502,7 +502,7 @@
 | `sim/core.js` | 난수, 세계 만들기, 한 달 진행(`SIM.step`), 연대기(`SIM.log`), 조사 고르기 | 약 90 |
 | `sim/economy.js` | 날씨, 농사, 가축, 인구, 민심, 재화, 교역, 영주 가계부 | 약 150 |
 | `sim/politics.js` | 호감, 봉신, 반란, 계승, 해마다의 일, 농민 봉기, 조공, 파문. 뒷부분은 11장(전쟁의 끝, 폐허와 새 나라, 세력 균형, 돈, 새 가르침, 살림 밑천) | 약 420 |
-| `sim/war.js` | 병력, 소집, 행군, 보급, 전투, 포위, 약탈, 강화 | 약 220 |
+| `sim/war.js` | 병력, 소집, 행군, 보급, 전투, 포위, 약탈, 강화, 계책과 방해 공작(12장) | 약 310 |
 | `sim/ai.js` | 안살림, 묘산, 바깥일 회의, 봉토 수여 | 약 170 |
 | `sim/run.js` | 명령줄 실행 | |
 | `sim/index.html` | 글자로 보는 연대기 화면 | |
@@ -658,6 +658,60 @@ st.log                           // 사건: {y, m, kind, text, big, prov, lords,
 
 씨앗 수가 적어 비율은 어림이다. 엔진 혼자 도는 일곱 마을에서는 길목에 앉은 여울목이 여전히 가장 자주 앞선다.
 
+## 12. 계책: 어떻게 치고 어떻게 막는가
+
+정면으로 부딪치는 싸움은 중세에도 드물었다. 장수들은 큰 싸움을 피하고 들을 태우고, 굶기고, 속이고, 밤과 철과 땅을 썼다. 엔진은 선전포고 때 두 쪽의 계책을 하나씩 고른다(`SIM.plan`, `sim/war.js`).
+
+### 12-1. 치는 쪽 여섯 가지
+
+| 계책 | 하는 일 | 누가 고르나 | 근거 |
+|---|---|---|---|
+| 정면 공격 `storm` | 그대로 친다 | 용기가 크다, 성급하다 | |
+| 야습 `night` | 공격 +3. 막는 쪽이 경계하고 있었으면 −2 | 꾀가 있다. 밤이 긴 겨울에 더, 여름에 덜 | [확인] 제럴드 오브 웨일스: 웨일스 사람들은 매복과 밤 습격으로 침입군을 괴롭혔다 |
+| 양동 `feint` | 무리를 둘로 나눠 수비 −3. 경계에는 안 통하고, 출격을 만나면 나뉜 무리가 따로 맞는다(−2) | 꾀가 있고, 땅이나 동맹이 둘 이상 | [확인] 헤이스팅스(1066)의 거짓 후퇴. 실제로 꾸민 것인지는 학자들 사이에 다툼이 있다 |
+| 위장 침투 `ruse` | 성공하면 담이 소용없고 수비 −2. 들키면 공격 −3, 이름값 −6, 모두의 마음 −3 | 꾀가 있고 상대를 잘 안다. 믿음(信)이 높으면 꺼린다. 상대 마을이 어지러울수록, 문지기를 사 두었으면 더 잘 통한다 | [확인] 린리스고(1313): 농부 윌리엄 버넉이 건초 수레에 사람을 숨겨 성문에 세워 문이 닫히지 못하게 했다(바버의 《브루스》). 샤토 가야르(1204): 변소 구멍으로 올라가 예배당으로 들어갔다 |
+| 보급로 차단 `starve` | 석 달 에워싼다. 식량 −30%, 수비 −2(겨울 −3), 돈이 든다. 청야를 만나면 제가 먼저 굶는다(공격 −2) | 엄격하고 넉넉하다. 상대의 담이 높을 때 | [확인] 베게티우스: 굶주림은 칼보다 무섭다 (아래 출처) |
+| 들판 태우기 `ravage` | 담을 치지 않는다. 식량 −20%(추수철 −30%), 주민 6%가 달아남, 질서 −8, 은을 털어 간다. 막는 쪽이 나오지 않으면 **싸움 없이** 끝나고 그 영주의 이름값과 정통성이 깎인다 | 약탈이 목적일 때 거의 늘. 어진 영주는 덜 | [확인] 슈보시. 1355년 흑태자의 기마 약탈은 성벽 없는 마을을 털고 곡식과 집을 태우고 가축을 몰아갔으며, 사람들은 성 안으로 달아났다 |
+
+### 12-2. 막는 쪽 다섯 가지
+
+| 대비 | 하는 일 | 누가 고르나 |
+|---|---|---|
+| 농성 `hold` | 수비 +1, 성이 있으면 +2. 들은 내준다 | 성이 있다, 엄격하다 |
+| 출격 `sally` | 담 밖에서 싸운다. 용기만큼 수비가 오르내린다. 들판 태우기와 포위를 싸움으로 바꾼다 | 용기가 크다, 성급하다 |
+| 청야 `scorch` | 제 밭을 태우고 곡식을 감춘다. 제 식량 −12%, 공격 −1. 포위와 약탈을 헛일로 만든다 | 꾀 있고 엄격하다. 어진 영주는 꺼린다 |
+| 매복 `ambush` | 숲, 구릉, 산, 늪에서만. 공격 −3. 밤길에는 지나치고, 상대가 이쪽을 잘 알면 새어 나간다 | 꾀가 있다, 땅이 험하다 |
+| 경계 `watch` | 야습, 양동, 위장 침투를 막는다 | 상대 속을 들여다보고 있을 때(첩자) |
+
+[확인] 제럴드 오브 웨일스는 좁은 골짜기와 숲과 늪에서는 무거운 갑옷이 짐이고 가벼운 보병이 유리하다고 적었다. [기억] 로버트 브루스가 큰 싸움을 피하고 제 땅을 비우라고 일렀다는 이야기.
+
+### 12-3. 철과 땅과 날씨
+
+| 조건 | 효과 |
+|---|---|
+| 겨울, 늪이나 강가 | 언 물길이 길이 된다: 수비 −2 |
+| 겨울, 그 밖의 땅 | 추위: 공격 −1 |
+| 봄, 늪이나 강가 | 불어난 물: 수비 +2, 한 달 늦어진다 |
+| 추수철(9~10월) | 장정이 밭에 있다: 수비 −1, 태울 것과 털 것이 많다 |
+| 긴 장마의 해 | 진창: 공격 −1 |
+
+### 12-4. 싸움터 밖의 사람들
+
+사용자의 물음: 군인이 남의 영지에 와서 백성을 해칠 수 있었나. **있었다.** 그것이 슈보시의 목적이었다. 교회는 막으려 했다. 신의 평화(989년~)는 성직자, 농민, 상인을 건드리지 말라고 했고(아래 출처), 1387년 오노레 보네의 《전쟁의 나무》는 기사가 농민에게 함부로 해를 끼치는 것을 꾸짖고 싸우지 않는 사람을 가두거나 몸값을 물리지 말라고 했다. 지켜진 것은 아니다.
+게임에서는: 들판 태우기는 주민을 쫓고 곡식을 태운다. 같은 교회를 믿는 이웃에게 하면 신심이 깎인다(−6). 이미 있는 신의 휴전(거룩한 때에 치면 파문)도 그대로 걸린다.
+
+### 12-5. 방해 공작
+
+`SIM.sabotage`. 꾀 6 이상인 영주가 미운 이웃에게 세 해에 한 번까지. 곳간에 불, 소 떼 몰아가기, 헐뜯는 소문, 문지기 매수. 들키면 원한 +25, 이름값 −4, 다른 영주들의 마음 −2. [기억] 중세 병서들이 꾀와 속임을 가르쳤다는 것(프론티누스 《계책집》이 널리 읽혔다).
+
+### 12-6. 사이
+
+영주끼리의 마음(−100~100)은 1장부터 있었다. 혼인, 같은 믿음, 부름에 와 준 일이 올리고, 침략, 배신, 떼먹은 빚, 들킨 공작이 내린다. 마음이 좋아야 동맹이 부름에 오고, 나쁘면 공작과 전쟁의 표적이 된다. 화면이 읽도록 `SIM.view().relations`에 둘씩의 사이를 실었다.
+
+### 12-7. 바깥 싸움 모드
+
+화면이 `st.plans = true`로 켰을 때만 계책이 나온다. 자세한 약속은 `docs/REVIEW_0.8.0.md` 3장. 엔진 혼자 돌 때는 늘 쓰고, 첫 싸움의 힘에 곱으로 들어간다.
+
 ---
 
 ## 출처
@@ -685,6 +739,15 @@ st.log                           // 사건: {y, m, kind, text, big, prov, lords,
 - 1275년 유대인 법령: [The National Archives](https://www.nationalarchives.gov.uk/education/resources/jews-in-england-1290/source-one-statute-of-jewry-extract-a/), [Statute of the Jewry](https://en.wikipedia.org/wiki/Statute_of_the_Jewry)
 - 타보르와 타보르파: [Tábor](https://en.wikipedia.org/wiki/T%C3%A1bor), [Taborites](https://en.wikipedia.org/wiki/Taborites)
 - 오와인 글린두르: [People's Collection Wales](https://www.peoplescollection.wales/content/owain-glynd%C5%B5r)
+
+**12장(계책)에서 검색으로 확인한 것**
+- 샤토 가야르(1203~1204): [Siege of Château Gaillard](https://www.wikipedia.org/wiki/Siege_of_Ch%C3%A2teau_Gaillard), [Toilets in a Medieval Castle](https://www.worldhistory.org/article/1239/toilets-in-a-medieval-castle)
+- 린리스고(1313)와 건초 수레: [electricscotland.com의 바버 《브루스》 풀이](https://electricscotland.com/HISTORY/bruce10.htm)
+- 슈보시: [Chevauchée](https://en.wikipedia.org/wiki/Chevauch%C3%A9e), [Black Prince's chevauchée of 1355](https://en.wikipedia.org/wiki/Black_Prince%27s_chevauch%C3%A9e_of_1355)
+- 제럴드 오브 웨일스 《웨일스 묘사》: [2권 3장](https://visionofbritain.org.uk/travellers/Cambrensis_Desc/24), [2권 8장](https://www.visionofbritain.org.uk/travellers/Cambrensis_Desc/29), [구텐베르크 본문](https://gutenberg.org/ebooks/1092)
+- 거짓 후퇴와 헤이스팅스: [Deception in Medieval Warfare, Feigned Flight](https://cambridge.org/core/books/deception-in-medieval-warfare/feigned-flight/B13C4AD6E53673E1D717CE16A7F43232), [English Heritage](https://www.english-heritage.org.uk/visit/places/1066-battle-of-hastings-abbey-and-battlefield/history-and-stories/what-happened-battle-hastings/)
+- 오노레 보네(부베) 《전쟁의 나무》(1387): [De Re Militari](https://deremilitari.org/?p=4580), [Honoré Bonet](https://en.wikipedia.org/wiki/Honor%C3%A9_Bonet), [미 의회도서관 글](https://blogs.loc.gov/law/2021/11/new-acquisition-15th-century-manuscript-on-the-laws-of-war-for-knights/). 쟁기꾼과 소를 콕 집어 보호했다는 대목은 이번 검색으로는 확인하지 못해 적지 않았다.
+- 숫자(+3, −2 같은 값)는 모두 게임을 위해 지은 것이다.
 
 **11장에서 기억에 기댄 것**: 손자 6편과 3편의 구절, 대성당 공사 기간, 대개간과 간척, 발도파와 롤라드파, 전쟁이 가장 큰 지출이었다는 것.
 

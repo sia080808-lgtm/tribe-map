@@ -42,7 +42,7 @@ const warGoals={raid:'약탈',subjugate:'항복 요구',conquer:'땅 차지',cla
 const topics={war:'전쟁 시작',peace:'강화',ally:'동맹',marriage:'결혼',betray:'깨진 약속',vassal:'새 약속',
   rebel:'독립',tribute:'약속',succ:'새 영주',weather:'날씨',demand:'요구',spy:'비밀',omen:'점괘',fall:'잃어버린 땅',
   rise:'새 출발',settle:'이사',release:'돌려준 땅',league:'동맹',ransom:'몸값',loan:'빌린 돈',default:'갚지 않은 돈',
-  works:'큰 공사',alms:'나눔',waste:'낭비',rebuild:'마을 수리',improve:'마을 살림',faith:'새 믿음',pest:'돌림병',expire:'동맹 끝'};
+  works:'큰 공사',alms:'나눔',waste:'낭비',rebuild:'마을 수리',improve:'마을 살림',faith:'새 믿음',pest:'돌림병',expire:'동맹 끝',sabotage:'수상한 일'};
 function tellEvent(e){
   const war=e.kind==='peace'?st.wars.find(w=>w.id===e.war):null;
   const [x,y]=e.villages,a=e.route?.[0]??x,b=e.target??war?.target??y;
@@ -50,14 +50,23 @@ function tellEvent(e){
   const A=villages[a],B=villages[b],P=villages[place],lord=st.lords[e.lords[0]]?.nm;
   const text=story(e,A,B,P,lord,war);
   if(!text)return;
-  broadcast(SIM.josa(text),topics[e.kind],place,place===a?b:a);
+  const message=SIM.josa(text);
+  const other=e.kind==='sabotage'?(e.caught?b:undefined):place===a?b:a;
+  broadcast(message,topics[e.kind],place,other);
+  if(e.kind==='sabotage'&&!e.caught&&world.dusk)nightRecord(V(place),'수상한 일',message,estates[place].hall);
   Object.assign(world.news[0],{eventId:e.id,warId:e.war,major:e.big||e.kind==='peace'||e.kind==='war'});
 }
 function story(e,A,B,P,lord,war){
   const says=word=>e.text.includes(word);
   switch(e.kind){
-    case 'war':return e.goal==='raid'?A+' 군대가 먹을 것을 빼앗으러 '+B+'(으)로 떠날 준비를 한다.':A+' 군대가 '+B+'을(를) 공격할 준비를 한다.';
+    case 'sabotage':{
+      const act={granary:'의 곳간에 불이 나 곡식이 탔다.',cattle:'에서 키우던 소 떼가 사라졌다.',rumor:'에 나쁜 소문이 퍼져 사람들이 불안해한다.',gate:e.caught?'에서 누군가 문지기에게 돈을 건네다 붙잡혔다.':'의 문지기가 몰래 돈을 받았다.'};
+      return P+act[e.sub]+(e.caught?' '+B+' 영주가 시킨 일이었다.':' 누가 시켰는지는 모른다.');
+    }
+    case 'war':if(e.plan)return planStory(e.plan,A,B);
+      return e.goal==='raid'?A+' 군대가 먹을 것을 빼앗으러 '+B+'(으)로 떠날 준비를 한다.':A+' 군대가 '+B+'을(를) 공격할 준비를 한다.';
     case 'peace':{
+      if(e.field)return A+' 군대가 '+B+'의 들판을 태우고 성을 공격하지 않은 채 돌아갔다.';
       switch(e.terms){
         case 'tribute':return B+'이(가) '+A+'에 해마다 돈을 주기로 하고 싸움을 끝냈다.';
         case 'vassal':return B+' 영주가 앞으로 '+A+' 영주를 따르기로 했다.';
@@ -72,23 +81,27 @@ function story(e,A,B,P,lord,war){
     }
     case 'fall':return lord+'의 집안이 가진 땅을 모두 잃었다.';
     case 'rise':
-      if(says('잡혔다'))return P+'의 옛 주인이 땅을 되찾으려다 붙잡혔다.';
-      if(says('돌아왔다'))return P+'을(를) 떠났던 '+lord+'의 가족이 고향으로 돌아왔다.';
-      if(says('새 나라'))return P+'에 사람들이 모여 새 나라를 세웠다.';
+      if(e.sub==='caught')return P+'의 옛 주인이 땅을 되찾으려다 붙잡혔다.';
+      if(e.sub==='exile')return P+'을(를) 떠났던 '+lord+'의 가족이 고향으로 돌아왔다.';
+      if(e.sub==='return')return P+' 사람들이 성문을 열어 옛 주인을 맞았다.';
+      if(e.sub==='creed')return P+'에서 같은 믿음을 가진 사람들이 새 나라를 세웠다.';
+      if(e.sub==='revolt')return P+' 사람들이 새 영주를 몰아내고 '+lord+'을(를) 지도자로 뽑았다.';
+      if(e.sub==='abandon')return '영주가 물러나자 '+P+' 사람들이 직접 지도자를 뽑았다.';
+      if(e.sub==='wander')return P+'에 사람들이 모여 새 나라를 세웠다.';
       return P+' 사람들이 '+lord+'을(를) 새 지도자로 뽑았다.';
     case 'settle':return A+' 영주가 사람들을 보내 '+P+'에 다시 마을을 세우기로 했다.';
     case 'release':return A+' 영주가 '+P+'을(를) 옛 주인에게 돌려주었다.';
     case 'league':return A+'과(와) '+B+'이(가) 힘이 커진 이웃에 함께 맞서기로 했다.';
     case 'ransom':return A+' 영주가 싸움에서 붙잡혔다가 몸값을 내고 풀려났다.';
     case 'loan':
-      if(says('다 갚았다'))return A+'이(가) '+B+'에서 빌린 돈을 모두 갚았다.';
-      if(!e.big)return; // Keep each instalment off the ticker.
+      if(e.sub==='paid')return A+'이(가) '+B+'에서 빌린 돈을 모두 갚았다.';
+      if(e.sub!=='lend')return; // Keep each instalment off the ticker.
       return A+'이(가) '+B+'에 돈을 빌려주었다. 다섯 해 동안 나눠 갚기로 했다.';
     case 'default':return A+'이(가) '+B+'에서 빌린 돈을 갚지 않았다.';
     case 'works':{
-      if(!e.big&&!e.done)return;
+      if(e.sub==='pay'||(!e.sub&&!e.big&&!e.done))return;
       const work={minster:'큰 성당',grove:'큰 신전',hall:'궁전',road:'돌다리와 큰길'}[e.work];
-      if(work)return P+'에 '+work+(e.done?'이(가) 완성됐다.':e.work==='road'?'을(를) 만들기 시작했다.':'을(를) 짓기 시작했다.');
+      if(work)return P+'에 '+work+((e.sub==='done'||e.done)?'이(가) 완성됐다.':e.work==='road'?'을(를) 만들기 시작했다.':'을(를) 짓기 시작했다.');
       return;
     }
     case 'alms':return P+'에서 곳간을 열어 배고픈 이웃에게 곡식을 나눠 주었다.';
@@ -97,11 +110,11 @@ function story(e,A,B,P,lord,war){
     case 'improve':return P+'에서 '+({assart:'나무를 베고 새 밭을 일궜다.',drain:'물길을 파서 젖은 땅을 말렸다.',boats:'고깃배를 더 만들었다.',flock:'양을 더 사서 풀밭에 풀었다.'}[e.improve]||'더 많은 사람이 먹고살 길을 마련했다.');
     case 'faith':{
       const group=st.faiths[e.creed]?.n||'새 모임';
-      if(says('잊혔다'))return '이제 ‘'+group+'’ 모임에 나오는 사람이 없다.';
-      if(says('받아들였다'))return A+' 영주도 ‘'+group+'’ 모임의 가르침을 따르기로 했다.';
-      if(says('들고일어났다'))return P+'에서 새 믿음을 따르는 사람들이 마을의 주인을 바꿨다.';
-      if(says('금하고'))return P+'에서 새 믿음을 따르는 사람들이 모이지 못하게 됐다.';
-      if(says('떠돌이'))return P+'에 가진 것을 나누자는 모임이 생겼다. 이름은 ‘'+group+'’이다.';
+      if(e.sub==='fade')return '이제 ‘'+group+'’ 모임에 나오는 사람이 없다.';
+      if(e.sub==='convert')return A+' 영주도 ‘'+group+'’ 모임의 가르침을 따르기로 했다.';
+      if(e.sub==='uprising')return P+'에서 새 믿음을 따르는 사람들이 마을의 주인을 바꿨다.';
+      if(e.sub==='crush')return P+'에서 새 믿음을 따르는 사람들이 모이지 못하게 됐다.';
+      if(e.sub==='preach')return P+'에 가진 것을 나누자는 모임이 생겼다. 이름은 ‘'+group+'’이다.';
       return P+'에도 ‘'+group+'’ 모임을 따르는 사람들이 생겼다.';
     }
     case 'pest':return P+'에 병이 퍼졌다. 집집마다 문을 걸어 잠갔다.';

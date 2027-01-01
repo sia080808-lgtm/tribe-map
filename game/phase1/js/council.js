@@ -26,7 +26,7 @@ function polityInit(){
  for(const v of world.v){
   const i=v.i,d=estatesOfPower[i];
   v.council={ruler:holder(i),weight:d[4].map(x=>x*10),anger:[18,20,20],seats:d[4].slice(),
-   law:'',until:0,ballot:null,next:st.t+1+i%3,guards:0,drill:0,alarm:0,
+   law:'',until:0,ballot:null,next:st.t+1+i%3,guards:0,drill:Math.floor(rollCourt()*9),alarm:0,
    budget:0,clerk:'집행 대기',intel:{},cases:[],links:[],minutes:[],office:null,
    nextSpy:st.t+1+i*2,lastTrade:v.exported,contest:0,lastAttack:-100};
  }

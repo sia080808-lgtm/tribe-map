@@ -2,7 +2,7 @@
 let st;
 function startPolitics(seed){
   st=SIM.create(seed,'seven');
-  st.ext=true;
+  st.ext=true;st.plans=true;
   // SIM.feed excludes t=0. Initial weather is already rolled by SIM.create.
   world.lastId=st.nextEv-1;
   return SIM.view(st);
@@ -17,7 +17,7 @@ function villageInput(v){
   const n=count(v),b=v.b;
   return {people:n,foodMonths:v.food*3/n,order:v.order,silver:v.gold*10,
     attack:nArmy(v)+drillBonus(v)+3.5+(b.forge?2:0)+(stock(v,1)>0?2:0)+(stock(v,2)>0?2:0),
-    defense:atVillage(v.i,defense)-(v.raid?.extra||0),
+    defense:atVillage(v.i,()=>defense(null)),
     fort:(b.fence?1:0)+(b.wall?2:0)+(b.tower?1:0),
     market:b.market||0,shrine:1,granary:b.barn||0,mill:b.mill||0,hungry:v.hunger>0};
 }
@@ -39,7 +39,11 @@ function treaty(a,b){return st.tr[SIM.key(a,b)]}
 function bonded(t){return !!t&&(t.ally>st.t||!!t.marriage)}
 function refreshLimits(){
   const snapshot=SIM.view(st);
-  for(const v of world.v)landLimits.set(v,Math.round(snapshot.villages[v.i].living.cap));
+  for(const v of world.v){
+    const info=snapshot.villages[v.i];
+    landLimits.set(v,Math.round(info.living.cap));
+    if(info.waste)ruins.set(v,info.wasteYears);else ruins.delete(v);
+  }
   return snapshot;
 }
 function readEvents(){
@@ -94,13 +98,14 @@ function dispatchPending(){
   for(const e of world.pending){
     const war=liveWar(e.war);
     if(!war)continue;
+    // The engine settles field raids itself. Keep only the notice until peace.
+    if(e.plan?.battle===false){waiting.push(e);continue}
     const a=e.route[0],b=e.target;
     // Wait for carts to arrive. Keep the original worker and escrow intact.
     const valid=validPath(e);
     const busy=conflict(a)||conflict(b)||e.roads.some(id=>world.roads[id]?.trip||
       world.roads.some(r=>r.war?.roads.includes(id)));
-    const duration=36+5*(e.roads.length-1);
-    if(!valid||clock()+duration>(war.start+12)*8){
+    if(!valid||!campaignTime(e,war).viable){
       const result=SIM.resolve(st,war.id,{win:'draw'});
       if(result.ok){
         world.standoffs=(world.standoffs||0)+1;
@@ -112,8 +117,8 @@ function dispatchPending(){
   world.pending=waiting;
   if(settled)readEvents();
 }
-function encodeGame(chosen,view,atlasMode){
-  return JSON.stringify({world,engine:SIM.save(st),chosen,view,atlasMode});
+function encodeGame(chosen,view,atlasMode,paused=false){
+  return JSON.stringify({world,engine:SIM.save(st),chosen,view,atlasMode,paused});
 }
 function decodeGame(raw){
   const data=JSON.parse(raw);
@@ -121,6 +126,6 @@ function decodeGame(raw){
   const engine=SIM.load(data.engine);
   if(!engine.ext||engine.world!=='seven'||engine.t!==Math.floor(data.world.v[0].t/8)||
      data.world.lastId>=engine.nextEv)return null;
-  world=data.world;st=engine;chosen=data.chosen;s=V(chosen);restoreEstates();adaptNames();refreshLimits();polityInit();setWatch();
+  world=data.world;st=engine;st.plans=true;chosen=data.chosen;s=V(chosen);restoreEstates();adaptNames();refreshLimits();polityInit();setWatch();
   return data;
 }

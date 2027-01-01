@@ -47,6 +47,7 @@ for(const seed of [9243,17,231]){
   assert.equal(encodeGame(chosen,1,0)===raw,true,'reload must not replay '+stage);
  };
  SIM.resolve=(state,id,result)=>{
+  assert.notEqual(liveWar(id)?.plan?.battle,false);
   assert(!resolved.has(id),'repeated war '+id);
   const out=resolve(state,id,result);
   assert(out.ok);
@@ -89,7 +90,7 @@ for(const seed of [9243,17,231]){
   if(resolved.size)restore('peace');
  }
  // A war declared near the 60-year boundary can still be in progress.
- const open=st.wars.filter(w=>!w.over).map(w=>w.id);
+ const active=st.wars.filter(w=>!w.over),open=active.map(w=>w.id);
  const marching=world.roads.filter(r=>r.war).map(r=>r.war.id);
  assert.deepEqual(open.slice().sort(),[...marching,...world.pending.map(e=>e.war)].sort());
  assert.equal(st.stat.war,resolved.size+open.length+(st.stat.moot||0));
@@ -98,8 +99,8 @@ for(const seed of [9243,17,231]){
  assert(world.trades>0&&world.pacts>0);
 
  console.log(JSON.stringify(world.politics.stats));console.log({seed,months:st.t,wars:resolved.size,draws:draws.size,trades:world.trades,pacts:world.pacts,open:open.length,restored:[...restored]});
- for(let step=0;step<1040&&open.some(id=>!resolved.has(id));step++)worldTick();
- assert(open.every(id=>resolved.has(id)), 'Every unfinished campaign should resolve within its deadline');
+ for(let step=0;step<1040&&active.some(w=>liveWar(w.id));step++)worldTick();
+ assert(active.every(w=>!liveWar(w.id)), 'Every unfinished campaign should resolve within its deadline');
 }
 SIM.resolve=resolve;
 assert(checkCart&&checkBattle&&checkLeg);

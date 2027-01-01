@@ -136,7 +136,7 @@ function itinerary(r){
 }
 function progressOn(r){
  const z=r.war||r.trip;
- const f=limit((clock()+acc-z.at)/((z.arrive??z.end)-z.at),0,1);
+ const f=limit((clock()+acc-z.at)/((z.reach??z.arrive??z.end)-z.at),0,1);
  const travel=f-.32*Math.sin(2*Math.PI*f)/(2*Math.PI);
  const inset=r.war?27:5;
  return inset+travel*(itinerary(r).total-2*inset);
@@ -148,13 +148,14 @@ function travelers(r){
  const dx=ahead[0]-behind[0],dy=ahead[1]-behind[1];
  const dir=Math.abs(dx)>5?Math.sign(dx):Math.sign(towns[(r.war||r.trip).b][0]-towns[(r.war||r.trip).a][0])||1;
  const [x,y]=at(s);
- if(!r.war)return [{x,y,dir,s}];
+ if(!r.war||(r.war.plan?.a==='ruse'&&clock()<r.war.arrive))return [{x,y,dir,s}];
  if(clock()>=r.war.arrive)return [{x:x-18,y},{x:x+18,y}];
  // Stagger spearmen sideways on steep legs so the silhouettes remain distinct.
  const spread=dy/56;
  return [0,1,2].map(i=>{
   const offset=(1-i)*25,[u,v]=at(s+offset);
-  return {x:u+(i===1?-11:9)*spread,y:v-(i===1?3:0),dir,s,i};
+  const branch=r.war.plan?.gate==='both'?(i===1?1:-1)*limit(s/100,0,1)*17:0;
+  return {x:u+(i===1?-11:9)*spread+branch*spread,y:v-(i===1?3:0)-branch*dx/56,dir,s,i};
  }).sort((a,b)=>a.y-b.y);
 }
 function touchesJourney(r,u,v){
@@ -178,7 +179,7 @@ function drawTravelers(){
  for(const r of world.roads){
   if(!r.trip&&!r.war)continue;
   const units=travelers(r);
-  if(r.trip)drawCart(units[0]);
+  if(r.trip||units.length===1)drawCart(units[0]);
   else if(clock()<r.war.arrive){
    for(const {x,y,dir,s,i} of units)local(x,y,.88,()=>{
     c.scale(dir,1);troop(0,0,false,false,i,s*.27,armsOf(r.war.a));

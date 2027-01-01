@@ -8,7 +8,7 @@ function mapLabel(i){
   const size=selected?15:14;
   c.font='bold '+size+'px Book,serif';
   c.textBaseline='middle';c.textAlign='left';
-  const label=villages[i],num=atlasMode===1?items[i]+' '+stock(a,i):atlasMode===2?count(a)+'명':'';
+  const label=villages[i],num=ruinLabel(a)||(atlasMode===1?items[i]+' '+stock(a,i):atlasMode===2?count(a)+'명':'');
   const len=c.measureText(label).width;
   const left=-(len+18)/2,tx=left+18;
   const outline=(str,u,v,cl)=>{

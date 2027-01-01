@@ -59,22 +59,26 @@ function guardFigure(p,f,dir,phase){
 // At a gate the garrison is represented by two pairs in profile. The full
 // strengths are still shown in the footer. Lane offsets keep the blades clear.
 function gateStage(d){
- const age=clock()+acc-(s.raid?.at??0);
+ const elapsed=clock()+acc-(s.raid?.at??0);
  const r=visualWorld===world?routs.get(chosen):null;
  const end=r?clock()+acc-r.at:Infinity;
  if(!s.raid&&end>2.7)return null;
+ const plan=s.raid?.plan||r?.plan;
+ // Bring the existing duel into the short dawn and night windows.
+ const age=elapsed*(plan?.when==='dawn'?4:plan?.when==='night'?3.5:1);
  // On narrow bridges a column must cross in single file.
  const n=Math.min(d.i===5?1:2,s.raid?s.raid.size:r.size);
  const guards=s.people.filter(p=>p.job===8&&!p.station&&dist([p.x,p.y],d.gate)<102)
    .sort((a,b)=>a.id-b.id);
- const along=d.i===0?42:d.out[0]?52:66;
+ const along=(d.i===0?42:d.out[0]?52:66)+(plan?.walls===0&&plan.gate==='main'?24:0);
  const dir=d.out[0]||d.out[1],side=d.out[0]?1:-1;
  const lanes=[];
  for(let j=0;j<n;j++){
   const [x,y]=front(d,along,(j-(n-1)*.5)*(d.out[0]?50:76));
   const mark=[x,y+(d.out[0]?0:(j===0?-11:11))];
   const post=[mark[0]-dir*21,mark[1]],enemy=[mark[0]+dir*21,mark[1]];
-  const origin=offset(d.exit,d.out[0]?0:enemy[0]-d.gate[0],d.out[0]?enemy[1]-d.gate[1]:0);
+  const flank=plan?.gate==='both'&&d.i!==5?(j?28:-28):0;
+  const origin=offset(d.exit,d.out[0]?0:enemy[0]-d.gate[0]+flank,d.out[0]?enemy[1]-d.gate[1]+flank:0);
   const gate=front(d,-11,side*(j-.5)*28);
   lanes.push({mark,post,enemy,origin,gate,j})
  }

@@ -86,20 +86,23 @@ function exchange(){
 }
 // A single road holds the expedition. z.roads reserves the entire itinerary.
 function march(event,war){
+ if(event.plan?.battle===false)return false;
+ const plan=event.plan||null;
  const {route,roads,target:b,goal}=event,a=route[0],r=world.roads[roads[0]];
  const u=V(a),v=V(b),troops=freePeople(u).slice(0,Math.min(nArmy(u),u.food,count(u)-2));
  if(troops.length<2)return false;
  let size=drillBonus(u)+Number(!!reportAt(a,b))+troops.length+2+Math.floor(chance()*4)+(u.b.forge?2:0);
- const siege=u.b.forge&&u.wood>=10&&u.stone>=6&&u.gold>=6&&v.b.wall;
+ const siege=plan?.walls!==0&&u.b.forge&&u.wood>=10&&u.stone>=6&&u.gold>=6&&v.b.wall;
  if(siege){size+=6;u.wood-=10;u.stone-=6;u.gold-=6}
  for(let [g,n] of [[1,2],[2,2]])if(stock(u,g)>0){size+=n;change(u,g,-1)}
  let support=war.dl.map(id=>st.lords[id].seat).find(i=>i!==a&&i!==b&&!conflict(i)&&V(i).food>count(V(i))+3);
  if(support!==undefined)V(support).food-=3;
  let iron=stock(v,1)>0?2:0;if(iron)change(v,1,-1);
  u.food-=troops.length;u.raids++;for(let p of troops)send(u,p,'army',r.id);
- const arrive=clock()+15+5*(roads.length-1);
- r.war={id:war.id,route,roads,a,b,goal,size,siege,at:clock(),arrive,end:arrive+21,
-   support:support??-1,extra:iron+Number(!!reportAt(b,a))+(support!==undefined?2:0),reason:warGoals[goal]||'원정',n:troops.length};
+ const {reach,arrive,end}=campaignTime(event,war);
+ size=Math.max(1,size+(plan?.att||0));
+ r.war={id:war.id,route,roads,a,b,goal,size,siege,at:clock(),reach,arrive,end,plan,
+   support:support??-1,extra:iron+Number(!!reportAt(b,a))+(support!==undefined?2:0),reason:tactics[plan?.a]||warGoals[goal]||'원정',n:troops.length};
  v.risk=1;v.raidAt=arrive;
  if(support!==undefined)atVillage(support,()=>add(villages[b]+' 수비대에 군량 3을 보냈다.','지원'))
  return true
@@ -107,11 +110,13 @@ function march(event,war){
 function nArmy(v){return Math.min(8,Math.max(3,Math.floor(count(v)*.29)+Number(activeLaw(v,"levy"))))}
 function clash(r){
  let z=r.war;
- atVillage(z.b,()=>{s.raid={at:clock(),size:z.size,extra:z.extra,from:z.a};for(let p of freePeople(s).slice(0,8))assign(p)});
- broadcast(villages[z.b]+' '+estates[z.b].entrance+'에서 교전'+(z.support>=0?' · '+villages[z.support]+' 지원':''),'전투',z.a,z.b)
+ atVillage(z.b,()=>{s.raid={at:clock(),size:z.size,extra:z.extra,from:z.a,plan:z.plan};for(let p of freePeople(s).slice(0,8))assign(p)});
+ const text=battlePlace(z)+(z.support>=0?' '+villages[z.support]+'에서 지원군이 왔다.':'');
+ broadcast(villages[z.b]+' · '+text,'전투',z.a,z.b);
+ if(darkAt(clock()))nightRecord(V(z.b),'밤의 전투',text,estates[z.b].gate);
 }
 function finish(r){
- if(!r.war)return;
+ if(!r.war||r.war.plan?.battle===false)return;
  let z=r.war,{a,b}=z,u=V(a),v=V(b),power=atVillage(b,defense),held=power>=z.size;
  const result=SIM.resolve(st,z.id,{win:held?'defender':'attacker'});
  if(!result.ok){recall(r);return}

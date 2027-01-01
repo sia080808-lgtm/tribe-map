@@ -109,3 +109,7 @@
 #main #pane:not([hidden]){overscroll-behavior:contain}
 #main #tools button,#main #stats button,#main #tempo button{min-height:var(--bar)}
 #main #event #latest{width:100%;min-height:2.4em;justify-content:flex-start}
+#pane details{border-bottom:1px solid var(--rule);padding:0 0 .25em}
+#pane summary{padding:.9em 0;cursor:pointer;font-weight:600}
+#main.narrow #crest.ruined div{flex-direction:column-reverse;align-items:flex-start}
+#main.narrow #crest.ruined .regionName{display:block;font-size:.74em;border:0;padding:0;margin:0}

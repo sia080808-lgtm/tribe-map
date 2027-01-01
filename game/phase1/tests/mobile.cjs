@@ -19,6 +19,10 @@ await pinch(...(await town(3)),28,79);assert.equal(await ev('chosen'),3);assert.
 await pinch(430,200,85,26);assert.equal(await ev('view'),1)
 await tap('#atlasList');await tap('labels');assert.equal(await ev('atlasMode'),1)
 await tap('#network');assert((await p.locator('#content').innerText()).includes('동맹과 통치'));
+const ties=p.locator('#content details').first();
+await ties.locator('summary').tap();assert(await ties.locator('.row').count()>0);
+assert(!/undefined|NaN/.test(await ties.innerText()));
+await ties.locator('summary').tap();
 const stopped=await ev('st.t');await p.waitForTimeout(180);assert.equal(await ev('st.t'),stopped);await tap('#close')
 await tap('#plus');await tap('#plus');assert(await ev('zoom>1'));await tap('#minus');await tap('#minus');assert.equal(await ev('view'),1)
 await tap('#speed');await tap('#speed');await tap('#pause');await p.waitForFunction('s.t>=25',null,{timeout:7500});await tap('#prayer');await tap('hear4');await p.locator('[data-do^=favor]').tap();assert(await ev('s.i===4&&s.pray===null'))
@@ -31,15 +35,24 @@ const hit=await ev(`(()=>{
 await p.touchscreen.tap(hit.x,hit.y);
 assert.equal(await ev('chosen'),hit.def);
 assert(await ev('!!s.raid&&view===0'));
-await p.reload();await p.waitForFunction('ready');await ev('paused=true');
-assert(await ev('!!s.raid&&view===0'));
+const beforeReload=await ev('[paused,clock(),chosen,s.raid.at,view]');
+assert.equal(beforeReload[0],true);
+for(let i=0;i<5;i++){
+ await p.reload();await p.waitForFunction('ready');
+ assert.deepEqual(await ev('[paused,clock(),chosen,s.raid?.at,view]'),beforeReload);
+ assert(await ev('!!s.raid&&view===0'));
+}
 assert.equal(await ev('world.lastId'),hit.last);
 await p.evaluate(end=>{while(clock()<end+.1)worldTick();hud();render();save()},hit.end);
 assert(await ev('world.fights===1&&s.raid===null'));
 assert.equal(await p.evaluate(id=>world.news.filter(e=>e.warId===id&&e.kind==='강화').length,hit.id),1);
 await tap('#home');await tap('folks');await tap('watch1');await tap('#continent');await p.setViewportSize({width:380,height:840});await p.waitForFunction('rot')
 await tap('#atlasList');await tap('enter5');assert.equal(await ev('chosen'),5);await tap('#continent')
-await tap('#atlasList');await tap('new');await tap('reset');assert(await ev('world.v.length===7&&s.t<4'))
+await tap('#network');
+const trade=p.locator('#content details').filter({hasText:'교역 기록'});
+assert.equal(await trade.count(),1);assert.equal(await trade.locator('.log').first().isVisible(),false);
+await trade.locator('summary').tap();assert(await trade.locator('.log').first().isVisible());
+await tap('#close');await tap('#atlasList');await tap('new');await tap('reset');assert(await ev('world.v.length===7&&s.t<4'))
 assert.equal(await ev("localStorage.getItem('tribemap.realms03')"),'v3-save');
 assert.deepEqual(errs,[]);console.log('PASS: seven towns, pinch, prayer, cartography, battle, restore, rotation, independent saves');
 }finally{await b.close()}})()
