@@ -1,17 +1,42 @@
 const saveKey='tribemap.realms04',button=(name,t)=>'<button id="'+name+'">'+t+'</button>';
 let ready=false,paused=false,panelName='',view=1,bare=false,speed=1,acc=0,flash='',flashUntil=0,drag=null,now=0;
-let lastSave=0;
+let lastSave=0,saveProtected=false;
 function save(){
- if(!world)return;
- try{localStorage.setItem(saveKey,encodeGame(director.origin?.chosen??chosen,director.origin?.view??view,atlasMode,paused));lastSave=performance.now();return true}
- catch{flash='저장 공간이 부족합니다.';flashUntil=performance.now()+3600}
+ if(!world||saveProtected)return false;
+ // A full WebView store must not cause another serialization every frame.
+ lastSave=performance.now();
+ try{localStorage.setItem(saveKey,encodeGame(director.origin?.chosen??chosen,director.origin?.view??view,atlasMode,paused));return true}
+ catch{flash='저장하지 못했습니다. 저장 공간을 확인해 주세요.';flashUntil=performance.now()+4200;return false}
 }
 function init(){
+ // Only an absent key is a first launch. Never replace an unreadable world on
+ // pagehide, on a visibility change or when closing the recovery sheet.
+ saveProtected=true;
  try{
-  const val=decodeGame(localStorage.getItem(saveKey));
-  if(val){paused=!!val.paused;view=val.view;atlasMode=val.atlasMode;return}
+  const raw=localStorage.getItem(saveKey);
+  if(raw===null)saveProtected=false;
+  else{
+   const val=decodeGame(raw);
+   if(val){
+    paused=!!val.paused;view=val.view?1:0;atlasMode=[0,1,2].includes(val.atlasMode)?val.atlasMode:0;
+    saveProtected=false;flash='';flashUntil=0;return
+   }
+  }
  }catch{}
- createWorld();flash='마을을 누르거나 두 손가락으로 펼쳐 보세요.';flashUntil=performance.now()+5400;save()
+ createWorld();view=1;atlasMode=0;paused=saveProtected;
+ if(saveProtected)return;
+ flash='마을을 누르거나 두 손가락으로 펼쳐 보세요.';flashUntil=performance.now()+5400;save()
+}
+function goBack(){
+ if(fieldWatch)leaveField();
+ else if(panelName==='fieldBio'&&inspection)pickCommand('card');
+ else if(panelName==='inspect'&&inspection)pickCommand('back');
+ else if(panelName==='new'&&saveProtected)openPane('restoreSave');
+ else if(panelName)hide();
+ else if(bare)command('back');
+ else if(!view)setView(true);
+ else return false;
+ return true
 }
 function date(t){
  const m=Math.floor(t/8)+2;
@@ -71,6 +96,7 @@ function hud(){
  let latest=world.news.find(o=>o.major&&clock()-o.t<7)||world.news.find(o=>o.kind!=='교역'&&clock()-o.t<7)||world.news[0];
  let msg=detail?detail.name+' · '+duty(detail)+'　'+(detail.flight||detail.station?'':atPost(detail)?roomNames[postOf(detail)]:inChapel(detail)?'예배당':indoors(s,detail)?placeName(staying(s,detail)):detail.mission?villages[world.roads[detail.route].war?.b??partner(world.roads[detail.route],chosen)]+' 방면':detail.phase===2?'돌아오는 길':detail.phase===1||detail.phase===3?'일하는 중':'이동 중'):performance.now()<flashUntil?flash:view?(latest?.text||'수레나 군대를 누르면 목적지로 이동합니다.'):s.raid?villages[s.raid.from]+' · '+(tactics[s.raid.plan?.a]||'침공')+'　수비 '+defense()+' / 공격 '+s.raid.size:war?villages[war.a]+' 군대 · '+campaignLabel(war):s.log[0]?.text;
  if(!view&&!detail&&s.alarm)msg=flightSummary();
+ if(saveProtected)msg='임시 세계 · 저장 안 됨 · 다시 불러오기';
  if(!$('latest'))$('event').innerHTML=button('latest','');$('latest').textContent=msg
 }
 function row(a,b,act=''){return '<'+(act?'button data-do="'+act+'"':'div')+' class=row><span>'+a+'</span><span>'+b+'</span></'+(act?'button':'div')+'>'}
@@ -104,6 +130,11 @@ function openPane(k,extra=''){
  let t='',name='',b=s.b;
  if(k==='room'||k==='home'&&extra==='hall')[name,t]=roomShelf(extra);
  else if(k.startsWith('succession'))[name,t]=charter42(+k.slice(-1));
+ else if(k==='restoreSave'){
+  name='이전 세계를 열지 못했어요';
+  t='<p>기존 기록은 그대로 두었어요. 임시 세계에서 진행한 내용은 저장되지 않아요.</p>'+
+    wide('retrySave','다시 불러오기','dark')+wide('dismiss','임시 세계 둘러보기')+wide('new','새 세계 시작')
+ }
  else if(k==='updatePage'){name='업데이트 확인';t=updatePage()}
  else if(k==='clinic'){name='치료와 요양';t=medicalPage(s)}
  else if(k==='water'){name=villages[s.i]+' · '+waterPlaces[s.i][1];t=supplyPage(s)}
@@ -200,6 +231,8 @@ function openPane(k,extra=''){
  t+=techs.map(([v,n,d])=>'<div class=log>'+n+'　'+(s.lore>=v?'습득':s.lore+' / '+v)+'<small>'+d+'</small></div>').join('')+'<h3>해마다 남긴 기록</h3>'+(s.years.map(y=>'<p>'+esc(y)+'</p>').join('')||'<p>첫 겨울을 기다리고 있습니다.</p>')+s.records.map(([a,u])=>'<div class=log><small>'+date(a)+'</small>'+esc(u)+'</div>').join('')
  }else if(k==='log'){
  name='마을 기록';t=updateEntry()+wide('archive','기록 보관소　·　지식 '+s.lore)+chronicle(s.log)
+ }else if(k==='new'&&saveProtected){
+  name='기존 기록을 지울까요?';t='<p>새 세계를 저장하면 열지 못한 이전 기록이 사라집니다.</p>'+wide('restoreSave','돌아가기')+wide('reset','기록을 지우고 새로 시작')
  }else if(k==='new'){name='새 세계 시작';t='<p>현재 일곱 마을의 주민과 기록이 모두 사라집니다. 처음부터 시작할까요?</p>'+wide('reset','새로 시작','dark')+wide('home','돌아가기')}
  else if(k==='place'){name=extra==='farm'?'밀밭':extra==='bridge'?estate().entrance:buildings[extra][0];t='<p>'+(extra==='farm'?'봄과 여름에 씨를 뿌리고 가을에 거둡니다. 밭의 이삭 '+s.crops+' · 올해 수확 '+s.harvest:extra==='bridge'?'교역 수레와 원정대가 드나드는 길목입니다. 침입자가 보이면 주민들이 이곳에 모입니다. 방어 성공 '+s.def+'회.':extra[0]==='h'?'한 집에 네 명이 삽니다. 봄에는 아기가 태어나고 가을에는 새 주민을 맞습니다.':s.damage?.[extra]?'수리가 끝나면 다시 쓸 수 있어요.':effects[extra])+'</p>'+wide('home','마을 살펴보기')}
  const visiting=k==='room'||k==='home'&&extra==='hall';
@@ -314,6 +347,13 @@ function tap(x,y,hits){
  focus=-1;zoom=1;bound();hud()
 }
 function command(k){
+ if(saveProtected&&k==='latest')return openPane('restoreSave');
+ if(saveProtected&&k==='retrySave'){
+  stopDirector();groundId=-1;acc=0;init();
+  setView(!!view,chosen,false,true);
+  if(saveProtected)openPane('restoreSave');
+  return
+ }
  if(k.startsWith('key50:'))return favoriteCommand50(k);
  if(k.startsWith('q47:'))return trialCommand47(k);
  if(k.startsWith('v46:'))return bookCommand46(k);
@@ -411,7 +451,18 @@ function command(k){
  if(k==='pasture'){hide();[cx,cy]=pasture(estate());cy-=14;zoom=2.3;bound();hud();render();return}
  if(k.startsWith('trail')){watch(+k.slice(5));zoom=2.55;follow();hud();render();return}
  if(k.startsWith('watch'))return watch(+k.slice(5));
- if(k==='reset'){groundId=-1;atlasMode=0;acc=0;createWorld(Math.floor(Math.random()*2e8));paused=false;setView(true,0,false);return}
+ if(k==='reset'){
+  if(panelName!=='new')return;
+  stopDirector();groundId=-1;atlasMode=0;acc=0;createWorld(Math.floor(Math.random()*2e8));paused=false;
+  setView(true,0,false,true);
+  const protectedBefore=saveProtected;
+  saveProtected=false;
+  if(!save()){
+   saveProtected=protectedBefore;paused=true;
+   if(saveProtected)return openPane('restoreSave')
+  }
+  hud();return
+ }
  if(k==='continent')return setView(true);
  if(k.startsWith('enter'))return setView(false,+k.slice(5));
  if(k.startsWith('hear')){setView(false,+k.slice(4),false);openPane('pray');return}
@@ -460,7 +511,7 @@ function wire(){
  }
  $('hud').insertAdjacentHTML('beforeend','<nav id="doors" hidden>'+button('insideHouse',ic('home')+'집 안')+button('roomhall',ic('crown')+'성 안')+button('roomchapel','예배당')+button('workplaces','일터')+button('battleView','전장')+button('watchRaid','현장')+'</nav>');
  wireField();wireDirector();gestures();
- window.onresize=resize;window.onpagehide=save;document.onvisibilitychange=()=>{save();now=performance.now()};window.onkeydown=e=>{if(e.key==='Escape'){if(fieldWatch)return leaveField();if(panelName)hide();else if(!view)setView(true)}}
+ window.onresize=resize;window.onpagehide=save;document.onvisibilitychange=()=>{save();now=performance.now()};window.onkeydown=e=>{if(e.key==='Escape'&&goBack())e.preventDefault()}
 }
 function loop(t){
  try{drawFrame(t)}
@@ -537,6 +588,7 @@ async function enterWorld44(){
   await painted44();cover.finish()
  }
  ready=true;now=performance.now();director.last=now;
+ if(saveProtected)openPane('restoreSave');
  if(flash)flashUntil=now+5400;
  requestAnimationFrame(loop)
 }

@@ -139,7 +139,13 @@ function encodeGame(chosen,view,atlasMode,paused=false){
 }
 function decodeGame(raw){
   const data=JSON.parse(raw);
-  if(data?.world?.version!==4||data.world.v.length!==7||!data.world.v[data.chosen])return null;
+  // Reject incomplete records before replacing live state. Even a paused
+  // first frame reads these arrays in the atlas, ticker and village HUD.
+  const w=data?.world;
+  if(w?.version!==4||!Array.isArray(w.v)||w.v.length!==7||!Number.isInteger(data.chosen)||!w.v[data.chosen]||
+     !Array.isArray(w.news)||!Array.isArray(w.pending)||!Array.isArray(w.roads)||w.roads.length!==routes.length||
+     w.roads.some(r=>!r||!w.v[r.a]||!w.v[r.b])||
+     w.v.some((v,i)=>v?.i!==i||!Number.isFinite(v.t)||!Array.isArray(v.people)||!Array.isArray(v.log)||!v.b))return null;
   const engine=SIM.load(data.engine);
   if(!engine.ext||engine.world!=='seven'||engine.t!==Math.floor(data.world.v[0].t/8)||
      data.world.lastId>=engine.nextEv)return null;

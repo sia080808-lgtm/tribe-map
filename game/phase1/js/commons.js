@@ -74,6 +74,7 @@ function settleErrand(v,p,a){
 }
 function sendErrand(v,p,kind,other){
  const d=estates[v.i],t=v.t,market=working(v,'market')?offset(d.market,0,26):d.square;
+ if(kind==='care'&&(!other||other.home!==v.i))return;
  const ale=['brew','ale','host'].includes(kind);
  const target=kind==='tab'?(v.i===p.tab.town&&v.ale?.owner===p.tab.from?tapDoor(v):market):ale||kind==='peace'?tapDoor(v):{dock:landing,alms:offset(working(v,'barn')?d.barn:d.hall,0,27),
   works:offset(d.square,39,11),rest:offset(d.square,-56,22),patrol:front(d,-39),
