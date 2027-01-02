@@ -49,7 +49,33 @@ for(let i=0;i<11000;i++){
   assert(!occupied.has(h.id));occupied.add(h.id)
  }
 }
-assert(cartHorse);assert(world.v.some(v=>v.stud.flour));assert(world.v.some(v=>v.stud.boards));
+assert(cartHorse);assert(world.v.some(v=>v.stud.boards));
+
+// Start a staffed mill without waiting for a particular world's construction,
+// harvest and shift schedules to line up. Use the production shift clock.
+createWorld(17);atVillage(2,()=>{
+ const miller=s.people.find(p=>able(p)&&ageOf(p)>=18&&!limitedWork(p)&&!p.station);
+ assert(miller,'need a miller');
+ s.b.mill=1;s.food=10;s.stud.grain=5;
+ cancelTask(s,miller);
+ Object.assign(miller,{job:trades.mill.job,phase:1,path:[]});
+ clockIn(miller);
+ assert.equal(staffOf(s,'mill'),miller);
+ const cycle=trades.mill.cycle;
+ function check(t,grain,flour){
+  s.t=t;
+  assert(shiftTick(miller,dayTime(t)));
+  assert.equal(s.stud.grain,grain,'grain at '+t);
+  assert.equal(s.stud.flour||0,flour,'flour at '+t);
+  assert.equal(s.food,10,'milling must not add food twice')
+ }
+ check(cycle-.1,5,0); // no early output
+ check(cycle,2,3);
+ check(cycle,2,3);    // no double processing at the same time
+ check(2*cycle,0,5);  // only two units left
+ check(3*cycle,0,5);  // an empty mill cannot produce flour
+});
+console.log('PASS mill shift timing, grain conversion, partial and empty batches, food conservation');
 createWorld();atVillage(2,()=>{
  const n=stock(s,2);s.hunger=1;horseTurn(s);horseTurn(s);assert(!stock(s,2));assert.equal(s.stud.sick.length,n);
  s.t+=24;s.food=90;s.hunger=0;horseTurn(s);assert.equal(stock(s,2),n);
