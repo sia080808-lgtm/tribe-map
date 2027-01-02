@@ -65,6 +65,32 @@ for(const special of ['post','return','rebel']){
  }
 }
 console.log('PASS wounded and fallen for garrison, restoration army and rebels');
+// Long assignments end on death, including the party shown on the map.
+frontierFixture(1,'victory');
+const retired=[g().posts[0],court().family[0],court().escort[0]];
+const sizes=[g().post,court().kin,court().guards];
+for(const ref of retired){
+ const p=enlisted(ref);p.lifespan=ageOf(p,V(ref.i).t);
+ home().raid={};assert(!timeToRest(V(ref.i),p,0)&&enlisted(ref));delete home().raid
+}
+for(const i of [0,4])atVillage(i,()=>seasonsOfLife(V(i),0));
+function checkRetired(){
+ assert.deepEqual([g().post,court().kin,court().guards],sizes.map(n=>n-1));
+ const refs=[...g().posts,...court().family,...court().escort];
+ check(refs);
+ for(const r of retired){
+  assert(!kin(V(r.i),r.uid)&&!refs.some(q=>q.uid===r.uid));
+  assert.equal(V(r.i).past.filter(q=>q.uid===r.uid&&q.reason==='별세').length,1)
+ }
+}
+checkRetired();assert(decodeGame(saveNow()));checkRetired();
+frontierFixture(1,'victory');until(126);
+const parade=home().returnParade,relative=enlisted(parade.family[0]),size=parade.kin;
+relative.lifespan=ageOf(relative,home().t);
+atVillage(4,()=>seasonsOfLife(home(),0));
+assert.equal(parade.kin,size-1);assert.equal(parade.family.length,parade.kin);
+assert(!parade.family.some(r=>r.uid===relative.uid));
+console.log('PASS old age updates garrison, exile and welcome rosters, including after reload');
 createWorld();
 for(const p of V(0).people)p.rescue='busy';
 const empty={seat:0,home:4,post:4};setGarrison(empty,4);assert.equal(empty.post,0);

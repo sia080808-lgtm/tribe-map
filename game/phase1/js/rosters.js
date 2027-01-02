@@ -49,6 +49,20 @@ function removeGarrison(v,p){
  g.posts=g.posts.filter(r=>r.uid!==p.uid);
  g.post=g.posts.length
 }
+// A family member can still be on duty during the welcome parade.
+// Remove only the deceased. Other escorts may be serving in the returning army.
+function removeCourtMember(v,p){
+ const e=v.marchland?.exile;
+ if(p.mission==='household'){
+  for(const group of [e,v.returnParade])if(group?.family){
+   group.family=group.family.filter(r=>r.uid!==p.uid);
+   group.kin=group.family.length
+  }
+ }else if(p.mission==='escort'&&e?.escort){
+  e.escort=e.escort.filter(r=>r.uid!==p.uid);
+  e.guards=e.escort.length
+ }
+}
 function enrolCourt(v,e){
  const people=v.people.filter(p=>(able(p)||p.flight&&!p.flight.duty&&!p.flight.transfer&&!p.mission)&&
   !p.custody&&!p.call&&!p.errand&&!p.outwork?.cargo&&!medicalRole(v,p)&&ageOf(p,v.t)>=18&&p.uid!==v.alarm?.suspect);

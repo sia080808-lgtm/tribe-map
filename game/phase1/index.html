@@ -7265,6 +7265,20 @@ function removeGarrison(v,p){
  g.posts=g.posts.filter(r=>r.uid!==p.uid);
  g.post=g.posts.length
 }
+// A family member can still be on duty during the welcome parade.
+// Remove only the deceased. Other escorts may be serving in the returning army.
+function removeCourtMember(v,p){
+ const e=v.marchland?.exile;
+ if(p.mission==='household'){
+  for(const group of [e,v.returnParade])if(group?.family){
+   group.family=group.family.filter(r=>r.uid!==p.uid);
+   group.kin=group.family.length
+  }
+ }else if(p.mission==='escort'&&e?.escort){
+  e.escort=e.escort.filter(r=>r.uid!==p.uid);
+  e.guards=e.escort.length
+ }
+}
 function enrolCourt(v,e){
  const people=v.people.filter(p=>(able(p)||p.flight&&!p.flight.duty&&!p.flight.transfer&&!p.mission)&&
   !p.custody&&!p.call&&!p.errand&&!p.outwork?.cargo&&!medicalRole(v,p)&&ageOf(p,v.t)>=18&&p.uid!==v.alarm?.suspect);
@@ -10749,8 +10763,12 @@ function seasonsOfLife(v,f){
     if(v.order>=65)p.renown=Math.min(35,p.renown+1)
    }
   }
+ }
+ // Old age is judged in spring. Other seasons only settle deaths that were
+ // held over while the person was tied up (js/hardship.js: timeToRest).
+ {
   for(const p of [...v.people]){
-   if(p.rescue||p.mission||ageOf(p,v.t)<p.lifespan)continue;
+   if(!timeToRest(v,p,f))continue;
    leaveResident(v,p,'별세');v.deaths++;
    if(count(v)<6&&!freeHome(v)&&!v.lodging&&freeBeds(v,'hall')>0)v.lodging=true;
    if(freeHome(v)&&(count(v)<6||workingHands(v)<4)){
@@ -10758,7 +10776,7 @@ function seasonsOfLife(v,f){
    }
    storyBeat(v,'farewell',p,null,p.name+'이(가) '+ageOf(p,v.t)+'세로 세상을 떠났다.','church')
   }
-  seasonalStyle(v)
+  if(f===0)seasonalStyle(v)
  }
  if(ruins.has(v))return;
  refillVillage(v);
@@ -11541,6 +11559,29 @@ const tooFewToFeud=v=>!!v.hunger||count(v)<=8;
 // 평온이 낮다고 다툼이 계속 이어지지는 않는다. 다툼이 날 때가 돌아와도 두 번에 한 번은 그냥 넘어간다.
 // (전에는 평온이 45 아래면 어김없이 다투어 평온이 14씩 더 깎였고, 굶는 마을은 거기서 헤어나지 못했다.)
 const restless=v=>v.order<45&&random()<.5;
+
+// ── 임무 중에도 사람은 늙는다 ──
+// 전에는 봄에 한 번 수명을 보면서 임무 중이거나 잠시 묶인 사람을 그냥 건너뛰었다.
+// 수비대와 같이 몇 해씩 이어지는 임무에 나간 사람은 그래서 끝없이 살았다.
+const farPosting=new Set(['post','household','escort']);
+function timeToRest(v,p,f){
+ // 봄에는 모두를 본다. 다른 철에는 지난봄에 이미 때가 됐는데 늦어진 사람만 본다.
+ if(ageOf(p,v.t-24*f)<p.lifespan)return false;
+ // 치료, 대피, 장례같이 잠시 묶인 일과 짧은 임무는 끝나기를 기다린다. 한 해가 아니라 다음 철에 다시 본다.
+ if(p.rescue)return false;
+ if(!p.mission)return true;
+ if(!farPosting.has(p.mission))return false;
+ // 몇 해씩 머무는 임지에서는 그 자리에서 눈을 감는다. 싸움이 한창이면 끝나기를 기다린다.
+ const at=V(p.route);
+ if(at&&(at.raid||conflict(at.i)))return false;
+ if(at){
+  if(p.mission==='post')removeGarrison(at,p);
+  else removeCourtMember(at,p)
+ }
+ noteLife(p,(at?villages[at.i]+'의 ':'')+'임지에서 숨을 거뒀다.',v.t);
+ p.mission='';p.station=false;delete p.route;
+ return true
+}
 
 ;
 // Visual milestones are saved on the estate. No second charges for completed
@@ -22402,7 +22443,7 @@ const ear40='<path d="M7 0Q23 6 53 -3Q71 -8 87 0M20 1Q25 -7 35 -8Q24 -2 20 1M29 
 const flourish40='<svg class="flourish40" viewBox="-96 -13 192 26" aria-hidden="true">'+ear40+'<g transform="scale(-1 1)">'+ear40+'</g><path d="M0 -6L5 0L0 6L-5 0Z" fill="var(--red)"/></svg>';
 
 ;
-const installed41='0.56.8';
+const installed41='0.56.9';
 let updateView41='idle',latest41='';
 function updateEntry(){
  return row('업데이트 확인','v'+installed41+'　›','updates')

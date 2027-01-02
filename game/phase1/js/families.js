@@ -302,8 +302,12 @@ function seasonsOfLife(v,f){
     if(v.order>=65)p.renown=Math.min(35,p.renown+1)
    }
   }
+ }
+ // Old age is judged in spring. Other seasons only settle deaths that were
+ // held over while the person was tied up (js/hardship.js: timeToRest).
+ {
   for(const p of [...v.people]){
-   if(p.rescue||p.mission||ageOf(p,v.t)<p.lifespan)continue;
+   if(!timeToRest(v,p,f))continue;
    leaveResident(v,p,'별세');v.deaths++;
    if(count(v)<6&&!freeHome(v)&&!v.lodging&&freeBeds(v,'hall')>0)v.lodging=true;
    if(freeHome(v)&&(count(v)<6||workingHands(v)<4)){
@@ -311,7 +315,7 @@ function seasonsOfLife(v,f){
    }
    storyBeat(v,'farewell',p,null,p.name+'이(가) '+ageOf(p,v.t)+'세로 세상을 떠났다.','church')
   }
-  seasonalStyle(v)
+  if(f===0)seasonalStyle(v)
  }
  if(ruins.has(v))return;
  refillVillage(v);

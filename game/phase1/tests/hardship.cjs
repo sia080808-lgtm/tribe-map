@@ -97,4 +97,27 @@ v.hunger=0;assert(tooFewToFeud(v),'six people do not leave the fields to feud');
 createWorld(9243);v=V(4);v.hunger=0;assert(count(v)>8&&!tooFewToFeud(v));v.hunger=2;assert(tooFewToFeud(v));
 v.order=80;assert(!restless(v));
 console.log('PASS a thinned village gleans more land and does not feud');
+
+// 임무 중에도 사람은 늙는다.
+createWorld(9243);v=V(1);v.t=960;
+const free=v.people.filter(p=>ageOf(p,v.t)>=18&&rankOf(p)<2&&!p.mission&&!p.rescue);
+const [guard,carter,patient,young]=free;
+for(const p of [guard,carter,patient])p.lifespan=ageOf(p,v.t)-1;
+assert(timeToRest(v,carter,0)&&!timeToRest(v,young,0),'only those whose time has come');
+Object.assign(guard,{mission:'post',station:true,route:3});
+Object.assign(carter,{mission:'cart',station:true,route:3});
+patient.rescue='치료 중';
+assert(!timeToRest(v,carter,0)&&carter.mission==='cart','a short errand is waited for');
+assert(!timeToRest(v,patient,0),'a patient is waited for');
+assert(timeToRest(v,guard,0)&&!guard.mission,'a garrison soldier dies at the post');
+const folk=count(v);atVillage(1,()=>seasonsOfLife(v,0));
+assert(!v.people.includes(guard)&&v.people.includes(carter)&&v.people.includes(patient));
+delete patient.rescue;v.t+=24;atVillage(1,()=>seasonsOfLife(v,1));
+assert(!v.people.includes(patient),'held-over death settles the next season, not the next spring');
+assert(v.people.includes(carter)&&v.people.includes(young));
+carter.mission='';carter.station=false;v.t+=24;atVillage(1,()=>seasonsOfLife(v,2));assert(!v.people.includes(carter));
+// 철 중간에 때가 된 사람은 전과 같이 다음 봄을 기다린다.
+young.lifespan=ageOf(young,v.t-72)+1;young.birth=v.t-96*young.lifespan-1;
+assert(ageOf(young,v.t)>=young.lifespan&&!timeToRest(v,young,3)&&timeToRest(v,young,0));
+console.log('PASS old age reaches people on long postings and held-over deaths settle within a season');
 `)(assert)
