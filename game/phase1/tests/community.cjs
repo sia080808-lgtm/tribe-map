@@ -41,7 +41,7 @@ createWorld();
  while(clock()<24)worldTick();
  const saved=encodeGame(4,0,0);
  while(clock()<80)worldTick();
- const b=v.ale;assert(b.batches&&b.sales>=4);assert.equal(b.mugs,b.batches*6-b.sales);
+ const b=v.ale;assert(b.batches&&b.sales>=4);assert.equal(b.mugs,b.batches*6-b.served);assert.equal(b.served,b.sales+world.v.flatMap(w=>w.people).filter(p=>p.tab?.from===b.owner).reduce((n,p)=>n+p.tab.sum,0));
  assert.equal(b.cost,b.batches);assert.equal(b.tax,Math.floor(b.sales/4));
  const expected=encodeGame(4,0,0);assert(decodeGame(saved));
  while(clock()<80)worldTick();assert.equal(expected===encodeGame(4,0,0),true)

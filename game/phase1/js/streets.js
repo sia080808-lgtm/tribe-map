@@ -279,6 +279,12 @@ function resolveStreet(d,layer,visible){
     X=tween(old.x,X,q);Y=tween(old.y,Y,q)
    }
   }
+  // The last steps end within the reserved stretcher footprint.
+  const join=a.join,bed=join&&points.get(join.event);
+  if(bed&&join.amount){
+   X=tween(X,bed.x+join.dx,join.amount);
+   Y=tween(Y,bed.y+join.dy,join.amount)
+  }
   a.xShown=X;a.yShown=Y;
   const record={stretcher:a.stretcher,still:a.still,tight:a.tight,waypoint:dt===0&&keep?old.waypoint:a.waypoint,x:X,y:Y,ax:a.x,ay:a.y,left:L,right:R,half:H};
   points.set(key,record);placed.push(record);

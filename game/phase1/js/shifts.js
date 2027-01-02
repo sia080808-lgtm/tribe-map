@@ -47,7 +47,7 @@ function assignShifts(h){
   if(staffed>=quota||s.people.filter(p=>postOf(p)).length>=quota)continue;
   const door=offset(shopSite(s,k),0,k==='mill'?36:24);
   const score=p=>(map[k]?.uid===p.uid?-2000:0)+(p.job===9?-300:0)+(p.job===4?500:0)+dist([p.x,p.y],door);
-  const p=s.people.filter(p=>!postOf(p)&&!p.rescue&&!p.mission&&!p.station&&ageOf(p)>=18&&p.child<=s.t&&
+  const p=s.people.filter(p=>!(p.sleepIn>s.t)&&!postOf(p)&&!p.rescue&&!p.mission&&!p.station&&ageOf(p)>=18&&p.child<=s.t&&
    ![7,8,10,15,3,0,14].includes(p.job)&&p.phase<2&&!(p.outwork&&p.phase===1)).sort((a,b)=>score(a)-score(b))[0];
   if(!p)continue;
   map[k]={uid:p.uid,day,count:0};

@@ -222,10 +222,10 @@ function casualty(z,u,t){
  const family=v.people.filter(q=>q!==p&&close(q)).map(q=>q.uid);
  const taken=(world.aid||[]).filter(q=>q.home===v.i).map(q=>q.bed);
  const spots=Array.from({length:12},(_,j)=>paths(home).snap(offset(home.shrine,(dead?-1:1)*(70+(j%3)*84),32+Math.floor(j/3)*47)));
- const bed=spots.find(a=>taken.every(b=>dist(a,b)>62))||spots.at(-1);
+ const bed=wardBerth(home,spots[0],taken);
  const path=footway(d,u.pt,u.attack?d.exit:bed),pickup=t+3.6,leave=pickup+Math.max(3,path.total/64);
  const back=u.attack?footway(home,home.exit,bed):null,arrive=leave+(back?3+back.total/64:0);
- const event={uid:p.uid,name:p.name,age:ageOf(p,t),home:v.i,b:z.b,war:z.id,pt:u.pt,t,pickup,leave,back,arrive,
+ const event={waiting:true,uid:p.uid,name:p.name,age:ageOf(p,t),home:v.i,b:z.b,war:z.id,pt:u.pt,t,pickup,leave,back,arrive,
   path,bed,dead,family,friend:p.friend,house:p.house,attack:u.attack,j:u.j};
  (world.aid??=[]).push(event);
  z.line.loss[Number(u.attack)]++;
@@ -246,20 +246,29 @@ function casualty(z,u,t){
 }
 function serviceFor(v,e,t){
  const d=estates[v.i],nav=paths(d);
+ const adults=v.people.filter(p=>able(p)&&ageOf(p,t)>=18);
+ if(adults.length<2)return;
  v.burials=(v.burials||0)+1;
  e.grave=nav.snap(offset(d.shrine,-67+((v.burials-1)%3)*42,92));
  e.procession=footway(d,e.bed,e.grave);
  const family=v.people.filter(q=>e.family.includes(q.uid)&&able(q)&&ageOf(q,t)>=5);
  const attendees=family.length?family:v.people.filter(q=>able(q)&&ageOf(q,t)>=18).sort((a,b)=>Number(b.uid===e.friend)-Number(a.uid===e.friend));
  e.kin=!!family.length;
- e.mourners=attendees.slice(0,3).map((q,j)=>{
-  q.rescue='장례 참석';q.phase=0;q.job=9;q.path=[];
-  const to=nav.snap(offset(e.bed,32*j-32,36));
+ e.pall=attendees.slice(0,3).filter(p=>ageOf(p,t)>=18).slice(0,2).map(p=>p.uid);
+ const extras=adults.filter(p=>!e.pall.includes(p.uid)).slice(0,2-e.pall.length);
+ e.pall.push(...extras.map(q=>q.uid));
+ const group=attendees.slice(0,3);
+ const gather=(q,j)=>{
+  assignHand(v,q,'장례 참석');
+  const grip=e.pall.indexOf(q.uid);
+  const to=nav.snap(grip<0?offset(e.bed,32*j-32,36):offset(e.bed,grip?-33:33,0));
   const route=footway(d,[q.x,q.y],to);
   return {uid:q.uid,route,duration:Math.max(1,route.total/76),
-   walk:footway(d,to,nav.snap(offset(e.grave,34*j-34,37)))}
- });
- e.start=t;e.gather=t+Math.max(3,...e.mourners.map(a=>a.duration));
+   walk:footway(d,to,nav.snap(offset(e.grave,34*(j%3)-34,37+35*Math.floor(j/3))))}
+ };
+ e.mourners=group.map(gather);
+ e.porters=extras.map((q,k)=>gather(q,k+group.length));
+ e.start=t;e.gather=t+Math.max(3,...e.mourners.concat(e.porters).map(a=>a.duration+1.3));
  e.bury=e.gather+Math.max(4,e.procession.total/34);e.end=e.bury+8;
  atVillage(v.i,()=>add(e.name+'의 장례를 치른다.','추모'))
 }
@@ -283,6 +292,7 @@ function aidTick(){
  if(!world.aid?.length)return;
  world.aid=world.aid.filter(e=>{
   const v=V(e.home),p=e.dead?null:kin(v,e.uid);
+  handleTransport(e,v,t);
   if(p){
    p.rescue=t<e.pickup?'부상':t<e.arrive?'후송 중':e.walkHome?'회복 후 귀가':'치료 중';
    if(t>=e.leave||!e.attack)setFoot(p,aidSite(e,t))
@@ -296,24 +306,17 @@ function aidTick(){
     e.start=t;e.herbs=stock(v,5)>0;
     if(e.herbs)change(v,5,-1);
     e.recovered=t+(e.herbs?12:21);
-    const free=v.people.filter(q=>able(q)&&ageOf(q,t)>=18&&q.job!==8);
-    const healer=free.find(q=>e.family.includes(q.uid))||free[0];
-    if(healer){
-     e.helper=healer.uid;healer.rescue='부상자 돌보기';healer.phase=0;healer.job=9;healer.path=[];
-     e.approach=footway(estates[v.i],[healer.x,healer.y],offset(e.bed,27,-7));
-     e.nurseAt=t+e.approach.total/76;
-     e.recovered=Math.max(e.recovered,e.nurseAt+7)
-    }
    }
   }
-  for(const a of e.mourners||[]){
+  if(!e.dead)findNurse(v,e,t);
+  for(const a of (e.mourners||[]).concat(e.porters||[])){
    const q=kin(v,a.uid);
    if(!q)continue;
    setFoot(q,t<e.gather?tread(a.route,(t-e.start)/a.duration):tread(a.walk,(t-e.gather)/(e.bury-e.gather)));
    if(t>=e.end)releaseCrew(v,q)
   }
   const nurse=kin(v,e.helper);
-  if(nurse&&!e.walkHome)setFoot(nurse,tread(e.approach,(t-e.start)/(e.nurseAt-e.start||1)));
+  if(nurse&&!e.walkHome)setFoot(nurse,tread(e.approach,(t-(e.nurseStart??e.start))/(e.nurseAt-(e.nurseStart??e.start)||1)));
   if(!e.dead&&!e.walkHome&&t>=e.recovered&&!sealed(v)){
    if(nurse)releaseCrew(v,nurse);
    e.walkHome=footway(estates[v.i],e.bed,doorOf(v,p));

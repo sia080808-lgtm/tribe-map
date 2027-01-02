@@ -107,13 +107,16 @@ function restingFigure(e,t,bandage){
 function bearers(e,t,up,walk,coffin=false,turn=0){
  const angle=-turn*Math.PI/2;
  const sway=walk?sin((t-(coffin?e.gather:e.pickup))*10):0;
- const approach=coffin?0:1-smooth(.9,2.25,t-e.t);
- const carrier=side=>local((33+23*approach)*side*cos(angle),(30+20*approach)*side*sin(angle),.9,()=>{
-  c.globalAlpha*=1-approach;c.scale(-side,1);c.translate(0,8*(1-up));
-  for(const k of [-1,1])line([k*3,-12,k*(5+4*sway),-8*(1-up)],2.5);
-  c.rotate(.32*(1-up));civilian(e.home,side+2);
-  line([1,-21,7,-14,10,-13-4*(1-up)],2.2)
- });
+ const carrier=side=>{
+  const person=kin(V(e.home),coffin?e.pall?.[side===1?0:1]:e.crew?.find(m=>m.sign===side)?.uid);
+  if(!person)return;
+  local(33*side*cos(angle),30*side*sin(angle),.9,()=>{
+   c.scale(-side,1);c.translate(0,8*(1-up));
+   for(const k of [-1,1])line([k*3,-12,k*(5+4*sway),-8*(1-up)],2.5);
+   c.rotate(.32*(1-up));dressResident(person);
+   line([1,-21,7,-14,10,-13-4*(1-up)],2.2)
+  })
+ };
  carrier(1);
  local(0,-2-up*13-.33*Math.abs(sway),1,()=>{
   c.scale(1,1-.26*turn);c.rotate(angle);
@@ -140,12 +143,11 @@ function tender(e,t){
  const dip=.5+.5*sin(t*3.1),band=t-(e.nurseAt||e.start);
  path('M-23 1V7M21 1V7M-25 -1H25',2.25);
  restingFigure(e,t,band>2.1);
- if(band>=0){
+ if(band>=0&&e.helper&&kin(s,e.helper)){
   local(28,-1,1,()=>{
    c.scale(-1,1);line([-7,0,2,-8,10,-1],2.4);
    c.rotate(.17+.29*dip);
-   if(e.helper&&kin(s,e.helper))dressResident(kin(s,e.helper));
-   else civilian(e.home,2);
+   dressResident(kin(s,e.helper));
    line([1,-20,10,-15,18,-10+5*dip],2.3);
    path('M13 -13L21 -14L21 -8L14 -7Z',1.25,paper)
   })
@@ -193,20 +195,33 @@ function aftermath(d,layer,visible){
   }),{left:r.mounted?34:12,right:r.mounted?34:12})
  }
  for(const e of world.aid||[]){
+  const grips=[];
+  if(t<e.lift)for(const m of e.crew||[]){
+   const site=handSite(e,m,t),person=kin(V(e.home),m.uid);
+   if(site?.i!==chosen||!person)continue;
+   const [a,b,dir]=site.pt;
+   const [X,Y]=wallPose(d,a,b,13,13);
+   const join={event:e,amount:smooth(m.ready-.3,m.ready+.38,t),sign:m.sign};
+   grips.push(join);
+   onStreet(layer,person,X,Y,()=>indoorWalk(X,Y,dir,.92,t,t<m.ready,()=>{
+    dressResident(person);line([-5,-19,2,-13,12,-16],2.2)
+   }),{priority:-1,join})
+  }
   if(tendingIn(e,t)!==chosen)continue;
   const layout=aidLayout(e),[u,v]=aidSite(layout,t),age=t-e.t;
   const [X,Y,angle=0]=e.walkHome?wallPose(d,u,v,14,14):portalPose(d,u,v,51,51,40,8,true);
   const settle=!e.walkHome&&bedFits(d,[u,v])?1-smooth(0,30,dist([u,v],layout.bed)):0;
   const x=tween(X,u,settle),y=tween(Y,v,settle);
   const turn=angle*(1-settle);
+  for(const g of grips){g.dx=g.sign*33*cos(-turn*Math.PI/2);g.dy=g.sign*30*sin(-turn*Math.PI/2)}
   const span=e.walkHome?11:49-33*turn;
   onStreet(layer,e,x,y,()=>local(x,y,1,()=>{
    if(age<.8){
     const k=smooth(0,.8,age);
     c.rotate((e.attack?1:-1)*k*1.53);c.translate(0,-6*k);
     local(0,0,.9,()=>fieldSoldier(e.home,e.attack,t,e.j,false,false));
-   }else if(age<.9)restingFigure(e,t,false);
-   else if(t<e.arrive)bearers(e,t,smooth(2.25,3.55,age)*(1-smooth(e.arrive-.82,e.arrive,t)),t>=e.pickup,false,turn);
+   }else if(age<.9||e.waiting||t<e.lift)restingFigure(e,t,false);
+   else if(t<e.arrive)bearers(e,t,smooth(e.lift??e.pickup-1.2,e.pickup,t)*(1-smooth(e.arrive-.82,e.arrive,t)),t>=e.pickup,false,turn);
    else if(!e.dead){
     if(e.walkHome){
      const p=kin(s,e.uid);if(p)mournFigure(p,0,0,t,true,false)
@@ -221,11 +236,14 @@ function aftermath(d,layer,visible){
   if(chosen!==e.home)continue;
   const helper=kin(s,e.helper);
   if(helper&&t<e.nurseAt){
-   const [a,b]=tread(layout.approach,(t-e.start)/(e.nurseAt-e.start||1));
+   const [a,b]=tread(layout.approach,(t-(e.nurseStart??e.start))/(e.nurseAt-(e.nurseStart??e.start)||1));
    const [X,Y]=wallPose(d,a,b,14,14);
-   onStreet(layer,helper,X,Y,()=>mournFigure(helper,X,Y,t,true,false))
+   onStreet(layer,helper,X,Y,()=>mournFigure(helper,X,Y,t,true,false),{
+    join:{event:e,amount:smooth(Math.max(e.nurseStart??e.start,e.nurseAt-.65),e.nurseAt,t),dx:28,dy:-1}
+   })
   }
-  for(const m of e.mourners||[]){
+  for(const m of (e.mourners||[]).concat(e.porters||[])){
+   if(e.pall?.includes(m.uid)&&t>=e.gather-1.3&&t<e.bury+1.4)continue;
    const p=kin(s,m.uid);if(!p)continue;
    onStreet(layer,p,p.x,p.y,()=>mournFigure(p,p.x,p.y,t,t<e.start+m.duration||t>e.gather&&t<e.bury,t>e.bury))
   }
@@ -240,9 +258,14 @@ function careLabel(e,t){
 }
 function careText(e,t){
  const prefix=e.name+' · ';
+ if(e.waiting)return prefix+'구조대가 접근할 길과 일손을 기다려요.';
+ if(t<e.lift)return prefix+'이웃 두 명이 들것을 들고 와요.';
  if(t<e.pickup)return prefix+(e.dead?'전사했어요.':'다쳐서 쓰러졌어요.');
+ if(e.crew&&!e.dead&&t<e.arrive)return prefix+e.crew.map(m=>kin(V(e.home),m.uid)?.name).join(' · ')+' 후송 중';
  if(t<e.arrive)return prefix+(e.dead?'마지막 길을 함께해요.':'들것으로 옮기고 있어요.');
  if(e.dead)return prefix+(!e.start?'장례를 기다려요.':(e.kin?'가족':'이웃')+(t<e.bury?'이 모였어요.':'이 마지막 인사를 해요.'));
+ if(!e.walkHome&&!e.helper)return prefix+'간병할 사람이 올 때까지 쉬고 있어요.';
+ if(t<e.nurseAt)return prefix+(kin(V(e.home),e.helper)?.name||'이웃')+' · 간병하러 오는 중';
  return prefix+(e.walkHome?'나아서 집에 돌아가요.':e.herbs?'약초를 바르고 붕대를 감아요.':'상처를 씻고 붕대를 감아요.')
 }
 function nearbyCare(t=clock()+acc){

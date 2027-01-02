@@ -38,7 +38,7 @@ function civilMotion(p,k,t,moving,load=false){
   }else{
    const x=13+beat*4;
    line([-6,-19,3,-13,x,-16],2.2);
-   if(k==='fraud'||k==='loan'||k==='shop'||k==='pay'){
+   if(k==='tab'||k==='fraud'||k==='loan'||k==='shop'||k==='pay'){
     local(x,-17,1,()=>{c.rotate(beat*.18);path('M-5 -10H6V1H-5ZM-3 -7H4M-3 -4H2',1.35,paper)})
    }
    for(let j=0;j<3;j++){dot(x+4+j*2,-12+j*2-a*2,2.35);dot(x+4+j*2,-12+j*2-a*2,1.38,'#deb05e')}
@@ -59,7 +59,14 @@ function commonsArt(layer,t){
  }
  for(const p of s.people){
   const a=p.errand;if(!a||atAlehouse(p,t))continue;
+  if(a.guideFor&&kin(s,a.guideFor)?.errand?.guide===p.uid)continue;
   const q=townPose(estate(),interpolate(p));
+  if(a.kind==='peace'){
+   onStreet(layer,p,q.x,q.y,()=>keepGuard(q.x,q.y,p.dir||1,t,armsOf(chosen),t<a.at,1));continue
+  }
+  if(a.back&&a.cups>=2){
+   onStreet(layer,p,q.x,q.y,()=>tipsyWalk(q,a,t),{left:a.guide&&q.dir>0?34:17,right:a.guide&&q.dir<0?34:17});continue
+  }
   onStreet(layer,p,q.x,q.y,()=>civilMotion(q,a.kind,t,t<a.at,a.back&&['dock','alms'].includes(a.kind)),{left:q.dir<0?26:12,right:q.dir>0?26:12})
  }
 }
@@ -107,12 +114,81 @@ function commonsPage(v){
   const p=kin(v,a.owner);
   out+='<h3>에일집 · '+esc(p?.name||'주인 교체 중')+'</h3>'+row(homeName(a.key),a.mugs+'잔 남음　›','room'+a.key)+
    row('양조 '+a.batches+'회 · 재료비 '+a.cost,'매출 '+a.sales+' · 납세 '+a.tax+'닢')+
-   '<small>한 번 빚을 때 곡식 2와 땔감 1을 사고 여섯 잔을 만들어요. 네 잔 팔 때마다 한 닢을 납부해요. 흉년과 포위 중에는 쉬어요.</small>'
+   '<small>한 번 빚을 때 곡식 2와 땔감 1을 사고 여섯 잔을 만들어요. 흉년과 포위 중에는 쉬어요.</small>'+pubLedger(v)
  }else out+='<small>주민 14명 이상인 마을에 장터가 서고 곡식과 땔감이 넉넉하면 민가에 에일집이 열려요.</small>';
  if(v.alarm||v.lastSiege)out+=warLedger(v.alarm||v.lastSiege);
  out+='<h3>주민의 살림 · 이름을 눌러 따라가기</h3>';
  for(const p of [...v.people].sort((a,b)=>Number(!!(b.errand||b.flight?.duty))-Number(!!(a.errand||a.flight?.duty)))){
-  out+=row(esc(p.name)+' · '+(ageOf(p)<18?'아이':wayOfLife(p)),esc(duty(p))+' · '+p.coins+'닢　›',atAlehouse(p,v.t)?'room'+v.ale.key:'trail'+p.id)+debtLine(p)
+  out+=row(esc(p.name)+' · '+(ageOf(p)<18?'아이':wayOfLife(p)),esc(duty(p))+' · '+p.coins+'닢　›',atAlehouse(p,v.t)?'room'+v.ale.key:'trail'+p.id)+debtLine(p)+tabRow(p)
  }
  return out
+}
+
+function tipsyWalk(p,a,t){
+ const guide=a.guide&&kin(s,a.guide),dir=p.dir||1;
+ const sit=a.sit?smooth(0,.42,t-a.sit)*(1-smooth(a.rest-.55,a.rest,t-a.sit)):0;
+ const phase=(t-a.start)*7.5;
+ local(p.x,p.y,1,()=>{
+  c.scale(dir,1);
+  const sway=sin(phase*.5)*(guide?.1:a.cups>=3?.3:.145)*(1-sit);
+  if(guide)indoorWalk(-19,-1,1,1,t,true,()=>{
+   dressResident(guide,true);line([-6,-17,3,-21,20,-16,25,-18],2.35)
+  });
+  for(const sign of [-1,1]){
+   const step=sign*sin(phase)*(1-sit),x=sign*5+step*5+sit*11,y=-3*Math.max(0,step);
+   line([sign*3,-9+sit*6,x-sign*2,-5-sit*4,x,y,x+4,y],2.1)
+  }
+  c.translate(-sit*4,sit*8-1.3*Math.abs(sin(phase))*(1-sit));c.rotate(sway+sit*.29);
+  dressResident(p,true);
+  if(guide)line([2,-18,-8,-23,-19,-19,-24,-22],2.4);
+  else line([-6,-19,-11,-15,-19+sit*6,-18+sway*13+sit*9],2.2);
+  line([5,-18,13,-14,16-sit*7,-18-sway*13-sit*9],2.1);
+  if(a.cups>=3){
+   for(const k of [-1,1])line([k*3,-42+sin(phase),k*8,-44+sin(phase)],1.35,verm)
+  }
+ })
+}
+function quarrelPose(p,role,t,f){
+ const side=role===1?1:-1,u=t-f.start,thrust=Math.max(0,sin(7*u+role*3.14)),push=smooth(1,1.5,u)*(1-smooth(3.5,4.1,u));
+ const step=thrust*push;
+ local(218+side*(-24+step*6),hearthFloor,1.04,()=>{
+  c.scale(side,1);
+  line([-4,-10,-9-step*3,0,-5,0,4,-9,8,0,13,0],2.3);
+  c.rotate(.08+.22*step-.12*push);
+  dressResident(p,true);
+  line([-5,-18,4,-15,10,-21,14,-21],2.2);
+  const fist=u<1.1&&role===1?-22-10*Math.abs(sin(6*u)):-20-step*2;
+  line([5,-19,12,-15-step*7,15+step*14,fist],2.25);
+  dot(15+step*14,fist,2.35);
+  if(u<1.35||step>.84)path('M9 -32L15 -37M12 -28L21 -29M11 -24L17 -21',1.8,'',verm)
+ })
+}
+function pubStatus(f,t){
+ const b=s.ale;if(!b||f.key!==b.key)return '';
+ if(b.fight){
+  const g=kin(s,b.fight.guard);
+  return t-b.fight.start<1.1?'탁자를 치며 시비를 걸어요.':g?'다툼이 커져 경비가 출동했어요.':'주변 사람들이 싸움을 말려요.'
+ }
+ const guests=f.people.filter(q=>q.visit&&q.p.errand.kind==='ale').map(q=>q.p);
+ const focus=guests.find(q=>q.errand.refused)||guests.find(q=>q.errand.cups>=3)||guests.find(q=>q.errand.toast)||guests.find(q=>q.errand.cups>=2);
+ if(!focus)return '';
+ const a=focus.errand;
+ return focus.name+' · '+(a.refused?'주인이 외상을 거절했어요.':a.cups>=3?'잔을 놓고 몸을 가누기 어려워해요.':a.toast||'두 잔째, 술기운이 올라요.')
+}
+function tabRow(p){
+ const d=p.tab;
+ let line=d?row(esc(d.name)+' · 외상 '+d.sum+'닢',d.late?'독촉 '+d.late+'회 · 출입 금지':Math.max(0,Math.ceil((d.due-s.t)/8))+'개월 뒤 정산'):'';
+ if(p.barred>s.t)line+=row('에일집 출입 금지',Math.ceil((p.barred-s.t)/8)+'개월 남음');
+ if(p.headache>s.t)line+=row('과음',p.sleepIn>s.t?'휴식 필요':'숙취 · 일손이 느려짐');
+ return line
+}
+function pubLedger(v){
+ const b=v.ale;
+ const owed=world.v.flatMap(w=>w.people).filter(q=>q.tab?.from===b.owner).reduce((n,q)=>n+q.tab.sum,0);
+ let html=row('판매 '+(b.served??b.sales)+' · 외상 '+owed+'닢','다툼 '+(b.fights||0)+'회');
+ html+='<h3>영업 방침 · '+tapLaws[tapPolicy(v)]+'</h3>';
+ for(const [k,title] of Object.entries(tapLaws))html+=row(title,(b.rule||'auto')===k?'선택됨':'변경　›','tap-'+k);
+ html+='<small>보통은 네 닢, 주세를 올리면 두 닢을 받을 때마다 한 닢을 납부해요. 외상은 돈을 받은 뒤에 계산해요.</small>';
+ if(b.news?.length)html+='<h3>에일집 소식</h3>'+b.news.slice(0,4).map(m=>'<p>'+esc(m)+'</p>').join('');
+ return html
 }

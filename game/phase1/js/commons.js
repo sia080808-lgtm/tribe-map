@@ -3,7 +3,7 @@
 const saltBerths=[[1220,350,1355],[1254,438,1375],[1120,596,1275]];
 const landing=[saltBerths[0][0],saltBerths[0][1]];
 const poorLaws={auto:'영주에게 맡김',alms:'곡물 구휼',works:'품삯을 주는 공사',patrol:'순찰 강화'};
-const civilLabels={brew:'에일 빚기',host:'에일 따르기',ale:'에일집에 들르기',dock:'부두 하역',rest:'빈둥거리기',leisure:'장터 나들이',shop:'좌판 장사',loan:'생활비 빌리기',pay:'빚 갚기',pledge:'살림 도구 팔기',alms:'구호 곡식 받기',works:'길 보수',patrol:'야경 순찰',care:'이웃 돌봄',sick:'몸조리'};
+const civilLabels={peace:'에일집 난동 제지',tab:'밀린 술값 정산',brew:'에일 빚기',host:'에일 따르기',ale:'에일집에 들르기',dock:'부두 하역',rest:'빈둥거리기',leisure:'장터 나들이',shop:'좌판 장사',loan:'생활비 빌리기',pay:'빚 갚기',pledge:'살림 도구 팔기',alms:'구호 곡식 받기',works:'길 보수',patrol:'야경 순찰',care:'이웃 돌봄',sick:'몸조리'};
 function wayOfLife(p){
  if(p.trait===5&&p.charm%3===0)return '한량';
  return ['이웃 돌봄','자경 활동','씀씀이가 큼','부지런함','장사에 열심','느긋한 일꾼'][p.trait]
@@ -36,6 +36,7 @@ function localCredit(v,p){
 function settleErrand(v,p,a){
  const b=commonFund(v),t=v.t,k=a.kind;
  const record=txt=>noteLife(p,txt,t);
+ if(k==='tab')settleTab(v,p);
  if(k==='loan'&&!p.debt){
   const lender=v.people.filter(q=>q!==p&&ageOf(q,t)>=18&&!q.debt&&!q.custody&&q.coins>=6).sort((a,b)=>b.coins-a.coins)[0];
   if(!lender&&v.gold<5)return;
@@ -73,7 +74,7 @@ function settleErrand(v,p,a){
 function sendErrand(v,p,kind,other){
  const d=estates[v.i],t=v.t,market=working(v,'market')?offset(d.market,0,26):d.square;
  const ale=['brew','ale','host'].includes(kind);
- const target=ale?doorOf(v,kin(v,v.ale.owner)):{dock:landing,alms:offset(working(v,'barn')?d.barn:d.hall,0,27),
+ const target=kind==='tab'?(v.i===p.tab.town&&v.ale?.owner===p.tab.from?doorOf(v,kin(v,v.ale.owner)):market):ale||kind==='peace'?doorOf(v,kin(v,v.ale.owner)):{dock:landing,alms:offset(working(v,'barn')?d.barn:d.hall,0,27),
   works:offset(d.square,39,11),rest:offset(d.square,-56,22),patrol:front(d,-39),
   care:other&&doorOf(v,other),sick:doorOf(v,p)}[kind]||market;
  const route=footway(d,[p.x,p.y],target);
@@ -90,6 +91,7 @@ function errandsStep(v,p){
  const a=p.errand,t=v.t;
  if(sealed(v)||v.raid||v.rising||v.occupation||v.build?.yard){endErrand(v,p);return}
  setFoot(p,tread(a.route,(t-a.start)/(a.at-a.start)));
+ if(a.ale&&a.back)return pubReturn(v,p,a);
  if(a.ale)return aleStep(v,p,a);
  if(t<a.end)return;
  if(!a.back&&['dock','alms','patrol'].includes(a.kind)){
@@ -102,6 +104,7 @@ function errandsStep(v,p){
 }
 function commonsTick(v){
  const t=v.t;
+ settleFight(v);
  for(const p of v.people)if(p.errand)errandsStep(v,p);
  aleTick(v);
  if(t%4||v.alarm||v.raid||v.risk||v.rising||v.occupation||v.incident||v.build?.yard||v.feud||v.ritual>t||ruins.has(v))return;
@@ -114,6 +117,8 @@ function commonsTick(v){
  if(policy==='patrol'&&v.gold>=3&&!(b.watch>t)&&free('patrol')&&(night||v.order<50))
   return sendErrand(v,idle.find(p=>p.trait===1)||q,'patrol');
  if(night)return;
+ const tab=idle.find(p=>p.tab?.due<=t);
+ if(tab)return sendErrand(v,tab,'tab');
  const due=idle.find(p=>p.debt?.due<=t);
  if(due)return sendErrand(v,due,due.coins<due.debt.sum&&!due.soldTool?'pledge':'pay');
  if(poor&&policy==='alms'&&v.food>0&&!(poor.fedUntil>t)&&free('alms'))return sendErrand(v,poor,'alms');
@@ -152,7 +157,7 @@ function aleTick(v){
   noteLife(p,'집 앞에 가지를 내걸고 에일을 팔기 시작했다.',t);
   minute(v.i,'장사',p.name+'의 집에서 에일을 빚기 시작했다.',-1,true)
  }
- const a=v.ale;if(!a||!working(v,a.key)||v.hunger||v.food<=count(v)||v.build?.key===a.key)return;
+ const a=v.ale;if(!a||a.fight||tapPolicy(v)==='shut'||!working(v,a.key)||v.hunger||v.food<=count(v)||v.build?.key===a.key)return;
  const owner=kin(v,a.owner),ready=p=>able(p)&&!postOf(p)&&![4,8,10].includes(p.job)&&!p.outwork?.cargo&&p.phase!==2;
  if(h>=5&&h<=11&&a.mugs<3&&owner.coins>=1&&v.wood>1&&v.food>count(v)*2&&ready(owner)&&a.brewDay!==day){
   if(sendErrand(v,owner,'brew'))a.brewDay=day
@@ -160,19 +165,21 @@ function aleTick(v){
  if(h>=14&&h<=19&&a.mugs&&a.openDay!==day&&ready(owner)){
   if(sendErrand(v,owner,'host'))a.openDay=day
  }
- if(h>=16&&h<23&&owner.errand?.kind==='host'&&a.mugs){
+ if(h>=16&&h<(tapPolicy(v)==='early'?19:23)&&owner.errand?.kind==='host'&&a.mugs){
   const guests=v.people.filter(p=>p.errand?.kind==='ale'&&!p.errand.back);
   if(guests.length>=Math.min(3,a.mugs))return;
-  const q=v.people.filter(p=>ready(p)&&p!==owner&&ageOf(p,t)>=18&&p.coins>=1&&p.aleDay!==day&&dist([p.x,p.y],doorOf(v,owner))<485)
-   .sort((a,b)=>Number(b.trait===2)-Number(a.trait===2)||(a.aleDay??-1)-(b.aleDay??-1))[0];
+  const q=v.people.filter(p=>ready(p)&&p!==owner&&ageOf(p,t)>=18&&!(p.barred>t)&&!p.tab?.late&&!(p.tab?.due<=t)&&p.aleDay!==day&&dist([p.x,p.y],doorOf(v,owner))<485)
+   .sort((a,b)=>((a.aleDay??-2)-(a.trait===2||wayOfLife(a)==='한량'?2:0))-((b.aleDay??-2)-(b.trait===2||wayOfLife(b)==='한량'?2:0)))[0];
   if(q&&sendErrand(v,q,'ale'))q.aleDay=day
  }
 }
 function aleStep(v,p,a){
  const b=v.ale,owner=b&&kin(v,b.owner);
  if(!owner||!working(v,b.key)||v.build?.key===b.key||v.hunger||v.food<=count(v))return endErrand(v,p);
- if(a.back){if(v.t>=a.at)endErrand(v,p);return}
+ if(b.fight&&[b.fight.first,b.fight.second,b.owner].includes(p.uid))return;
+ const law=tapPolicy(v),closed=law==='shut'||law==='early'&&dayTime(v.t)>=22;
  if(v.t<a.at)return;
+ if(a.kind==='brew'&&law==='shut')return endErrand(v,p);
  if(a.kind==='brew'&&v.t>=a.end){
   if(v.food>count(v)*2&&v.wood>1&&p.coins){
    v.food-=2;v.wood--;p.coins--;v.gold++;b.cost++;b.batches++;b.mugs+=6
@@ -181,15 +188,9 @@ function aleStep(v,p,a){
  }
  if(a.kind==='ale'){
   const open=atAlehouse(owner,v.t)&&owner.errand.kind==='host';
-  if(!a.paid&&open&&b.mugs&&p.coins){
-   a.paid=true;p.coins--;owner.coins++;b.mugs--;b.sales++;
-   if(b.sales%4===0){owner.coins--;v.gold++;b.tax++}
-   const other=v.people.find(q=>q!==p&&atAlehouse(q,v.t)&&q.errand.paid);
-   if(other){p.friend=other.uid;other.friend=p.uid;calm(v,1)}
+  if(open&&!closed&&!b.fight&&b.mugs&&(!a.paid&&!a.refused||a.next&&a.next<=v.t)){
+   a.next=null;pourAle(v,p,a,owner)
   }
-  if(v.t>=a.end||!open&&owner.errand?.kind!=='host'){
-   a.route=footway(estates[v.i],[p.x,p.y],doorOf(v,p));a.back=true;a.start=v.t;
-   a.at=v.t+Math.max(.4,a.route.total/73);p.rescue='에일집에서 귀가'
-  }
- }else if(a.kind==='host'&&v.t>=a.end)endErrand(v,p)
+  if(!b.fight&&(closed||v.t>=a.end||!open&&owner.errand?.kind!=='host'||!b.mugs&&!a.paid))aleWalkHome(v,p,a)
+ }else if(a.kind==='host'&&(closed||v.t>=a.end))endErrand(v,p)
 }

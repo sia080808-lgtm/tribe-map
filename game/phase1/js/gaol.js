@@ -49,6 +49,12 @@ function gaolVerdict(v,e,proved,overrule){
   if(q){q.coins-=paid;v.gold+=paid;q.renown=Math.max(0,q.renown-3)}
   e.outcome=(paid?'배상 '+paid+'닢':'이웃 보증')+' · 근신 후 귀가';e.release=t+6
  }
+ if(proved&&e.bailiff&&!overrule){
+  const q=kin(v,e.uid),fine=Math.min(q?.coins||0,2);
+  if(q){q.coins-=fine;v.gold+=fine;q.renown=Math.max(0,q.renown-3)}
+  e.fine=fine;e.release=t+(fine===2?3:8);
+  e.outcome=fine===2?'난동 벌금 2닢 · 귀가':'벌금 '+fine+'닢 · 단기 구금'
+ }
  if(theft)theft.outcome=e.outcome;
  gaolEntry(v,e,'판결',e.outcome);
  const p=local&&kin(v,e.uid);
@@ -95,6 +101,13 @@ function gaolTick(v){
     e.done=true
    }
    continue
+  }
+  if(e.bailiff&&!e.escorted){
+   const guard=kin(v,e.bailiff);
+   if(now>=e.inside){
+    e.escorted=true;
+    if(guard){setFoot(guard,tread(e.path,1));releaseCrew(v,guard)}
+   }else if(guard&&e.path)setFoot(guard,tread(e.path,(now-e.start)/(e.inside-e.start)-37/Math.max(1,e.path.total)))
   }
   if(e.path&&now>=e.inside){
    if(p)setFoot(p,tread(e.path,1));

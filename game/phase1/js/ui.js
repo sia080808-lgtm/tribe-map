@@ -20,7 +20,7 @@ function date(t){
 const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 function notice(x){flash=x;flashUntil=performance.now()+3200;hud()}
 function hide(){readingPane('');director.last=performance.now();panelName='';$('pane').hidden=true;focus=-1;save();hud();render()}
-function duty(p){if(packingSalt(p))return '소금 창고 · 포대에 담기';if(p.rescue)return p.rescue;if(p.job===4)return workInk.duty(p);if(p.outwork&&p.job===p.outwork.job)return workInk.duty(p);if(postOf(p))return atPost(p)?jobs[p.job]:'출근 중';if(inChapel(p))return '예배 중';if(p.job===7&&p.phase===0)return '예배당 가는 길';if(s.damage?.[p.house]&&p.job===15)return returned(p)?sleeping(p)?'취침 중':'피난 중':'대피 중';return indoors(s,p)?roomDuty(s,p,s.t):p.job===8&&darkAt(clock())?'야간 순찰':jobs[p.job]}
+function duty(p){if(!p.rescue&&p.headache>s.t&&p.job<=3)return '숙취 · '+jobs[p.job];if(packingSalt(p))return '소금 창고 · 포대에 담기';if(p.rescue)return p.rescue;if(p.job===4)return workInk.duty(p);if(p.outwork&&p.job===p.outwork.job)return workInk.duty(p);if(postOf(p))return atPost(p)?jobs[p.job]:'출근 중';if(inChapel(p))return '예배 중';if(p.job===7&&p.phase===0)return '예배당 가는 길';if(s.damage?.[p.house]&&p.job===15)return returned(p)?sleeping(p)?'취침 중':'피난 중':'대피 중';return indoors(s,p)?roomDuty(s,p,s.t):p.job===8&&darkAt(clock())?'야간 순찰':jobs[p.job]}
 function hud(){
  lightHUD();
  $('doors').hidden=!!view;
@@ -142,7 +142,12 @@ function openPane(k,extra=''){
  const wounds=(world.aid||[]).filter(e=>e.home===chosen);
  if(wounds.length||s.fallen){
   t+=row('다친 주민 '+wounds.filter(e=>!e.dead).length+'명','전사한 주민 '+(s.fallen||0)+'명');
-  for(const e of wounds)t+=row(esc(e.name),careLabel(e,clock())+'　›','care'+e.war+'/'+e.uid)
+  for(const e of wounds){
+   t+=row(esc(e.name),careLabel(e,clock())+'　›','care'+e.war+'/'+e.uid);
+   const crew=e.delivered?[]:(e.crew||[]).map(m=>kin(s,m.uid)?.name).filter(Boolean);
+   if(crew.length)t+='<small>운반 · '+esc(crew.join(' · '))+'</small>';
+   if(e.helper&&!e.walkHome)t+='<small>간병 · '+esc(kin(s,e.helper)?.name||'')+'</small>'
+  }
  }
  t+=row('생산과 목장','작업 · 말 따라보기　›','husbandry');
  t+=row('집과 살림',s.relief?'피난처와 수리비　›':'잠자리와 공사비　›','roomhousing');
@@ -223,6 +228,9 @@ function tap(x,y){
  focus=-1;zoom=1;bound();hud()
 }
 function command(k){
+ if(k.startsWith('tap-')&&s.ale&&Object.hasOwn(tapLaws,k.slice(4))){
+  s.ale.rule=k.slice(4);save();return openPane('commons')
+ }
  if(k.startsWith('poor-')&&Object.hasOwn(poorLaws,k.slice(5))){
   commonFund(s).policy=k.slice(5);save();return openPane('commons')
  }

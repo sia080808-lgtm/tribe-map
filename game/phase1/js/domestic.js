@@ -12,6 +12,7 @@ function homeAct(v,p,t){
   if(ageOf(p,t)<5)return hour>=30&&hour<36?'sleep':'play';
   return 'rest'
  }
+ if(p.sleepIn>t&&t-(p.homeSince??0)>.85)return 'sleep';
  if(hour>=riseFrom(p))return 'rise';
  if(hour>=bed)return 'sleep';
  if(hour>=bed-1.42)return 'bed';
@@ -127,7 +128,7 @@ function roomLife(key,t){
  const voice=awake.length>=2&&awake.some(a=>a.act==='talk')?awake[Math.floor(t/2.15)%awake.length]:null;
  const f={key,seats,group,people,awake,voice,asleep:people.length>0&&people.every(a=>a.act==='sleep')};
  if(key==='hall')f.court=councilScene(t);
- f.line=people.some(a=>a.visit)?(people.some(a=>a.visit&&a.p.errand.kind==='brew')?'곡물을 저어 에일을 빚어요.':'에일집 · 이웃들과 하루 이야기를 나눠요.'):f.court?.line||familyLine(f,t);
+ f.line=pubStatus(f,t)||(people.some(a=>a.visit)?(people.some(a=>a.visit&&a.p.errand.kind==='brew')?'곡물을 저어 에일을 빚어요.':'에일집 · 이웃들과 하루 이야기를 나눠요.'):f.court?.line||familyLine(f,t));
  return f
 }
 function handTalk(t){
@@ -190,6 +191,8 @@ function atSupper(a,t,x,y,z,side,speaker){
   dressResident(p,true);
   if(a.visit&&p.errand.kind==='ale'){
    const q=.5+.5*sin(3*t+p.id);
+   if(!p.errand.paid){handTalk(t);return}
+   if(p.errand.cups>=2)c.rotate(.11*sin(3*t+p.id));
    line([3,-17,9,-11,17-q*6,-11-q*10],2.2);aleCup(17-q*6,-9-q*11,t,q)
   }else if(a.visit&&p.errand.kind==='host'){
    const q=.5+.5*sin(3*t);line([3,-17,9,-15,16,-19],2.2);
@@ -302,6 +305,7 @@ function drawHousehold(f,t){
  const places=f.home?.loft?Math.max(f.group.length,beds(s,f.key)):n;
  const layout=homeLayout(n,places),{large,seat,span}=layout,z=large?Math.min(.8,6.5/n):1.13;
  const bed=layout.bed,flat=!f.home.loft,door=flat?305:315;
+ const fight=s.ale?.key===f.key&&s.ale.fight;
  const face=a=>{
   if(f.awake.length<2)return seat(a.seat??a.slot)<218?1:-1;
   const other=f.voice&&a!==f.voice?f.voice:f.awake[f.awake.indexOf(a)+1]||f.awake[f.awake.length-2];
@@ -317,7 +321,17 @@ function drawHousehold(f,t){
  }
  for(const a of people){
   const {p,slot:i,act}=a,x=seat(a.seat??i);
-  if(atTable(act))atSupper(a,t,x,hearthFloor,z,face(a),f.voice===a);
+  if(fight&&a.visit){
+   if([fight.first,fight.second].includes(p.uid))quarrelPose(p,p.uid===fight.first?1:2,t,fight);
+   else{
+    const side=p.uid===s.ale.owner?1:-1;
+    const step=smooth(1.1,2.8,t-fight.start);
+    indoorWalk(218-side*(88-39*step),hearthFloor,.95*side,.92,t,step>0&&step<1,()=>{
+     dressResident(p);line([-4,-19,8,-14,21,-22+sin(t*9)*3,23,-25],2.3);
+     line([6,-19,14,-15,20,-16],2)
+    })
+   }
+  }else if(atTable(act))atSupper(a,t,x,hearthFloor,z,face(a),f.voice===a);
   else if(act==='play'){
    const ball=sin(t*2.2+p.id);
    const playX=flat?seat(i):109;
@@ -336,7 +350,8 @@ function drawHousehold(f,t){
  const fold=people.some(a=>a.visit)?0:flat?hallFold(t,f):0;
  const tableScale=large?Math.max(.62,z):1;
  c.save();c.translate(0,hearthFloor*(1-tableScale));c.scale(1,tableScale);
- if(!people.some(a=>a.visit&&a.p.errand.kind==='brew'))diningTable(218,hearthFloor,span,fold);
+ if(fight&&t-fight.start<1.2)diningTable(218,hearthFloor,90);
+ if(!fight&&!people.some(a=>a.visit&&a.p.errand.kind==='brew'))diningTable(218,hearthFloor,span,fold);
  c.restore();
  if(flat){
   if(!people.length&&!fold){
@@ -462,7 +477,7 @@ function updateRoomList(el,life,t){
  const l=leader(chosen);
  const info=life.key==='housing'?aidList():'';
  const domestic=dwellingKey(life.key)?houseDetails(s,life.key):'';
- const signature=[s.ale?.key,s.ale?.mugs,domestic,info,fortLevel(s),!!s.occupation,s.alarm?.chapel,...refugeGuests(s,life.key).map(p=>'refuge'+p.uid),s.relief?.stamp,s.relief?.vote.t,s.b.wall,s.damage?.[life.key]?.out,s.damage?.[life.key]?.paid,life.demo,life.worker?.house,s.styles.wave,s.lodging,s.abandoned[life.key],!!s.damage?.[life.key],...life.group.map(p=>p.uid+'/'+p.id+'/'+ageOf(p)),holder(chosen),l.gen,l.seat,Math.floor(l.age),Math.floor(l.heir?.age)].join('|');
+ const signature=[s.ale?.key,s.ale?.mugs,s.ale?.fight?.first,...(life.people||[]).filter(a=>a.visit).map(a=>a.p.uid+'-'+a.p.errand.refused),domestic,info,fortLevel(s),!!s.occupation,s.alarm?.chapel,...refugeGuests(s,life.key).map(p=>'refuge'+p.uid),s.relief?.stamp,s.relief?.vote.t,s.b.wall,s.damage?.[life.key]?.out,s.damage?.[life.key]?.paid,life.demo,life.worker?.house,s.styles.wave,s.lodging,s.abandoned[life.key],!!s.damage?.[life.key],...life.group.map(p=>p.uid+'/'+p.id+'/'+ageOf(p)),holder(chosen),l.gen,l.seat,Math.floor(l.age),Math.floor(l.heir?.age)].join('|');
  if(el.members!==signature){
   // Do not replace an active touch target just as a birth or departure occurs.
   if(director.held.size&&el.members)return;

@@ -125,6 +125,7 @@ function bedFits(d,pt){
 // layout owns the complete trip to/from a physical bed, including old saves.
 const wardLayout=new WeakMap();
 function aidLayout(e){
+ if(e.sent!=null)return e;
  const d=estates[e.home];
  let v=wardLayout.get(e);
  if(!v){

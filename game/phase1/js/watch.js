@@ -55,7 +55,7 @@ function riseFrom(p){
 function sleeping(p){
  if(!returned(p))return false;
  const {bed,hour}=restTime(p,V(p.home).t);
- return hour>=bed&&hour<riseFrom(p)
+ return p.sleepIn>V(p.home).t||hour>=bed&&hour<riseFrom(p)
 }
 function doorOf(v,p){
  const d=estates[v.i],k=staying(v,p);
@@ -88,6 +88,7 @@ function watchTick(p,a){
  if(p.outwork?.kind==='mason'&&p.outwork.cargo)return false;
  if(p.outwork&&p.job===p.outwork.job&&p.phase>0)return false;
  if(p.job===15){
+  if(p.sleepIn>s.t&&!s.raid&&!s.damage?.[p.house])return returned(p);
   if(s.damage?.[p.house]&&!s.damage[p.house].out)return returned(p);
   if(s.raid||s.raidAt-s.t<6||a<19||a>=wakeAt(p)){assign(p);return true}
   return returned(p)

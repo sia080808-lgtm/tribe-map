@@ -22,7 +22,13 @@ function roomRoster(key,life){
  let right=guestRows(key);
  if(s.damage?.[key])return right;
  if(dwellingKey(key)&&!s.abandoned[key])right+=houseDetails(s,key);
- if(s.ale?.key===key)right+=row('에일집 · '+s.ale.mugs+'잔','매출과 세금　›','commons');
+ if(s.ale?.key===key){
+  right+=row('에일집 · '+s.ale.mugs+'잔','장부와 영업 방침　›','commons');
+  for(const q of life.people.filter(a=>a.visit&&a.p.errand.kind==='ale')){
+   const p=q.p,a=p.errand;
+   right+=row(esc(p.name)+' · '+(a.cups||0)+'잔',a.refused?'외상 거절':a.toast||esc(duty(p)),'bio'+p.id)
+  }
+ }
  if(hall){
   right+=row(gaolName(s),'<span id="gaolCount"></span>','roomgaol')+row('성곽 '+fortLevel(s)+'단계',fortNames[fortLevel(s)])+'<h3>성 안의 하루</h3>'+row('성주와 관리','<span id="hostDuty"></span>')+row('경비','<span id="guardDuty"></span>')+
    '<h3>평의회 · <span id="agenda"></span></h3>'+row('세 모임이 아홉 표를 나눠 가져요.','기록　›','rule'+chosen)+'<h3>'+(present?'이 성의 주인':'이곳을 다스리는 가문')+'</h3>'+
@@ -73,7 +79,7 @@ function personalPage(p){
  const relations=kinRow('가까운 친구',p.friend)+kinRow('마음에 둔 사람',p.crush)+kinRow('같은 사람을 좋아해요',p.rival)+
   s.people.filter(q=>q.crush===p.uid&&p.crush!==q.uid).map(q=>kinRow('나를 좋아해요',q.uid)).join('');
  let right=(staying(s,p)!==p.house?row('오늘 잘 곳',placeName(staying(s,p))+'　›','room'+staying(s,p)):'')+'<h3>가족</h3>'+(family||'<small>아직 마을에 가족이 없어요.</small>')+(relations?'<h3>마음이 가는 이웃</h3>'+relations:'');
- if(age>=18)right+=row('생활 방식',wayOfLife(p)+(p.stall?' · 좌판 주인':'')+(p.soldTool?' · 연장 없음':''))+debtLine(p);
+ if(age>=18)right+=row('생활 방식',wayOfLife(p)+(p.stall?' · 좌판 주인':'')+(p.soldTool?' · 연장 없음':'')+(hotHead(p)?' · 다혈질':''))+debtLine(p)+tabRow(p);
  right+='<h3>살아온 이야기</h3>'+p.memories.map(([y,line])=>'<p><small>'+y+'년　</small>'+esc(line)+'</p>').join('')+row('이웃 만나기','주민 명부　›','folks');
  return [esc(p.name),bookSpread(left,right)]
 }

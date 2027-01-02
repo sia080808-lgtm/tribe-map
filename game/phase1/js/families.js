@@ -79,8 +79,8 @@ function related(a,b){
 }
 function receiveResident(v,p,infant,migrant){
  if(migrant){
-  for(const k of ['uid','noble','sex','name','birth','child','lifespan','trait','charm','taste','coins','renown','parents','ancestors','generation','memories','debt','stall','soldTool','fedUntil','idleDays'])
-   p[k]=migrant[k];
+  for(const k of ['uid','noble','sex','name','birth','child','lifespan','trait','charm','taste','coins','renown','parents','ancestors','generation','memories','debt','stall','soldTool','fedUntil','idleDays','tab','barred','sleepIn','headache'])
+   if(migrant[k]!==undefined)p[k]=migrant[k];
   p.spouse=p.crush=p.rival=p.friend=null;v.past=v.past.filter(q=>q.uid!==p.uid)
  }else giveIdentity(v,p,infant?0:19+Math.floor(rollLife(v)*17));
  if(!migrant&&v.people.some(q=>q!==p&&q.name===p.name))p.name+=' '+['밀러','우드','스톤','힐','브룩','웨스트','포드'][v.i];
