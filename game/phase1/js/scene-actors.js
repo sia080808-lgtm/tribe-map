@@ -100,6 +100,7 @@ function paintActors(d,part,layer,factor,detail){
   if(!layer.actors&&!sceneLevel(d.i,[u,v],factor))continue;
   onStreet(layer,"scene"+j,u,v,()=>local(u,v,1,()=>{
    c.globalAlpha*=fade;
+   tagFace({role:b.who==='folk'?'주민':b.who==='lord'?'관리인':'병사',i:b.who==='a'?part.from:chosen,act:part.line||'행사 참여 중',serial:j+1});
    const moving=level===2&&(walking||q<.7);
    if(b.who==='folk'){
     villager({x:0,y:0,job:9,id:j+1,dir:facing,phase:moving?0:1,home:d.i,child:0});

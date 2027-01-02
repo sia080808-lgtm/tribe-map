@@ -79,7 +79,7 @@ function insideArt(d,layer,visible){
  if(o){
   for(const m of o.squad){
    const {pt}=occupierPose(m,t);
-   onStreet(layer,m,pt[0],pt[1],()=>occupierArt(m,t))
+   onStreet(layer,m,pt[0],pt[1],()=>{tagFace({role:"점령군",military:true,person:kin(V(m.i),m.uid),i:m.i,act:"점령지 통제 중",serial:m.j+1},...pt.slice(0,2));occupierArt(m,t)})
   }
   if(o.lord?.fate==='escape'&&t>=o.lord.start&&t<o.lord.arrival){
    const l=o.lord,[x,y]=tread(l.route,(t-l.start)/(l.arrival-l.start));

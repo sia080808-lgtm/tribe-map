@@ -299,7 +299,7 @@ function resolveStreet(d,layer,visible){
   points.set(key,record);placed.push(record);
   if(visible(X,Y-22,Math.max(115,L+55,R+55),153)){
    layer(Y+(a.depth||0),()=>{
-    c.save();c.translate(X-a.x,Y-a.y);a.paint();c.restore()
+    c.save();c.translate(X-a.x,Y-a.y);markStreet(a);a.paint();c.restore()
    })
   }
  }

@@ -108,6 +108,7 @@ function gateBattle(d,state){
    local(...pt,1,()=>{
     if(fall)c.globalAlpha*=1-smooth(1.74,2.31,t);
     if(!fall&&!dark)c.globalAlpha*=smooth(6,6.4,age);
+    tagFace({person:!dark&&guard||undefined,i:dark?from:chosen,role:dark?'공격군':'수비군',serial:j+1,military:true,act:fall?'철수 중':fight?'교전 중':'대치 중'});
     if((run?-dir:dir)<0)c.scale(-1,1);
     troop(0,0,dark,fight&&!!hasDefender,j,run?t*17:undefined,arm,run?'run':'march')
    })

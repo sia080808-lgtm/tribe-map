@@ -158,6 +158,7 @@ function travelerInCloak(z,p,t){
  })
 }
 function paintVisitor(z,p,t){
+ tagFace({agent:z},p.x,p.y,44);
  const {x,y,dir,climb,cover,progress}=p;
  if(cover)return travelerInCloak(z,p,t);
  if(climb>0){

@@ -31,13 +31,13 @@ function prisoner(x,y,dir,t,moving,pose,z=1){
  })
 }
 function justiceArt(layer,t){
- const z=s.theft,guard=(key,x,y,d,moving)=>onStreet(layer,key,x,y,()=>keepGuard(x,y,d,t,armsOf(chosen),moving,1));
+ const z=s.theft,guard=(key,x,y,d,moving)=>onStreet(layer,key,x,y,()=>{tagFace({role:"경비병",act:"치안 업무 중"},x,y);keepGuard(x,y,d,t,armsOf(chosen),moving,1)});
  if(z){
   const a=theftPose(z,t),[x,y,dir]=a.pt;
   if(a.thief&&z.uid&&kin(s,z.uid)){
    const p=kin(s,z.uid);
    onStreet(layer,p,x,y,()=>civilMotion({...p,x,y,dir},z.fraud?'fraud':'theft',t,a.moving,t>=z.hit))
-  }else if(a.thief)onStreet(layer,z,x,y,()=>prisoner(x,y,dir,t,a.moving,t>=z.hit?'loot':'reach'));
+  }else if(a.thief)onStreet(layer,z,x,y,()=>{tagFace({name:z.name,role:'도둑',act:a.say},x,y);prisoner(x,y,dir,t,a.moving,t>=z.hit?'loot':'reach')});
   else{
    guard(z,x,y,dir,a.moving);
    if(!a.moving){
@@ -155,6 +155,7 @@ function gaolRoom(t,life){
  });
  const x=114+27*sin(t*.94);
  keepGuard(x,202,cos(t*.94)>0?1:-1,t,arm,true,.91);
+ if(trip)tagFace({docket:e,person:kin(s,e.uid)},trip[0],trip[1]);
  if(trip)prisoner(trip[0],trip[1],trip[2],t,trip[3],court?'speak':'wait',.92);
  path('M247 202V153Q265 128 283 153V202M243 202V151Q265 119 287 151V202',2);
  local(247,202,1,()=>{

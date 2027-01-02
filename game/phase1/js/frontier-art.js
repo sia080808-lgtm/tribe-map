@@ -55,6 +55,7 @@ function frontierArt(d,layer,visible){
     const pace=(t-g.at)*.24+Math.PI*2*j/g.post;
     const [x,y,dir]=tread(g.patrol,.5-.45*cos(pace)),face=dir*(sin(pace)>0?1:-1);
     put([x,y+j*7],()=>{
+     tagFace({role:"주둔군",i:g.arm,act:"순찰 중",serial:j+1});
      if(!j)standard(g.arm,-face*12,-16,.82,t,true);
      fieldSoldier(g.arm,false,t,j,Math.abs(sin(pace))>.08,false,face<0,false,false,true)
     })
@@ -66,7 +67,7 @@ function frontierArt(d,layer,visible){
   const e={arm:r.arm,heir:r.heir,road:r.path,start:r.t,until:r.end},n=3+(r.kin||0);
   for(let j=0;j<n;j++){
    const [x,y,dir,move]=caravanPoint(e,j,t);
-   put([x,y],()=>{escortArt(e,j,n,t,dir,move,!r.kin);if(!j)standard(e.arm,-dir*12,-18,.93,t,true)})
+   put([x,y],()=>{tagFace({role:j?"호위대":"귀환 행렬",act:"귀환 중",serial:j+1});escortArt(e,j,n,t,dir,move,!r.kin);if(!j)standard(e.arm,-dir*12,-18,.93,t,true)})
   }
  }
  for(const town of world.v){
@@ -79,7 +80,7 @@ function frontierArt(d,layer,visible){
   const n=army?e.troops:e.kin+e.guards+1;
   for(let j=0;j<n;j++){
    const [x,y,dir,move]=caravanPoint(e,j,t);
-   put([x,y],()=>escortArt(e,j,n,t,dir,move,army,hearing))
+   put([x,y],()=>{tagFace({...roleParty(town,{e},j),serial:j+1,act:hearing?"망명 교섭 중":army?"탈환 준비 중":"피신 중"});escortArt(e,j,n,t,dir,move,army,hearing)})
   }
   if(hearing){
    const [x,y,dir]=caravanPoint(e,1,t);
@@ -110,7 +111,7 @@ function frontierAtlas(t){
   const g=v.marchland;
   if(g)standard(g.arm,towns[v.i][0]-47,towns[v.i][1]-22,1.33,t,true);
   const a=travelParty(v);if(!a)continue;
-  if(a.cargo){courierArt(a,t);continue}
+  if(a.cargo){const [x,y]=roadMark(a.trip,t);tagFace(roleParty(v,a,0),x,y,50,49);courierArt(a,t);continue}
   const {trip,arm,n,e}=a;
   const age=t-trip.ambush,ambush=age>=0&&age<3;
   if(ambush){
@@ -124,6 +125,7 @@ function frontierAtlas(t){
    if(age>=3&&j)continue;
    const [x,y,dir]=roadMark(trip,t,j);
    local(x,y+j%2*7*openLane(x,y),1.14,()=>{
+    tagFace({...roleParty(v,a,j),serial:j+1});
     if(e)escortArt(e,j,n,t,dir,t<trip.end,e.stage==='returning');
     else{
      fieldSoldier(arm,false,t,j,!ambush&&t<trip.end,ambush,dir<0,false,a.letter,true,ambush?(age+.5)%.9:undefined);

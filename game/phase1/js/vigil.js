@@ -64,6 +64,7 @@ function onMapArmy(d,z,layer,visible){
   const [x,y,turn]=battleFoot(d,u);
   const action=t-u.swing,dodge=t-u.struck;
   onStreet(layer,u,x,y,()=>local(x,y,1,()=>{
+   tagFace({u,z},0,0,u.mounted?60:42);
    if(turn)c.scale(1-turn,1);
    if(z.plan?.a==='ruse'&&u.attack&&b.charge<0){
     c.scale(u.face,1);civilian(u.i,u.j);
@@ -117,7 +118,7 @@ function bearers(e,t,up,walk,coffin=false,turn=0){
   const person=kin(V(e.home),coffin?e.pall?.[side===1?0:1]:e.crew?.find(m=>m.sign===side)?.uid);
   if(!person)return;
   local(33*side*cos(angle),30*side*sin(angle),.9,()=>{
-   c.scale(-side,1);c.translate(0,8*(1-up));
+   tagFace({person,act:coffin?"운구 중":"부상자 이송 중"});c.scale(-side,1);c.translate(0,8*(1-up));
    for(const k of [-1,1])line([k*3,-12,k*(5+4*sway),-8*(1-up)],2.5);
    c.rotate(.32*(1-up));dressResident(person);
    line([1,-21,7,-14,10,-13-4*(1-up)],2.2)
@@ -198,6 +199,7 @@ function aftermath(d,layer,visible){
   const [x,y,turn]=portalPose(d,u,v,w,w,r.mounted?58:15,6);
   onStreet(layer,r,x,y,()=>local(x,y,1,()=>{
    if(turn)c.scale(1-turn,1);
+   tagFace({person:kin(V(r.i),r.uid),i:r.i,role:"귀환병",act:"귀환 중",military:true});
    fieldSoldier(r.i,true,t,r.j,true,false,dir>0,false,r.mounted);
    if(r.cargo)lootSack(-dir*11,-25,1,t)
   }),{left:r.mounted?34:12,right:r.mounted?34:12})
@@ -224,6 +226,7 @@ function aftermath(d,layer,visible){
   for(const g of grips){g.dx=g.sign*33*cos(-turn*Math.PI/2);g.dy=g.sign*30*sin(-turn*Math.PI/2)}
   const span=e.walkHome?11:49-33*turn;
   onStreet(layer,e,x,y,()=>local(x,y,1,()=>{
+   tagFace({care:e},0,0,e.walkHome?40:23,e.walkHome?24:43);
    if(age<.8){
     const k=smooth(0,.8,age);
     c.rotate((e.attack?1:-1)*k*1.53);c.translate(0,-6*k);

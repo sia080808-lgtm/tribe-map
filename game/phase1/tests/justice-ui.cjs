@@ -8,7 +8,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   await p.waitForFunction('ready');
   const hit=await p.evaluate(()=>{
    paused=true;window.requestAnimationFrame=()=>0;director.enabled=false;acc=0;createWorld();setView(false,4,false);
-   while(clock()<10)animateTick();
+   while(clock()<96&&!s.people.some(packingSalt))animateTick();
    zoom=2.8;const [x,y]=saltYard(estate());cx=x;cy=y-32;bound();localRender(1);hud();
    const p=s.people.find(packingSalt);
    if(!p||figures().some(f=>f.uid===p.uid))throw Error('worker location');
@@ -22,8 +22,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   await p.locator('#roomPlate[data-key=gaol]').waitFor({timeout:2500});
   const stats=await p.evaluate(()=>{
    hide();let search=0,escort=0,trial=0,release=0;
-   for(let i=0;i<1080;i++){
+   for(let i=0;i<4800;i++){
     animateTick();
+    if(search&&escort&&trial&&release)break;
     if(i%4)continue;
     const v=world.v.find(a=>a.theft||custody(a).length);if(!v)continue;
     if(chosen!==v.i)setView(false,v.i,false);

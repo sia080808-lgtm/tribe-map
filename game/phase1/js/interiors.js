@@ -1,5 +1,6 @@
 // Shared pen strokes. Animated rooms use the same clock as the map.
 function dressResident(p,detail=false){
+ if(p.uid&&c.canvas.id==="roomPlate")tagFace({person:p});
  civilian(p.home,p.id);
  if(!p.uid||ageOf(p)<12)return;
  dot(4,-27,1.18);

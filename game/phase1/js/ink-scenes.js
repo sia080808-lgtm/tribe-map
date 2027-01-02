@@ -125,6 +125,7 @@ function familyActors(d,part,layer,factor){
   if(part.kind==='walk')c.translate((q-.5)*104,0);
   for(const [p,side] of [[part.a,-1],[part.b,1]])if(p){
 
+   tagFace({person:p},side*gap,0);
    const walking=part.kind==='walk'||part.kind==='wedding'&&q<.52;
    if(walking)villager({...p,outwork:null,job:9,phase:0,dir:part.kind==='walk'?1:-side,x:side*gap,y:side*2});
    else likeness(p,side*gap,0,1,t,side===1)

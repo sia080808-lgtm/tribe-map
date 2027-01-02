@@ -42,13 +42,14 @@ function townAt(x,y,must=false){
 }
 function worldPoint(x,y){return [(x-w/2)/(sc*W/aw)+aw/2,(y-h/2)/(sc*H/ah)+ah/2]}
 function atlasRender(progress=0){
+ mapFaces=[];
  let p=progress,z=1+p*p*3.65,[x,y]=towns[chosen];
  c=ctx;c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle=paper;c.fillRect(0,0,w,h);
  c.translate(w/2,h/2);c.scale(sc*W/aw*z,sc*H/ah*z);c.translate(-(aw/2+(x-aw/2)*p),-(ah/2+(y-ah/2)*p));
  const watch=!p&&mapWatch?.border!=null&&travelParty(V(mapWatch.border));
  const chase=!p&&mapWatch?.revenge!=null&&world.roads.find(r=>r.war?.id===mapWatch.revenge);
  const rider=mountWatch&&world.politics.agents.find(o=>'relay'+o.id===mountWatch&&o.arrive>clock());
- const cart=mountWatch&&world.roads.find(r=>'wagon'+r.id===mountWatch&&r.trip);
+ const cart=mountWatch&&world.roads.find(r=>'wagon'+r.id===mountWatch&&r.trip||'march'+r.id===mountWatch&&r.war);
  if(mountWatch&&!rider&&!cart)mountWatch='';
  if(mountWatch){
   const [px,py]=rider?agentPoint(rider):journeyPoint(cart);
@@ -59,6 +60,7 @@ function atlasRender(progress=0){
  }
  c.lineCap=c.lineJoin='round';drawLand();atlasStock(clock()+acc);drawTravelers();frontierAtlas(clock()+acc);
  for(const agent of world.politics.agents)if(clock()<agent.arrive){
+  const [x,y]=agentPoint(agent);tagFace({agent},x,y,agent.horse?61:48,32);
   if(agent.horse)workInk.courier(agent,...agentPoint(agent));else inkAgent(agent,...agentPoint(agent),1.12)
  }
  twilight(true);
@@ -86,7 +88,8 @@ function render(){
  }
  if(view)atlasRender();else localRender(1)
 }
-function spotTap(x,y){
+function spotTap(x,y,hits){
+ if(!panelName&&!bare&&inspectFaces(hits??hitFaces(mapFaces,x,y)))return;
  if(mountWatch){mountWatch='';render();return}
  if(panelName)return hide();
  let [u,v]=worldPoint(x,y),hot=world.roads.find(r=>{
@@ -121,7 +124,10 @@ function gestures(){
  let xy=e=>rot?[e.clientY,h-e.clientX]:[e.clientX,e.clientY];
  canvas.onpointerdown=e=>{
  canvas.setPointerCapture(e.pointerId);pts.set(e.pointerId,xy(e));
- if(pts.size===1){lock=false;drag={pt:xy(e),cx,cy,move:e.pointerId===director.intercept}}
+ if(pts.size===1){
+  const hits=panelName||bare||trans?[]:hitFaces(mapFaces,...xy(e));
+  lock=false;drag={pt:xy(e),cx,cy,hits,move:!hits.length&&e.pointerId===director.intercept}
+ }
  if(pts.size===2){let [a,b]=[...pts.values()];pinch={start:Math.max(18,dist(a,b)),pt:[(a[0]+b[0])/2,(a[1]+b[1])/2],zoom,cx,cy};drag=null}
  };
  canvas.onpointermove=e=>{
@@ -138,7 +144,7 @@ function gestures(){
  if(!drag)return;
  if(dist(p,drag.pt)>7){drag.move=true;focus=-1;if(!view){cx=drag.cx-(p[0]-drag.pt[0])/sc/zoom;cy=drag.cy-(p[1]-drag.pt[1])/sc/zoom;bound()}}
  };
- canvas.onpointerup=e=>{if(!lock&&drag&&!drag.move)(view?spotTap:tap)(...xy(e));pts.delete(e.pointerId);drag=null;pinch=null};
+ canvas.onpointerup=e=>{if(!lock&&drag&&!drag.move)(view?spotTap:tap)(...xy(e),drag.hits);pts.delete(e.pointerId);drag=null;pinch=null};
  canvas.onpointercancel=e=>{pts.delete(e.pointerId);drag=null;pinch=null};
  let wheelAt=-300;canvas.onwheel=e=>{e.preventDefault();if(!panelName&&performance.now()-wheelAt>130){wheelAt=performance.now();magnify(e.deltaY<0,xy(e))}}
 }
@@ -226,6 +232,7 @@ function drawAtlasBattle(z,marks){
  }
  for(const {x,y,unit:u,dir,action} of marks.sort((a,b)=>a.y-b.y)){
   local(x,y,u.mounted?.52:.65,()=>{
+   tagFace({z,u},0,0,u.mounted?59:41);
    if(z.plan?.a==='ruse'&&u.attack&&t<field.advance){c.scale(dir,1);civilian(u.i,u.j);return}
    fieldSoldier(u.i,u.attack,t,u.j,u.walking,action<.86,u.attack?dir>0:dir<0,u.ranged,u.mounted,u.armour>0,action)
   })
@@ -278,6 +285,7 @@ function drawTravelers(){
   const units=travelers(r);
   if(r.war?.line){drawAtlasBattle(r.war,units);continue}
   if(r.trip||units.length===1){
+   markTransit(r,units[0]);
    if(r.trip?.horse)workInk.carriage({...units[0],held:r.trip.held});else drawCart(units[0]);
    if(r.trip?.herd)r.trip.herd.forEach((h,j)=>{
     // Follow the bends in single file. Lateral offsets put trailing horses in the river.
@@ -287,15 +295,16 @@ function drawTravelers(){
     inkBeast(x,y+4*openLane(x,y),.59,dir,clock()+acc+j,true,!r.trip.held)
    });
    if(r.trip?.ambush){
-    const p=units[0];inkAgent({kind:'strike',id:2},p.x-p.dir*31,p.y+8,p.dir,1.08);
+    const p=units[0];tagFace({role:"습격자",act:"수레 습격 중",action:"justice"+r.trip.b,i:r.trip.b},p.x-p.dir*31,p.y+8);inkAgent({kind:'strike',id:2},p.x-p.dir*31,p.y+8,p.dir,1.08);
    }
   }
   else{
    const f=r.war.field;
    if(f?.camp&&clock()>f.start+7){
-    const p=units[1];local(p.x,p.y,.9,()=>inkTent(0,0,smooth(f.start+7,f.start+12,clock()+acc)));
+    const p=units[1];markTransit(r,{x:p.x,y:p.y});local(p.x,p.y,.9,()=>inkTent(0,0,smooth(f.start+7,f.start+12,clock()+acc)));
     continue
    }
+   for(const m of units)markTransit(r,m);
    for(const {x,y,dir,s,i} of units)local(x,y,.88,()=>{
     c.scale(dir,1);troop(0,0,false,false,i,s*.27,armsOf(r.war.a));
    });

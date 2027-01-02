@@ -77,6 +77,7 @@ function townClip(factor){
  return (x,y,rx,ry)=>Math.abs(x-cx)<=halfW+rx+sceneMargin&&Math.abs(y-cy)<=halfH+ry+sceneMargin;
 }
 function localRender(factor){
+ mapFaces=[];
  if(groundInn!==innSiteUsed(estate())||groundId!==chosen||groundSeason!==season()||stand?.d!==estate()||benchStamp!==benchPhases(estate()).join("/"))makeGround();
  c=ctx;c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle=paper;c.fillRect(0,0,w,h);c.translate(w/2,h/2);c.scale(sc*zoom*factor,sc*zoom*factor);c.translate(-cx,-cy);c.lineJoin=c.lineCap='round';
  const d=estate(),part=currentScene(),visible=townClip(factor);

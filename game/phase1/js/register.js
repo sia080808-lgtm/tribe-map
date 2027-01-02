@@ -66,13 +66,13 @@ function residentsPage(){
   '<div class="personRow">'+registerRow(p)+'<button data-do="watch'+p.id+'">따라가기</button></div>').join('');
  return ['마을 사람들　'+pop()+'명',bookSpread(left,right)]
 }
-function personalPage(p){
+function personalPage(p,activity=null){
  const z=worn(s,p),age=ageOf(p);
  const left='<canvas id="portrait" width="592" height="228" data-id="'+p.id+'"></canvas>'+
   '<div class="triptych"><span>'+(age<12?'아이 옷':p.sex==='여'?veils[z.women]:doublets[z.men])+'</span><span>'+bladeNames[z.blade]+'</span><span>'+jewelNames[z.jewel]+'</span></div>'+
-  '<p>'+p.sex+' · '+age+'세　'+traits[p.trait]+' · '+duty(p)+'</p>'+
+  '<p>'+p.sex+' · '+age+'세　'+traits[p.trait]+' · '+(activity===null?duty(p):esc(activity))+'</p>'+
   '<small>'+rankName(p)+' · 가문 '+p.generation+'대　금화 '+p.coins+'닢　'+(standing(p)>=53?'이웃의 신뢰가 두터워요.':standing(p)>=34?'이웃에 잘 알려져 있어요.':'아직 친한 이웃이 적어요.')+'</small>'+
-  '<div class="bookNav">'+wide('room'+p.house,'사는 집')+(postOf(p)?wide('room'+postOf(p),'일터'):wide('watch'+p.id,'따라가기'))+'</div>';
+  '<div class="bookNav">'+(activity!==null?wide('pick-card','현장 정보로 돌아가기')+wide('room'+p.house,'사는 집'):wide('room'+p.house,'사는 집')+(postOf(p)?wide('room'+postOf(p),'일터'):wide('watch'+p.id,'따라가기')))+'</div>';
  const children=world.v.flatMap(v=>v.people).filter(q=>q.parents.includes(p.uid));
  const siblings=s.people.filter(q=>q!==p&&q.parents.some(id=>p.parents.includes(id)));
  let family=p.parents.map(id=>kinRow('부모',id)).join('')+kinRow('배우자',p.spouse)+

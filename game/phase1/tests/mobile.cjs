@@ -55,6 +55,8 @@ const hit=await ev(`(()=>{
  return {x:w/2+(x-aw/2)*sc*W/aw,y:h/2+(y-ah/2)*sc*H/ah,def:r.war.b,id:r.war.id,end:r.war.end,last:world.lastId};
 })()`);
 await p.touchscreen.tap(hit.x,hit.y);
+assert(await ev("panelName==='inspect'&&inspection.list[0].z?.id==="+hit.id));
+await tap('pick-track');
 assert.equal(await ev('chosen'),hit.def);
 assert(await ev('!!s.raid&&view===0'));
 const beforeReload=await ev('[paused,clock(),chosen,s.raid.at,view]');

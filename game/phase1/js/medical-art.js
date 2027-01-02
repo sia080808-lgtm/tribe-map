@@ -60,7 +60,7 @@ function wardArt(e,t){
  for(const [m,student] of [[a.doctor,false],[a.student,true]]){
   if(!m||m.done||t<m.at)continue;
   const p=kin(s,m.uid);if(!p)continue;
-  local(student?-10:-33,student?21:0,1,()=>{if(student)c.scale(-1,1);physicianInk(p,m,t,student)})
+  local(student?-10:-33,student?21:0,1,()=>{tagFace({person:p,act:student?"치료 보조 중":"부상자 치료 중"});if(student)c.scale(-1,1);physicianInk(p,m,t,student)})
  }
 }
 function approachingCare(e,t,layer,d){

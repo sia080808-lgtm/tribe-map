@@ -89,13 +89,18 @@ function planDetails(z){
 }
 function openPane(k,extra=''){
  readingPane(k);panelName=k;
- $('pane').classList.toggle('book',['room','bio','fashion','folks'].includes(k)||k==='home'&&extra==='hall');$('pane').hidden=false;$('pane').scrollTop=0;
+ $('pane').classList.toggle('book',['room','bio','fashion','folks','inspect','fieldBio'].includes(k)||k==='home'&&extra==='hall');$('pane').hidden=false;$('pane').scrollTop=0;
  let t='',name='',b=s.b;
  if(k==='room'||k==='home'&&extra==='hall')[name,t]=roomShelf(extra);
  else if(k==='clinic'){name='치료와 요양';t=medicalPage(s)}
  else if(k==='commons'){name='살림과 구휼';t=commonsPage(s)}
  else if(k==='intervention'){name='군사 지원과 보복전';t=aidLedger()}
  else if(k==='frontier'){name='망명 · 구원 · 봉기';t=frontierPanel()}
+ else if(k==='inspect')[name,t]=facePage();
+ else if(k==='fieldBio'){
+  const a=inspection.list[inspection.index];
+  [name,t]=atVillage(a.i,()=>personalPage(extra,faceStatus(a)))
+ }
  else if(k==='bio')[name,t]=personalPage(extra);
  else if(k==='fashion')[name,t]=fashionPage();
  else if(k==='sundial'||k==='older'){name='야간 기록';t=watchBook(k==='older')}else if(/^(affairs|sealed|agent[0-9]+|(?:rule|forces|spies)[0-6])$/.test(k)){[name,t]=legislature(k)}else if(k==='atlasList'){
@@ -193,7 +198,9 @@ function openPane(k,extra=''){
  const visiting=k==='room'||k==='home'&&extra==='hall';
  $('pane').classList.toggle('visiting',visiting);
  $('content').innerHTML='<h2>'+name+(visiting?roomControls():'')+'</h2>'+t;
- paintRegister();
+ if(k==='fieldBio')atVillage(inspection.list[inspection.index].i,paintRegister);
+ else paintRegister();
+ if(k==='inspect')paintFace();
  for(const el of $('content').querySelectorAll('[data-plate]'))insigniaCanvas(el,Number(el.dataset.plate));
  hud();render()
 }
@@ -206,9 +213,14 @@ function watch(id){
  }
  hide();focus=id;zoom=1.85;follow();hud()}
 function follow(){let p=s.people.find(p=>p.id===focus);if(p&&atAlehouse(p,s.t)){focus=-1;return openPane('room',publicRoom(s))}if(p&&packingSalt(p)){focus=-1;return openPane('room','salt')}if(p?.custody){focus=-1;return openPane('room','gaol')}if(p&&atPost(p)){[cx,cy]=shopSite(s,postOf(p));cy-=44;bound();return}if(p&&inChapel(p)){[cx,cy]=estate().shrine;cy-=44;bound();return}if(p&&indoors(s,p)){[cx,cy]=doorOf(s,p);cy-=44;bound();return}if(p)p=shownResident(p);if(p?.station){focus=-1;setView(true);return}if(p){cx=p.x;cy=p.y-42;bound()}else focus=-1}
-function tap(x,y){
+function tap(x,y,hits){
  if(panelName){hide();return}
  if(bare)return;
+ hits??=hitFaces(mapFaces,x,y);
+ const first=hits[0];
+ // Keep a tappable roof above people gathered by the door.
+ if(first&&(!first.person||first.z||first.trip||first.care||first.docket||first.person.call||first.person.job===8||
+     Math.abs(x-first.X)<=first.rw+1&&Math.abs(y-first.Y)<=first.rh+1)&&inspectFaces(hits))return;
  let pt=[cx+(x-w/2)/sc/zoom,cy+(y-h/2)/sc/zoom],near=s.people.filter(p=>!atAlehouse(p,s.t)&&!packingSalt(p)&&!p.station&&!p.custody&&!p.flight?.inside&&!atPost(p)&&!inChapel(p)&&!indoors(s,p)).map(p=>shownResident(p)).map(p=>[p.id,dist(pt,[p.x,p.y-16])]).sort((a,b)=>a[1]-b[1])[0];
  const d=estate();
  const patient=world.aid?.find(e=>tendingIn(e,clock())===chosen&&dist(pt,streetPoint(e,...aidSite(aidLayout(e),clock())))<42);
@@ -234,7 +246,7 @@ function tap(x,y){
  }
  if(dist(pt,offset(d.shrine,0,-30))<48)return openPane('room','chapel');
  const shop=shopHit(pt);if(shop)return openPane('room',shop);
- if(near&&near[1]<31)return openPane('bio',s.people.find(p=>p.id===near[0]))
+ if(inspectFaces(hits))return
  if(dist(pt,offset(d.hall,0,-54))<74)return openPane('home','hall');
  if(dist(pt,d.touch)<48||dist(pt,d.gate)<34)return openPane('place','bridge');
  if(d.fields.some(f=>dist(pt,f)<63))return openPane('place','farm')
@@ -242,6 +254,11 @@ function tap(x,y){
  focus=-1;zoom=1;bound();hud()
 }
 function command(k){
+ if(k.startsWith('pick-'))return pickCommand(k.slice(5));
+ if(panelName==='fieldBio'&&!['close','pause','speed','eye','back'].includes(k)){
+  const origin=inspection.list[inspection.index].i;
+  if(origin!==chosen||view)setView(false,origin,false)
+ }
  if(k.startsWith('tap-')&&s.ale&&Object.hasOwn(tapLaws,k.slice(4))){
   s.ale.rule=k.slice(4);save();return openPane('commons')
  }
@@ -344,10 +361,14 @@ function wire(){
  for(const [id,name] of Object.entries({close:'닫기',minus:'축소',plus:'확대',speed:'배속',pause:'재생 또는 정지',return:'메뉴 보기'}))$(id).setAttribute('aria-label',name);
  $('close').innerHTML=ic('close');$('return').innerHTML=ic('eye');$('return').onclick=()=>command('back');
  // A tap on the map can open a sheet before Android sends its synthetic click.
- let pressed;
- main.addEventListener('pointerdown',e=>{pressed=e.target.closest('button')},true);
+ let pressed,pressRoom;
+ main.addEventListener('pointerdown',e=>{pressed=e.target.closest('button');
+  pressRoom=e.target.id==='roomPlate'?{el:e.target,x:e.clientX,y:e.clientY,hits:roomHit(e.target,e)}:null},true);
  // Some mobile WebViews suppress the first synthetic click after a drag.
  main.addEventListener('pointerup',e=>{
+  if(pressRoom&&e.target===pressRoom.el&&activeRoom()===pressRoom.el&&Math.hypot(e.clientX-pressRoom.x,e.clientY-pressRoom.y)<8){
+   inspectFaces(pressRoom.hits,pressRoom.el.dataset.key);pressRoom=null;return
+  }
   if(e.pointerType!=='touch'||!pressed||!['minus','plus'].includes(pressed.id))return;
   const b=pressed;pressed=null;
   if(document.elementFromPoint(e.clientX,e.clientY)?.closest('button')===b)command(b.id)
@@ -376,6 +397,7 @@ function loop(t){
   if(!document.hidden)refreshRoom(room);
   requestAnimationFrame(loop);return
  }
+ if(!panelName&&view&&mountWatch)followArrival();
  if(!panelName&&focus>=0)follow();
  if(mapWatch)panWar();else if(covertWatch)trackVisitor();else directorUpdate(t);
  if(Math.floor(prev*2)!==Math.floor(s.t*2)||main.classList.contains('moonlit')!==(darkness(clock()+acc)>.78))hud()

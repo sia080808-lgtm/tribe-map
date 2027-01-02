@@ -21,7 +21,11 @@ function courtHarp(x,y,z,t){
 }
 function culturePlate(e,t){
  const k=e?.k,n=e?.school||0;
+ let pupil=0;
  const figure=(x,y,z,i,dir,act)=>local(x,y,z,()=>{
+  const lead=k===2?x===199:k===0||k===4?x===90:true;
+  const j=lead?0:++pupil;
+  tagFace({person:e?.uids&&kin(s,e.uids[j]),name:lead?e?.artist:e?.people[j-1],role:lead?'활동 담당자':'참가자',act:pursuits[k]+' · 활동 기록'});
   c.scale(dir,1);line([-4,-10,-5,0,-2,0],2);line([4,-10,6,0,9,0],2);
   c.rotate(.026*sin(t*2+i));civilian(chosen,i);act()
  });

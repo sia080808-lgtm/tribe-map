@@ -44,6 +44,7 @@ function keepSchedule(t){
  return null
 }
 function keepGuard(x,y,dir,t,arm,walking,z=.84){
+ if(c.canvas.id==='roomPlate')tagFace({role:'경비병',act:walking?'순찰 중':'경계 중',military:true},x,y,42*z);
  local(x,y,z,()=>{
   c.scale(dir,1);
   troop(0,0,false,false,1,t*11,arm,walking?'march':'watch')
@@ -55,7 +56,7 @@ function nightKeep(scene,t,arm){
   const [x,y]=stairTrip(q,244,172,116,82,207,120);
   const dir=phase==='retire'?-1:1;
   indoorWalk(x,y,dir,.84,t,true,()=>{
-   if(present&&!leader(chosen).regent)lordFigure(arm,t,true);
+   if(present&&!leader(chosen).regent){tagFace({lord:leader(chosen),role:'영주',name:leader(chosen).nm,act:scene.line});lordFigure(arm,t,true)}
    else {civilian(chosen,1);line([5,-21,12,-15,15,-20],2)}
   })
  }
@@ -258,6 +259,7 @@ function chapelPlate(t,f){
    if(person.asleep)continue;
    const {x,y,dir,moving}=person;
    indoorWalk(x,y,dir,.94,t+i,moving,()=>{
+    tagFace({role:i?'성당 봉사자':'사제',act:i?'예배 준비':'예배당 업무'});
     if(!i)return priestBody(t,moving?'walk':k);
     civilian(chosen,2);
     if(ring){

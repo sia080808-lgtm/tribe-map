@@ -47,7 +47,7 @@ function cultureSeason(v){
   a.trim=true;add('필사본의 덩굴 무늬가 옷깃과 금장식에 유행한다.','유행')
  }
  if(k===4||k===1)commend(v,teacher,"works",group[0]);
- const entry={k,t:v.t,cost,school:a.school,artist:teacher.name,people:group.map(p=>p.name)};
+ const entry={k,t:v.t,cost,school:a.school,artist:teacher.name,people:group.map(p=>p.name),uids:[teacher,...group].map(p=>p.uid)};
  a.history.unshift(entry);a.history.length=Math.min(10,a.history.length);
  add(pursuits[k]+' · '+entry.artist+' 외 '+group.length+'명 · 금화 '+cost,'문화')
 }

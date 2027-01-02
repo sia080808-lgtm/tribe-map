@@ -386,6 +386,7 @@ function drawLodging(f,t){
 
 // Each councillor represents a bench. The tally comes from all nine seats.
 function delegate(x,party,t,stance,dir){
+ if(c.canvas.id==="roomPlate")tagFace({role:"평의회 대표",act:who(chosen)[party]},x,203);
  local(x,201,1,()=>{
   c.scale(dir,1);c.rotate(.032*sin(t*3+party));
   line([-5,-9,-5,0,0,0,4,-9,5,0],2.2);
@@ -442,7 +443,7 @@ function drawCourt(scene,t,arm){
  local(218,201,1.02,()=>{
   const talking=phase==='debate'&&age<2||phase==='alarm';
   c.rotate(talking?.07*sin(t*5):.017*sin(t*2));
-  if(seated)lordFigure(arm,t);else civilianSample(chosen);
+  if(seated){tagFace({name:leader(chosen).nm,lord:leader(chosen),role:'영주',act:scene.line});lordFigure(arm,t)}else{tagFace({role:'관리인',act:scene.line});civilianSample(chosen)}
   if(seated&&phase==='ceremony'&&scene.k==='crown'){
    local(0,-65+14*smooth(.18,.77,scene.q),.88,()=>path('M-11 0L-13 -12L-5 -6L0 -14L6 -6L13 -12L11 0Z',2,paper))
   }
@@ -455,7 +456,7 @@ function drawCourt(scene,t,arm){
  if(phase==='ceremony'&&scene.k==='knight'){
   const kneel=smooth(.08,.33,scene.q)-smooth(.72,.96,scene.q);
   delegate(157,1,t,'listen',1);
-  local(269,204,.92,()=>{c.scale(-1,1-.21*kneel);civilianSample(chosen)});
+  local(269,204,.92,()=>{tagFace({person:kin(s,scene.fest.uid),role:'기사',act:'서임식 참석'});c.scale(-1,1-.21*kneel);civilianSample(chosen)});
   local(230,174,1,()=>{
    c.rotate(-1.24+1.21*(smooth(.29,.51,scene.q)-smooth(.66,.84,scene.q)));
    path('M-4 0H6M5 -5V5',2);path('M6 -2L35 0L6 2Z',1.4,paper)
@@ -554,7 +555,7 @@ function updateRoomList(el,life,t){
 function refreshRoom(el,force=false){
  const t=clock()+acc,key=el.dataset.key;
  if(!force&&el.lastTime===t)return;
- el.lastTime=t;
+ el.lastTime=t;roomFaces=[];
  const life=roomLife(key,t);
  main.classList.toggle('moonlit',darkness(t)>.78);
  roomText($('roomTime'),date(clock()).split(' · ')[0]+' · '+hourName(t));

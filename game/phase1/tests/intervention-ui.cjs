@@ -36,10 +36,25 @@ const {pathToFileURL}=require('node:url');
     await state(28.8,0,/밧줄/);await state(31.4,0,/인수/)
    }
   }
-  await p.evaluate(()=>{mapWatch=null;createWorld(14);while(clock()<2968)worldTick();setView(true,0,false)});
+  // Reproduce the grievance instead of relying on the 26th random war.
+  const war=await p.evaluate(prep=>{
+   mapWatch=null;createWorld(14);while(clock()<8)worldTick();
+   eval(prep+';inviteReprisal()');V(3).food=80;
+   recordIntervention({a:0,id:998},{host:3,home:4,kind:'army'},85);
+   const x=world.wrongs[0];x.last=st.t-10;x.ready=st.t;sovereign(0).cd.war=0;
+   reckonWrongs();readEvents();dispatchPending();setView(true,0,false);
+   const z=reprisalAt(x.war);
+   return {id:z.id,start:z.field.start,at:z.at}
+  },prep);
   assert((await sheet()).includes('보복 원정 · 내정 불안'));
-  await p.locator('[data-do=revenge26]').tap();
-  await state(2969,1,/10개월/);await state(2983,0,/보복전/);await state(2991,0,/교전/);
+  await p.locator('[data-do=revenge'+war.id+']').tap();
+  await state(war.at+1,1,/10개월/);await state(war.start+1,0,/보복전/);
+  const contact=await p.evaluate(id=>{
+   const z=reprisalAt(id);
+   while(clock()<z.end&&!z.line?.units.some(u=>u.swing>0))animateTick();
+   return clock()
+  },war.id);
+  await state(contact,0,/교전/);
   assert.deepEqual(errors,[]);
   console.log('PASS touch controls and moving frames on map, wall, expedition and battle')
  }finally{await b.close()}
