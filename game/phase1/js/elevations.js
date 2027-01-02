@@ -21,7 +21,7 @@ function elevation54(i,church,n,lights=false,atlas=null,t=0){
  function cross(x,y,k=1){at(x,y,k,()=>L('M0 1V-19M-7 -12H7',2.9))}
  function banner(x,y,k=.66){pennant(x,y,k*.81)}
  function top(x,y,k=1){church?cross(x,y,k):banner(x,y,k*.68)}
- function slit(x,y,w=4,h=12){at(x,y,1,()=>P('M-'+w/2+' 0v-'+h+'h'+w+'v'+h+'Z',ink,1));if(lights&&h>7)pane49(x,y-h*.5,w*.73,h*.65)}
+ function slit(x,y,w=4,h=12){at(x,y,1,()=>P('M-'+w/2+' 0v-'+h+'h'+w+'v'+h+'Z',ink,1));if(lights&&h>=6&&w<=8)pane49(x,y-h*.5,w*.73,h*.65)}
  function row(x,y,n,g=12,w=4,h=12){for(let j=0;j<n;j++)slit(x+j*g,y,w,h)}
  function arch(x,y,w,h,dark=true){
   at(x,y,1,()=>{P('M-'+w+' 0V-'+h*.62+'Q-'+w+' -'+h*.86+' 0 -'+h+'Q'+w+' -'+h*.86+' '+w+' -'+h*.62+'V0Z',dark?ink:paper,1.8);if(lights&&dark&&w<6)pane49(0,-h*.44,w*1.3,h*.54)})
@@ -108,7 +108,7 @@ function elevation54(i,church,n,lights=false,atlas=null,t=0){
  }
  function watch(x,y,k){
   at(x,y,k,()=>{
-   half(-12,-49,24,49,1);B(-16,-68,32,22);slit(0,-53,20,7);
+   half(-12,-49,24,49,1);B(-16,-68,32,22);slit(0,-53,20,7);if(lights)pane49(0,-56.5,9,4);
    roof('M-22 -67L0 -88L22 -67Z');banner(0,-88,.5)
   })
  }
@@ -149,14 +149,14 @@ function elevation54(i,church,n,lights=false,atlas=null,t=0){
    L('M-25 -22V-3M-19 -22V-2M-12 -22V-1M12 -22V-1M19 -22V-2M25 -22V-3M-29 -9Q0 -4 28 -9');
    P('M-38 -20Q-26 -29 -1 -46Q18 -37 37 -20L29 -21L21 -17L13 -18L3 -15L-7 -17L-19 -16Z',straw);
    for(let x=-30;x<=30;x+=6)L('M'+x*.25+' -40L'+x+' -'+(17+Math.abs(x)*.11),1.25);
-   B(-7,-16,14,16,ink);sign(0,-45)
+   B(-7,-16,14,16,ink);if(lights)pane49(0,-8,5,7);sign(0,-45)
   }
   if(i===3){
    ground(45);tuft(43,-1,.45);
    P('M-37 0L-7 -54L25 0Z');P('M-7 -54L14 -51L39 -3L23 -4L18 -1Z',straw);
    L('M-1 -52L24 -4M5 -51L29 -4M10 -51L35 -5',1.35);
    L('M-38 0L-3 -60M21 0L-12 -60',4);L('M-23 -22H4M-8 -46V-21M-24 -20L-11 -33M4 -20L-6 -31',2);
-   B(-15,-19,14,19,ink);sign(-8,-55)
+   B(-15,-19,14,19,ink);if(lights)pane49(-8,-9,5,7);sign(-8,-55)
   }
   if(i===4){
    B(-42,-5,84,5,wash);L('M45 0L47 -30M47 -23L37 -5M-47 -2V-16',2.4);ripples(54);
@@ -167,12 +167,12 @@ function elevation54(i,church,n,lights=false,atlas=null,t=0){
   if(i===5){
    landing(39,16,4);half(-24,-38,48,20,3);
    P('M-34 -37L-13 -55L14 -54L34 -37L25 -39L16 -36L-7 -37L-18 -35Z',straw);
-   for(let x=-12;x<14;x+=4)L('M'+x+' -54l'+x+' 17',1.3);B(-7,-34,14,16,ink);sign(0,-55);
+   for(let x=-12;x<14;x+=4)L('M'+x+' -54l'+x+' 17',1.3);B(-7,-34,14,16,ink);if(lights)pane49(0,-26,5,7);sign(0,-55);
    L('M-18 -15L-30 1M-6 -15L-18 1M-24 -7H-12',1.7)
   }
   if(i===6){
    P('M-54 0L-25 -9L-11 -23H33L50 0Z',wash);steps(-46,0,5,7,-4.5);L('M32 -10L26 -2M40 -8L36 -2');ground(52);
-   half(-7,-48,36,25,2);B(4,-38,11,15,ink);P('M-13 -46L8 -60L34 -46L18 -47L10 -45Z',straw);L('M7 -58L-5 -47M10 -58L16 -46M13 -57L25 -47');sign(8,-59)
+   half(-7,-48,36,25,2);B(4,-38,11,15,ink);P('M-13 -46L8 -60L34 -46L18 -47L10 -45Z',straw);L('M7 -58L-5 -47M10 -58L16 -46M13 -57L25 -47');if(lights)pane49(9.5,-30,5,7);sign(8,-59)
   }
   return
  }
@@ -207,7 +207,7 @@ function elevation54(i,church,n,lights=false,atlas=null,t=0){
   if(i===5){
    landing(54,21,5);
    if(church)chapel(0,-22,.89);
-   else{half(-39,-52,78,29,4);roof('M-49 -52L-22 -77H22L49 -52Z');B(-7,-44,14,21,ink);banner(0,-77,.49)}
+   else{half(-39,-52,78,29,4);roof('M-49 -52L-22 -77H22L49 -52Z');B(-7,-44,14,21,ink);if(lights)pane49(0,-34,5,8);banner(0,-77,.49)}
    L('M-27 -20L-41 1M-12 -20L-26 1M-34 -10H-20',1.8)
   }
   if(i===6){
@@ -262,7 +262,7 @@ function elevation54(i,church,n,lights=false,atlas=null,t=0){
   if(i===3){
    if(big){half(-39,-88,78,88,3);roof('M-45 -88L-20 -117H19L46 -88Z');banner(0,-117,.66);
     for(const x of [-47,47])at(x,0,1,()=>{half(-20,-47,40,46,2);roof('M-27 -46L0 -81L27 -46Z')});
-    P('M-24 0V-47L0 -73L24 -47V0Z');gate(0,0);shield(i,0,-43,.48)
+    P('M-24 0V-47L0 -73L24 -47V0Z');for(const x of [-17,17])slit(x,-28,4,10);gate(0,0);shield(i,0,-43,.48)
    }else{
     tower(15,0,50,69,4,30);banner(15,-99,.66);half(-52,-42,61,42,3);roof('M-58 -41L-26 -76L16 -41Z');B(-30,-25,16,25,ink)
    }
@@ -279,7 +279,7 @@ function elevation54(i,church,n,lights=false,atlas=null,t=0){
    landing(big?71:61,23,big?6:5);
    if(big){B(-25,-109,50,51);row(-15,-88,3,15,5,12);roof('M-33 -109L-14 -128H14L33 -109Z');banner(0,-128,.55)}
    half(-48,-63,96,38,4);roof('M-60 -62L-31 -88H33L60 -62Z');B(-15,-57,30,32);gate(0,-26,.77);
-   if(!big)banner(0,-88,.71);else{row(-39,-49,2,14,5,10);row(24,-49,2,14,5,10)}
+   if(!big){banner(0,-88,.71);if(lights)pane49(0,-34,5,7)}else{row(-39,-49,2,14,5,10);row(24,-49,2,14,5,10)}
   }
   if(i===6){
    P(big?'M-78 0L-52 -21L-12 -47L57 -53L75 0Z':'M-62 0L-28 -34L39 -42L54 0Z',wash);

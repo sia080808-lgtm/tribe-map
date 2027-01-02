@@ -56,7 +56,7 @@ function atlasRing(plan,level,front,gap){
 // high roof lines clear of the village and leave the district gate visible.
 function atlasSeat(v,level,plate){
  const k=[0,.85,.74,.72,.71,.70][level],base=level>=3?-8:0;
- const mark={};local(0,base,k,()=>hallElevation53(v.i,level,0,mark));
+ const mark={};local(0,base,k,()=>hallElevation53(v.i,level,0,mark,!ruins.has(v)));
  const z=k*hallDims53(v.i,level).scale;plate.mastX=mark.pole.x*z;return -mark.pole.y*z-base
 }
 function atlasShop(v,k,x,y){

@@ -1,6 +1,6 @@
 // Reproducible civil split using existing residents. No test code is in the APK.
-function rivalCourt42(){
- createWorld();chosen=3;s=V(chosen);
+function rivalCourt42(i=3,seed=9243){
+ createWorld(seed);chosen=i;s=V(chosen);
  const v=s,l=leader(v.i),q=v.council;
  for(const p of v.people){
   if(able(p)){cancelTask(v,p);p.job=9;p.phase=0;p.path=[]}

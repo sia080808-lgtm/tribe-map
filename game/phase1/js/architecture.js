@@ -33,9 +33,9 @@ function hallHit53(d,pt){
  const {wide,mast}=hallDims53(d.i,fortLevel(s)),x=pt[0]-d.hall[0],y=d.hall[1]-pt[1];
  return y>=-10&&y<=mast+6&&Math.abs(x)<=wide+4
 }
-function hallElevation53(i,n,t,atlas=null){
+function hallElevation53(i,n,t,atlas=null,lights=false){
  const {scale}=hallDims53(i,n);
- local(0,0,scale,()=>elevation54(i,false,n,false,atlas,t))
+ local(0,0,scale,()=>elevation54(i,false,n,lights,atlas,t))
 }
 
 // Keep both the court floor and the stairs fixed so saved processions, sleepers,

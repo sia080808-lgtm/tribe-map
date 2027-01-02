@@ -39,7 +39,8 @@ const {chromium}=require('playwright'),path=require('path'),assert=require('node
  await check('Night');assert(await ev('roomFaces.some(a=>a.person===seer&&a.act==="취침 중")'));
  await ev(`hide();createWorld();setView(false,3,false);const g=book47(s);g.next=0;g.m[5]=98;
  for(const v of world.v)v.t=9;window.x48=openCharge47(s,true);x48.stage=2;x48.next=40;
- let a=s.people.find(w=>civicFree(s,{...w,job:9})&&w.uid!==x48.uid);a.job=9;a.phase=0;s.offices={priest:a.uid};openPane("room","chapel")`);
+ const a=s.people.find(w=>able(w)&&ageOf(w,s.t)>=18&&!medicalRole(s,w)&&w.uid!==x48.uid&&!w.custody&&!w.call&&!w.flight&&!w.errand);
+ cancelTask(s,a);a.job=9;if(!civicFree(s,a))throw Error('priest unavailable');a.phase=0;s.offices={priest:a.uid};openPane("room","chapel")`);
  assert.equal(await ev('chapelLife(clock()).phase'),'sermon');await check('Sermon','사제');
  await ev(`x48.stage=3;s.offices.scribe=s.offices.priest;delete s.offices.priest;openPane('room','hall')`);await check('Clerk','재판 서기');
  let count=0;

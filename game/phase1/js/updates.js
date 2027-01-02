@@ -1,4 +1,4 @@
-const installed41='0.56.3';
+const installed41='0.56.4';
 let updateView41='idle',latest41='';
 function updateEntry(){
  return row('업데이트 확인','v'+installed41+'　›','updates')

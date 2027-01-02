@@ -296,7 +296,7 @@ function seasonFaith45(v){
  if(found){
   if(!p){delete st.faiths[id];return}
   Object.assign(st.faiths[id],{who:p.name,uid:p.uid});
-  minute(v.i,'이단',p.name+'의 설교로 '+creedName45(id)+'가 생겼다.',-1,true)
+  minute(v.i,'이단',p.name+'의 설교로 '+creedName45(id)+'이(가) 생겼다.',-1,true)
  }
 }
 function faithTick45(){

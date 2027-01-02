@@ -119,7 +119,18 @@ function bearers(e,t,up,walk,coffin=false,turn=0){
  const sway=walk?sin((t-(coffin?e.gather:e.pickup))*10):0;
  const carrier=side=>{
   const person=kin(V(e.home),coffin?e.pall?.[side===1?0:1]:e.crew?.find(m=>m.sign===side)?.uid);
-  if(!person)return;
+  if(!person){
+   // borrowHands와 조용한 장례가 부른 손. 명단에 없는 같은 편 병사를 투구와 겉옷만으로 그린다.
+   if(coffin?e.quiet:e.borrowed)local(33*side*cos(angle),30*side*sin(angle),.9,()=>{
+    const coat=e.attack?ink:paper,trim=e.attack?paper:ink;
+    c.scale(-side,1);c.translate(0,8*(1-up));
+    for(const k of [-1,1])line([k*3,-12,k*(5+4*sway),-8*(1-up)],2.5);
+    c.rotate(.32*(1-up));
+    path('M-8 -28L7 -27L10 -8L-9 -7Z',2.35,coat);helm(e.home,coat,trim);line([-6,-15,7,-15],1.5,trim);
+    line([1,-21,7,-14,10,-13-4*(1-up)],2.2)
+   });
+   return
+  }
   local(33*side*cos(angle),30*side*sin(angle),.9,()=>{
    tagFace({person,act:coffin?"운구 중":"부상자 이송 중"});c.scale(-side,1);c.translate(0,8*(1-up));
    for(const k of [-1,1])line([k*3,-12,k*(5+4*sway),-8*(1-up)],2.5);
@@ -222,7 +233,7 @@ function aftermath(d,layer,visible){
   }
   if(tendingIn(e,t)!==chosen)continue;
   const layout=aidLayout(e),[raw,v]=aidSite(layout,t),age=t-e.t;
-  const [u,width48]=!e.walkHome&&e.crew&&t<e.arrive?litterLane48(d,raw,v):[raw,1];
+  const [u,width48]=!e.walkHome&&(e.crew||e.borrowed)&&t<e.arrive?litterLane48(d,raw,v):[raw,1];
   const [X,Y,angle=0]=e.walkHome?wallPose(d,u,v,14,14):portalPose(d,u,v,51,51,40,8,true);
   const settle=!e.walkHome&&bedFits(d,[u,v])?1-smooth(0,30,dist([u,v],layout.bed)):0;
   const x=tween(X,u,settle),y=tween(Y,v,settle);
@@ -276,6 +287,8 @@ function careLabel(e,t){
 function careText(e,t){
  const prefix=e.name+' · ';
  if(e.waiting)return prefix+'구조대가 접근할 길과 일손을 기다려요.';
+ if(e.borrowed&&t<e.arrive)return prefix+(t<e.pickup?'함께 싸운 병사들이 들것을 들어요.':'함께 싸운 병사들이 옮기고 있어요.');
+ if(e.quiet&&e.dead&&e.start)return prefix+'함께 싸운 병사들이 장례를 도와요.';
  if(t<e.lift)return prefix+'이웃 두 명이 들것을 들고 와요.';
  if(t<e.pickup)return prefix+(e.dead?'전사했어요.':'다쳐서 쓰러졌어요.');
  if(e.crew&&!e.dead&&t<e.arrive)return prefix+e.crew.map(m=>kin(V(e.home),m.uid)?.name).join(' · ')+' 후송 중';

@@ -268,7 +268,8 @@ function casualty(z,u,t){
 function serviceFor(v,e,t){
  const d=estates[v.i],nav=paths(d);
  const adults=v.people.filter(p=>able(p)&&ageOf(p,t)>=18&&!limitedWork(p));
- if(adults.length<2)return;
+ // 어른 둘이 없는 마을에서는 하루를 기다린 뒤 남은 사람과 병사들이 장례를 치른다.
+ if(adults.length<2){if(t<(e.diedAt??e.arrive)+riteWait)return;e.quiet=true}
  v.burials=(v.burials||0)+1;
  e.grave=nav.snap(offset(d.shrine,-67+((v.burials-1)%3)*42,92));
  e.procession=footway(d,e.bed,e.grave);
@@ -334,7 +335,7 @@ function aidTick(){
    if(e.dead)return true
   }
   if(e.dead&&!e.start){
-   if(sealed(v)||v.raid||world.aid.some(o=>o!==e&&o.home===v.i&&o.mourners&&t<o.end))return true;
+   if((sealed(v)||v.raid)&&t<(e.diedAt??e.arrive)+litterLimit||world.aid.some(o=>o!==e&&o.home===v.i&&o.mourners&&t<o.end))return true;
    serviceFor(v,e,t);if(!e.start)return true
   }
   for(const a of (e.mourners||[]).concat(e.porters||[])){

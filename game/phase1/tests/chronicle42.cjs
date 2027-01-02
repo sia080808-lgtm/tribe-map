@@ -18,12 +18,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
   while(count--)fs.writeFileSync(dir+String(n++).padStart(4,'0')+'.jpg',b)
  };
  const raw=process.argv[3]&&fs.readFileSync(process.argv[3],'utf8');
- await p.evaluate(raw=>{
+ await p.addScriptTag({path:require('node:path').resolve(__dirname,'crown-fixture.js')});
+ const expected=await p.evaluate(raw=>{
   if(raw){if(!decodeGame(raw))throw Error('invalid save')}
-  else{createWorld();while(clock()<1952)worldTick()}
+  else{const {v,x}=rivalCourt42(2,1);x.due=st.t;synodMonth(v)}
   setView(false,2,false);paused=true;acc=0;director.enabled=false;
   if(!s.rising?.civil)throw Error('expected the civil war at Brynwell');
-  openPane('succession2')
+  openPane('succession2');return {name:synod(s).case.candidate.name,t:clock()}
  },raw);
  console.log(await ev('s.parish.synod.history.slice(0,4)'));
  await frame(32,'Council');await ev('document.querySelector(".charter42 article details").open=true');await frame(16);
@@ -37,12 +38,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
   await frame(1)
  }
  console.log(await ev('s.parish.synod.history.slice(0,2)'));
- assert.equal(await ev('leader(2).nm'),'데두');
+ assert.equal(await ev('leader(2).nm'),expected.name);
  await ev('openPane("succession2")');await frame(29,'Accession');
  await ev('document.querySelector(".charter42 article").scrollTop=205');await frame(20);
  await ev('hide();openPane("room","hall")');await frame(14);
  for(let j=0;j<22;j++){await ev('worldTick();refreshRoom(activeRoom(),true)');await frame()}
- await ev('hide();while(clock()<2008)worldTick();setView(false,2,false);openPane("succession2")');
+ await ev('hide();while(clock()<'+(expected.t+56)+')worldTick();setView(false,2,false);openPane("succession2")');
  await frame(26,'Patronage');
  console.log(n,errors);assert.deepEqual(errors,[])
  }finally{await browser.close()}

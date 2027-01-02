@@ -24,7 +24,7 @@ function trial(seed,outcome){
  // Let a replacement builder complete a delayed last course after curfew.
  while(clock()<210||b.gap&&clock()<250){
   const coins=a.gold,grain=a.food;
-  if(outcome==='yield'&&clock()===95.9){b.council.law='bread';b.council.drill=0;b.gold=0;b.b.tower=0}
+  if(outcome==='yield'&&clock()+.1>=z.end-.001&&clock()<z.end){b.council.law='bread';b.council.drill=0;b.gold=0;b.b.tower=0}
   worldTick();
   if(!z.inner)continue;
   assert(f.breach<=clock());
@@ -79,5 +79,5 @@ function trial(seed,outcome){
  }
  console.log('PASS',outcome,'inner strikes',z.inner.clashes,'evacuated again',b.lastSiege.moves,'restores',saved.length)
 }
-trial(18,'captive');trial(4,'escape');trial(1,'yield');trial(17,'held');
+trial(24,'captive');trial(4,'escape');trial(24,'yield');trial(17,'held');
 `)(assert)

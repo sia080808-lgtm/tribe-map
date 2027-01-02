@@ -18,7 +18,7 @@ const {chromium}=require('playwright'),path=require('node:path'),assert=require(
   file=target;await p.reload();await p.waitForFunction('ready');
   assert.deepEqual(await ev('(()=>{const e=custody(s)[0];return [e.uid,e.id,clock(),e.due]})()'),prior);
   const found=await ev(`(()=>{
-   openPane('room','gaol');const yes=activeRoom().height===780&&roomFaces.some(x=>x.docket&&x.docket.uid===${JSON.stringify(prior[0])});
+   openPane('room','gaol');const yes=activeRoom().height===606&&roomFaces.some(x=>x.docket&&x.docket.uid===${JSON.stringify(prior[0])});
    hide();while(clock()<43)worldTick();return [yes,!!kin(s,${JSON.stringify(prior[0])}),!!kin(s,${JSON.stringify(prior[0])}).custody]
   })()`);assert.deepEqual(found,[true,true,false]);console.log('PASS old docket, selection, hearing and return');
   const info=await ev(`(()=>{

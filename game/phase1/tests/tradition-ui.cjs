@@ -20,6 +20,10 @@ const {chromium}=require('playwright'),path=require('path'),assert=require('node
  assert(await ev('world.grace.pool===3&&apostle.soul.dream.k==="learn"'));
  await ev('hide();while(clock()<85)worldTick();command("soul:"+apostle.uid)');await shot('Dream');
  await ev('hide();createWorld();setView(false,3,false);window.religion="f"+st.nextFaith++;st.faiths[religion]={n:sectNames45[3],at:3,t:0,who:s.people[0].name};join45(s,religion,Math.ceil(count(s)*.75));syncCreed45(s);leader(3).piety=19;dissent46(s);openPane("pray",{i:3,tab:2})');
+ assert.equal(await ev('meeting45(s).tier'),3);
+ await ev('for(let j=0;j<47;j++)gatheringWorks56(s,true)');
+ assert.equal(await ev('meeting45(s).tier'),3);
+ await ev('gatheringWorks56(s,true);openPane("pray",{i:3,tab:2})');
  assert.equal(await ev('meeting45(s).tier'),4);await shot('Temple');
  await tap('f45:street');await shot('TempleStreet');
  await ev('createWorld();setView(true,0,false);const q=V(0).people.find(x=>!x.mission);q.soul.saint=true;shrine46(V(0),q,false);leaveResident(V(0),q,"별세");pilgrim46(V(3),servicePool(V(3),"scout")[0]);while(clock()<6)worldTick();hud();render()');

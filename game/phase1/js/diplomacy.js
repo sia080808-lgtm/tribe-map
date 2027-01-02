@@ -144,6 +144,8 @@ function decodeGame(raw){
   if(!engine.ext||engine.world!=='seven'||engine.t!==Math.floor(data.world.v[0].t/8)||
      data.world.lastId>=engine.nextEv)return null;
   world=data.world;
+  // Old saves could exceed the order ceiling after a prayer or construction.
+  for(const v of world.v)v.order=limit(v.order,0,100);
   resetFortPlans(world.v);st=engine;st.plans=true;chosen=data.chosen;s=V(chosen);restoreEstates();adaptNames();refreshLimits();polityInit();setWatch();for(const v of world.v){readyHerd(v);initFamilies(v);if(v.damage&&!v.relief)reliefPlan(v,true)}
   if(!world.clearings){
    for(const v of world.v){

@@ -6,7 +6,10 @@ function hospital(){
  v.b.book=v.b.market=v.b.h4=v.b.h5=1;
  while(count(v)<16)person();
  const n=count(v);
- medicalRoster(v);assert.equal(v.clinic.level,1);medicalRoster(v);
+ medicalRoster(v);assert.equal(v.clinic.level,1);assert.equal(careBeds(v),2);
+ // Test the two-year operating requirement without ageing the wounded fixture.
+ v.clinic.opened56=v.t-191;medicalRoster(v);assert.equal(careBeds(v),2);
+ v.clinic.opened56--;medicalRoster(v);assert.equal(v.clinic.level,2);
  assert.equal(careBeds(v),4);assert.equal(count(v),n);
  assert.deepEqual(Object.values(v.clinic.team).sort(),['deacon','student','surgeon']);
  change(v,5,4);return v

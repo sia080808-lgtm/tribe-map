@@ -11,9 +11,12 @@ const snapshot=encodeGame(0,1,0);
 run(90);
 const result=encodeGame(0,1,0);
 assert(world.covert.stats.extinguished>=1&&world.covert.stats.rebuilt>=1);
-assert(world.covert.stats.spread>=1);
+
 assert(!V(3).damage.h1&&!V(3).damage.h4);
 decodeGame(snapshot);run(90);assert(encodeGame(0,1,0)===result,'mid-fire restore');
+// A second, independent incident is needed to observe a spreading fire.
+createWorld(4);run(90);
+assert(world.covert.stats.spread>=1&&world.covert.stats.rebuilt>=2);
 for(const caught of [false,true]){
  createWorld();
  const v=V(2),u=V(1);assert(beginRaid({a:1,b:2,kind:'cattle',caught}));

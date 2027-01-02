@@ -1,5 +1,5 @@
 function townCenter(i){
- local(...estate().hall,1,()=>hallElevation53(i,fortLevel(s),clock()+acc))
+ local(...estate().hall,1,()=>hallElevation53(i,fortLevel(s),clock()+acc,null,!ruins.has(s)))
 }
 function bridgeLift(v,t){
  const a=v.alarm;

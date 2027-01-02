@@ -74,7 +74,7 @@ function finishHouse(v,z){
  }else{
   v.b[z.key]=1;delete v.abandoned[z.key];delete v.emptySince[z.key];
   if(z.settler)moveBranch(v,z.key,branchFamily(v,z.settler));
-  v.order+=4;add(homeName(z.key)+' 완공 · 이제 '+capacity(v)+'명까지 살 수 있다.','건축')
+  v.order=Math.min(100,v.order+4);add(homeName(z.key)+' 완공 · 이제 '+capacity(v)+'명까지 살 수 있다.','건축')
  }
  v.build=null
 }

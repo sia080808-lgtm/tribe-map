@@ -8,7 +8,7 @@ const {pathToFileURL}=require('node:url'),{resolve}=require('node:path');
   await p.goto(pathToFileURL(resolve('index.html')).href);await p.waitForFunction('ready');
   const ev=x=>p.evaluate(x);
   const mark=await ev(`(()=>{
-   paused=true;acc=0;createWorld(17);
+   paused=true;acc=0;createWorld(1);V(3).safeUntil=40;
    for(let j=0;j<80;j++)animateTick();
    SIM.log(st,'revolt','딘우드에 사람들이 모인다.',{sub:'won',prov:3,big:1,lords:[3]});readEvents();
    for(let j=0;j<190;j++)animateTick();
@@ -72,7 +72,7 @@ const {pathToFileURL}=require('node:url'),{resolve}=require('node:path');
   })()`);
   assert.deepEqual(flags,[2,3,24,true]);
   const run=await ev(`(()=>{
-   createWorld(17);acc=0;setView(true,0,false);
+   createWorld(1);V(3).safeUntil=40;acc=0;setView(true,0,false);
    for(let i=0;i<80;i++)animateTick();
    SIM.log(st,'revolt','마을이 술렁인다.',{prov:3,sub:'won',big:1,lords:[3]});readEvents();
    for(let i=0;i<180;i++)animateTick();

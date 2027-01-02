@@ -39,7 +39,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   assert.deepEqual(counts,[28,28]);
   await p.locator('[data-do="homeWork"]').first().tap({timeout:4000});
   assert(await p.evaluate(()=>!panelName&&zoom>2&&Math.abs(cx-s.build.x)<2));
-  await p.evaluate(()=>{while(clock()<1300&&!(s.build?.change==="증축"&&houseStep(s.build)===1))animateTick();command('room'+s.build.key)});
+  await p.evaluate(()=>{const work=()=>s.build?.change==="증축"&&houseStep(s.build)===1;
+   while(clock()<3000&&!work())animateTick();
+   if(!work())throw Error("extension beam stage missing");
+   command('room'+s.build.key)});
   const text=await p.locator('#roomList').innerText();
   assert(text.includes('가구 재산')&&text.includes('증축')&&text.includes('들보'));
   assert.deepEqual(errors,[]);console.log('PASS 28 facades and rooms, fire and rebuilding, passive atlas, mobile site focus',counts)

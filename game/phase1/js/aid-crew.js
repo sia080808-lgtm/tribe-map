@@ -92,15 +92,35 @@ function handSite(e,m,t){
  const i=t<e.leave?e.b:e.home,[center,scale]=litterLane48(estates[i],x,y);
  return {i,pt:[center+m.sign*33*scale,y,dir]}
 }
+// 반나절이 지나도 마을에서 들 사람 둘을 못 구하면 함께 싸운 병사들이 들것을 멘다.
+// 주민을 묶지 않는 손이다. 작은 마을의 부상자와 전사자가 싸움터에 몇 해씩 누워 있던 것을 막는다.
+const litterWait=20,litterLimit=96,riteWait=40;
+function borrowHands(e,v,t){
+ if(t<e.t+litterWait)return false;
+ const d=estates[e.b],away=e.b!==e.home;
+ if(t<e.t+litterLimit){
+  // 한 해까지는 싸움이 가시고 길이 열리기를 기다린다.
+  if(away&&sealed(v))return false;
+  const line=conflict(e.b)?.war?.line;
+  if(line?.units.some(u=>u.hp&&u.attack!==e.attack&&u.enter<=t&&dist(u.pt,e.pt)<75))return false
+ }
+ const path=footway(d,e.pt,away?d.exit:e.bed);
+ if(!path?.nodes?.length)return false;
+ e.borrowed=t;e.sent=t;e.path=path;e.lift=t+1.4;e.pickup=e.lift+1.16;
+ e.leave=e.pickup+Math.max(3,path.total/64);e.arrive=e.leave+(e.back?3+e.back.total/64:0);
+ delete e.crew;delete e.waiting;delete e.retry;
+ atVillage(e.home,()=>add(e.name+(e.dead?' · 함께 싸운 병사들이 메고 돌아왔다.':' · 들 사람이 없어 함께 싸운 병사들이 들것을 멨다.'),e.dead?'추모':'치료'));
+ return true
+}
 function handleTransport(e,v,t){
  // A pre-0.32 save can have a litter in motion without assigned residents.
- if(!e.waiting&&!e.crew&&t<e.arrive){
+ if(!e.waiting&&!e.crew&&!e.borrowed&&t<e.arrive){
   e.pt=aidSite(e,t).slice(0,2);
   if(e.b!==e.home&&t>=e.leave){e.attack=false;e.b=e.home;e.back=null}
   e.waiting=true
  }
  if(e.waiting){
-  if(t>=(e.retry||0)&&!transportPlan(e,t))e.retry=t+1;
+  if(t>=(e.retry||0)&&!transportPlan(e,t)&&!borrowHands(e,v,t))e.retry=t+1;
   if(e.waiting){
    e.pickup=e.leave=e.arrive=t+2;
    return

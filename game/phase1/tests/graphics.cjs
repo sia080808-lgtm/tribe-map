@@ -30,11 +30,14 @@ const {pathToFileURL}=require('node:url'),{resolve}=require('node:path');
    setView(false,z.b,false);
    while(clock()<z.end-4)animateTick();render();
    const saved=encodeGame(chosen,0,0);decodeGame(saved);render();
-   const lanes=gateStage(estate()).lanes.length;
+   // A campaign now draws the saved army line, never a second generic gate duel.
+   const live=mapSiege(clock());
+   if(live?.id!==z.id||gateStage(estate())||!live.line.units.every(u=>u.uid))throw Error('invalid battle roster');
+   const lanes=live.line.units.length;
    while(clock()<z.end+.5)animateTick();render();
-   const rout=gateStage(estate())?.r;
-   while(clock()<z.end+3)animateTick();render();
-   return {same,lanes,rout:!!rout,ended:!gateStage(estate())}
+   const rout=mapSiege(clock());
+   while(clock()<z.end+4.1)animateTick();render();
+   return {same,lanes,rout:rout?.id===z.id,ended:!mapSiege(clock())}
   })()`);
   assert(result.same&&result.lanes&&result.rout&&result.ended,JSON.stringify(result));
   await ev('while(!darkAt(clock()))animateTick();setView(false,0,false)');
@@ -45,7 +48,7 @@ const {pathToFileURL}=require('node:url'),{resolve}=require('node:path');
    const places=estates.map(d=>Object.values(scenePlaces(d)));
    const dry=places.every((points,i)=>points.length===15&&points.every(([x,y])=>
     x>=0&&x<W&&y>=0&&y<H&&!waterAt(i,x,y)&&!foundations(estates[i]).some(([l,t,r,b])=>x>l&&x<r&&y>t&&y<b)));
-   createWorld(17);acc=0;
+   createWorld(1);acc=0;V(3).safeUntil=40;
    for(let i=0;i<80;i++)worldTick();
    SIM.log(st,'revolt','',{prov:3,sub:'won',big:1,lords:[3]});readEvents();
    const start=encodeGame(3,0,0);

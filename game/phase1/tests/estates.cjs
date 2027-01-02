@@ -29,7 +29,7 @@ const assert=require('node:assert/strict');
      assert.equal(await p.evaluate('activeRoom().dataset.key'),'chapel');
      await p.locator('[data-do=pray]').tap();
      assert.equal(await p.evaluate('panelName'),'pray');
-     await p.locator('[data-do=roomchapel]').tap();
+     await p.locator('[data-do=seeChurch'+i+']').tap();
      assert.equal(await p.evaluate('activeRoom().dataset.key'),'chapel')
     }
     await p.evaluate('hide()');

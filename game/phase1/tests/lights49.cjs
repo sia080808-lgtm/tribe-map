@@ -36,22 +36,25 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
      const [x,y]=estate().hall;
      const draw=()=>local(-x,-y,1,()=>townCenter(i));
      inspect(draw,'town '+i+'/'+l);
-     inspect(()=>atlasSeat(s,l),'atlas '+i+'/'+l);
+     inspect(()=>atlasSeat(s,l,{}),'atlas '+i+'/'+l);
      const old=c;c=context;
      local(77+154*i,137+137*(l-1),.73,draw);c=old
     }
     for(let n=1;n<=4;n++){
      s.parish.stage=n;
-     const pts=inspect(()=>parishFront(s),'church '+i+'/'+n,n<3?n:4);
-     const z=[0,.82,.9,.95,1.06][n],gap=(20+3*n)/(n+1);
-     const expected=n===1?[[14.5,-10]]:n===2?[[11,-11.69],[23,-11.69]]:n===4?[[-25,-15.58],[25,-15.58],[-12,-13.25],[12,-13.25]]:
-      Array.from({length:n+1},(_,j)=>[6+(j+.5)*gap,-6-7*Math.min(gap/9.8,.88)]);
-     if(pts.some(([x,y],j)=>Math.hypot(x-z*expected[j][0],y-z*expected[j][1])>.001))throw Error('lancet '+i+'/'+n);
+     // Validate the current regional facade, not the former single chapel stencil.
+     const pts=inspect(()=>parishFront(s),'church '+i+'/'+n);
+     const profile=profile51(i,n);
+     if(pts.some(([x,y])=>Math.abs(x)>profile.wide+3||-y>profile.roof*profile.scale+4))throw Error('church window outside facade '+i+'/'+n);
+     const old=c;let unlit;
+     try{c=scratch;list=[];churchDrawing51(s,n,false);unlit=list}finally{c=old}
+     if(unlit.length)throw Error('lights in unlit elevation');
      s.dwellings??={};s.dwellings.h1={level:n-1,wear:0};
      const h=homeProfile(s,'h1');h.light49=2;h.shop=false;
      const windows=inspect(()=>homePrint(h,0,0),'home '+i+'/'+n,n>=3?2:1);
      const [x,y]=windows.at(-1);
-     if(Math.abs(x-(i===2?4:12)*h.scale*h.wide)>.001||Math.abs(y+(i===5?17:13)*h.scale)>.001)throw Error('house');
+     const wx=n===1?(i===2?5:11):(i===2?4:12),wy=n===1?(i===5?16.3:10.3):(i===5?17:13);
+     if(Math.abs(x-wx*h.scale*h.wide)>.001||Math.abs(y+wy*h.scale)>.001)throw Error('house');
     }
     time(10);const plate=()=>settlementPlate(s,atlasLotsFor(s),clock());
     const a=plate();time(30);const d=plate();

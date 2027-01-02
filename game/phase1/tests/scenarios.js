@@ -66,7 +66,8 @@ for(const seed of [9243,17,231]){
     assert.equal(v.council.seats.reduce((n,x)=>n+x),9);assert(v.council.anger.every(x=>x>=0&&x<=100));assert(v.council.drill>=0&&v.council.drill<=9);assert(leader(v.i).alive);
     assert(v.food>=0&&v.gold>=0&&count(v)>=6);
     assert.equal(!!v.raid,!!world.roads.find(r=>r.war?.b===v.i&&clock()>=r.war.arrive));
-    for(const p of v.people.filter(p=>p.mission)){
+    // Guards, envoys, guests and captives have their own assignment records.
+    for(const p of v.people.filter(p=>p.mission==='army'||p.mission==='cart')){
      const r=world.roads[p.route];
      assert.equal((p.mission==='army'?r.war:r.trip)?.a,v.i);
     }

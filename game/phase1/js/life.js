@@ -167,7 +167,7 @@ function complete(p){
  if(z.timber>0){const cut=Math.ceil(z.timber/(z.need-z.done));z.timber-=cut;z.boards+=cut;s.stud.boards=(s.stud.boards||0)+cut}
  z.done++;
  if(z.done>=z.need&&dwellingKey(z.key))finishHouse(s,z);
- else if(z.done>=z.need){b[z.key]=1;restWorks56(s);openSite56(s,z.key);if(z.key==='market')rebuildFair55(s);delete s.abandoned[z.key];delete s.emptySince[z.key];s.build=null;s.order+=4;let title=buildings[z.key][0];add(title+' 완공 · '+effects[z.key],'건축')}
+ else if(z.done>=z.need){b[z.key]=1;restWorks56(s);openSite56(s,z.key);if(z.key==='market')rebuildFair55(s);delete s.abandoned[z.key];delete s.emptySince[z.key];s.build=null;s.order=Math.min(100,s.order+4);let title=buildings[z.key][0];add(title+' 완공 · '+effects[z.key],'건축')}
  }
  if(j===14&&s.i!==2)change(s,s.i,2);
  if(j===12)s.wood++;
@@ -191,7 +191,7 @@ function rite(){
  if(h>=14&&h<38){
   s.serviceAt=s.t+38-h;s.ritual=0
  }else gatherForService();
- s.order+=4
+ s.order=Math.min(100,s.order+4)
 }
 function gatherForService(){
  delete s.serviceAt;
