@@ -27,24 +27,45 @@ const {pathToFileURL}=require('node:url');
    return misses
   });
   assert.deepEqual(taps,[]);
+  // Exercise a real theft separately from the long-running growth scenario.
+  // A fixed roll avoids both fraud and immediate arrest. Do not force the
+  // hiding flag, loss, or display state that this test is checking.
+  await p.evaluate(()=>{
+   createWorld(17);setView(false,0,false);
+   // Drive just the theft clock from closing time to the sleep check.
+   s.t=20;
+   s.b.tower=1;s.gold=10;
+   const tower=s.people.find(q=>!q.mission&&!q.rescue&&ageOf(q)>=18&&q.trait!==4);
+   if(!tower)throw Error('Missing watchman fixture');
+   cancelTask(s,tower);
+   Object.assign(tower,{job:trades.tower.job,phase:1,path:[]});
+   clockIn(tower);
+   const before=roomLife('tower',clock());
+   if(!before.active||before.worker!==tower)throw Error('Watchman did not start on duty');
+   const roll=theftRoll;
+   try{
+    theftRoll=()=>.99;
+    const z=startTheft(s,tower);
+    if(!z||z.uid!==tower.uid||z.fraud)throw Error('Watchman theft did not start');
+    s.t=z.hit;theftStep(s,z,clock());
+    if(!z.loss||z.red||tower.rescue!=='장물을 숨기러 달아남')throw Error('Missing escape');
+    s.t=z.gone;theftStep(s,z,clock());
+    s.t=34;theftStep(s,z,clock());
+    if(s.theft!==z||tower.rescue!=='집에 숨음'||sleeping(tower)||
+       roomLife('tower',clock()).active||
+       roomLife(tower.house,clock()).people.some(a=>a.p===tower&&a.act==='sleep'))
+     throw Error('The hiding watchman must not also be asleep or on duty')
+   }finally{theftRoll=roll}
+  });
+  console.log('PASS forced watchman theft, escape and hiding');
   const day=await p.evaluate(()=>{
    createWorld(9243);setView(false,0,false);acc=0;
-   // Reach a staffed village by normal play, without placing buildings by hand.
-   // Seasonal worship can recall staff in the middle of a batch.
-   // Select an uninterrupted shift, with the next season after closing time.
-   // One of these shifts ends during a theft investigation.
+   // Observe consecutive staffed days in an unmodified world. The second
+   // checks completed batches, closing time and the return home.
    const full=()=>clock()>4200&&clock()%24+21-dayTime(clock())<24&&dayTime(clock())<11&&world.v.find(v=>shops.every(k=>v.people.some(p=>atPost(p)===k)));
-   // Use the default world with a smithy and all six active shops.
    while(clock()<5400&&!full())worldTick();
    if(!full())throw Error('No full workshop day');
-   setView(false,full().i,false);
-   const tower=staffOf(s,'tower');
    while(dayTime(clock())<34)worldTick();
-   if(s.theft?.uid!==tower.uid||clock()<s.theft.gone||tower.rescue!=='집에 숨음'||
-      sleeping(tower)||roomLife('tower',clock()).active||
-      roomLife(tower.house,clock()).people.some(a=>a.p===tower&&a.act==='sleep'))
-    throw Error('The hiding watchman must not also be asleep or on duty');
-   // The next full shift is uninterrupted. Check all six workers there.
    while(clock()<5400&&!full())worldTick();
    if(!full())throw Error('No second full workshop day');
    setView(false,full().i,false);
