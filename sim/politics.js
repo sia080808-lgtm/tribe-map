@@ -44,7 +44,7 @@ SIM.fall = (st, l, by) => {
 const SUCC = { primo: '맏아들이 물려받는다', partition: '아들들이 땅을 나눈다', elect: '가장 센 부하가 차지한다', order: '기사들이 새 단장을 뽑는다', tanistry: '집안에서 가장 유능한 어른이 잇는다', council: '원로들이 뽑는다' };
 SIM.SUCC = SUCC;
 SIM.succeed = (st, l, cause) => {
-  const C = D.CULTURE[l.cul], old = l.nm, oldV = l.v, own = SIM.own(st, l); let note = '', law = SUCC[C.succ];
+  const C = D.CULTURE[l.cul], old = l.nm, oldV = l.v, own = SIM.own(st, l); let note = '', law = SUCC[C.succ], investedName;
   if (C.succ == 'primo' || C.succ == 'partition') {
     if (!l.heir) {                                                    // 대가 끊겼다
       const kin = st.lords.find(o => o.alive && o.id != l.id && tr(st, l.id, o.id).marriage);
@@ -53,7 +53,7 @@ SIM.succeed = (st, l, cause) => {
       if (l.liege != null && st.lords[l.liege].alive) { const lg = st.lords[l.liege]; log(st, 'succ', `${nm(l)}이(가) ${cause} 죽었다. 대가 끊겨 땅은 주군 ${nm(lg)}에게 돌아간다.`, { lords: [l.id, lg.id], big: 1 }); for (const p of own) SIM.give(st, p, lg); return; }
       l.v = SIM.virt(st); l.age = 25 + Math.floor(rnd(st) * 15); l.legit = 40; l.house = st.houses++; l.gen = 1; note = ' 다른 집안이 자리를 이었다.'; law = '대를 이을 자식이 없다';
     } else {
-      l.v = l.heir.v; l.age = l.heir.age; l.gen++; l.legit = clamp(l.legit * .5 + 32, 30, 80);
+      investedName = l.heir.nm; l.v = l.heir.v; l.age = l.heir.age; l.gen++; l.legit = clamp(l.legit * .5 + 32, 30, 80);
       if (l.age < 16) { l.regent = 16 - l.age; l.legit -= 12; note = ` 새 ${C.title}은(는) 겨우 ${l.age}살이라 섭정이 다스린다.`; }
       if (C.succ == 'partition' && own.filter(p => p.id != l.seat && !p.waste).length && rnd(st) < .7) {      // 형제가 땅을 나눈다 (폐허는 나눌 땅이 아니다)
         const p = own.filter(p => p.id != l.seat && !p.waste).sort((a, b) => pop(b) - pop(a))[0], bro = SIM.addLord(st, l.cul, p.id, { like: oldV, house: l.house, legit: 50, maa: Math.floor(l.maa * .4), kn: Math.floor(l.kn * .3) });
@@ -69,7 +69,7 @@ SIM.succeed = (st, l, cause) => {
     l.v = best; l.age = 24 + Math.floor(rnd(st) * 14); l.legit = 55; l.gen++; l.heir = null;
     const vs = SIM.vassals(st, l); if (vs.length && rnd(st) < .4) { const v = vs[Math.floor(rnd(st) * vs.length)]; v.liege = null; SIM.grudge(st, v, l.id, 30); v.claims[l.id] = 1; note = ` ${v.nm}은(는) 새 ${C.title}을(를) 인정하지 않고 갈라섰다.`; }
   } else { l.v = SIM.virt(st, { ji: 8, sin: 6, in: 5, yong: 3, eom: 6 }); l.age = 40 + Math.floor(rnd(st) * 15); l.legit = 58; l.gen++; l.heir = null; }
-  l.nm = SIM.newName(st, l.cul); l.capt = null; l.excom = 0; l.memo = []; l.forced = null;
+  l.nm = investedName || SIM.newName(st, l.cul); l.capt = null; l.excom = 0; l.memo = []; l.forced = null;
   // 뽑아서 잇는 나라는 어린 주인이 없는 대신 자리를 두고 다툰다 (타니스트리와 선출의 값)
   if ((C.succ == 'tanistry' || C.succ == 'elect') && rnd(st) < .45) { l.legit = clamp(l.legit - 15, 0, 100); l.wex += 25; l.cd.war = st.t + 72; l.pres = clamp(l.pres - 10, 0, 100); const c = Math.round(l.tre * .2); l.tre -= c; st.prov[l.seat].unrest = clamp(st.prov[l.seat].unrest + 12, 0, 100);
     note += ` 자리를 두고 집안이 둘로 갈라져 다투었다. 새 ${C.title}이(가) 이겼으나 나라가 지쳤다.`; l.dispute = { c, t: st.t }; }
@@ -393,7 +393,7 @@ const loans = st => { for (const x of st.loans) { if (x.over) continue; const L 
 const CREEDS = ['맨발의 형제들', '흰 옷의 무리', '등불을 든 이들', '가난한 이들의 길', '새벽 기도회', '숲의 가르침', '닫힌 책의 사람들'];
 const faith = st => {
   const live = Object.keys(st.faiths).filter(k => !st.faiths[k].dead);
-  for (const p of st.prov) { if (p.waste) continue; const l = st.lords[p.owner];
+  for (const p of st.prov) { if (p.waste || p.meetingsBanned45) continue; const l = st.lords[p.owner];
     if (!p.creed && live.length < 2) { const s = .0015 + (p.plagued > st.t ? .02 : 0) + (p.unrest > 55 ? .008 : 0) + (l.excom ? .02 : 0) + (l.piety < 35 ? .008 : 0) + (p.hunger > .05 ? .01 : 0) + (p.dev > .3 ? .008 : 0);
       if (rnd(st) < s) { const id = 'f' + st.nextFaith++, n = CREEDS[(st.nextFaith + st.seed) % CREEDS.length], who = SIM.newName(st, p.cul); st.faiths[id] = { n, at: p.id, t: st.t, who }; live.push(id); p.creed = id; p.creedShare = .15;
         logSub(st, 'faith', 'preach', `${p.n}에 떠돌이 설교자 ${who}이(가) 나타났다. 가진 것을 나누고 주인의 사제를 따르지 말라 한다. 사람들은 그들을 '${n}'이라 부른다.`, { prov: p.id, big: 1, creed: id }); } continue; }
@@ -410,7 +410,7 @@ const faith = st => {
       if (st.t > (p.cdCrush || 0)) { p.cdCrush = st.t + 60; logSub(st, 'faith', 'crush', `${nm(l)}이(가) ${p.n}에서 '${F.n}'의 집회를 금하고 설교자들을 잡아들인다.`, { prov: p.id, lords: [l.id], creed: p.creed, ...FX(st, [{ k: 'order', at: p.id, n: -5 }]) }); } }
     else p.creedShare += .03 + p.unrest / 1500;
     p.creedShare = clamp(p.creedShare, 0, 1); if (p.creedShare < .03) { p.creed = null; p.creedShare = 0; continue; }
-    for (const { to, e } of st.adj[p.id]) { const q = st.prov[to]; if (!q.creed && !q.waste && rnd(st) < p.creedShare * .1 * (1 + Math.min(2, e.flow / 40))) { q.creed = p.creed; q.creedShare = .06; if (p.creedShare > .3) logSub(st, 'faith', 'spread', `'${F.n}'의 설교자들이 장삿길을 따라 ${q.n}에도 나타났다.`, { prov: q.id, creed: p.creed }); } }
+    for (const { to, e } of st.adj[p.id]) { const q = st.prov[to]; if (!q.creed && !q.waste && !q.meetingsBanned45 && rnd(st) < p.creedShare * .1 * (1 + Math.min(2, e.flow / 40))) { q.creed = p.creed; q.creedShare = .06; if (p.creedShare > .3) logSub(st, 'faith', 'spread', `'${F.n}'의 설교자들이 장삿길을 따라 ${q.n}에도 나타났다.`, { prov: q.id, creed: p.creed }); } }
   }
   for (const id of live) if (!st.prov.some(p => p.creed == id) && !st.lords.some(l => l.alive && l.faith == id)) { st.faiths[id].dead = st.t; logSub(st, 'faith', 'fade', `'${st.faiths[id].n}'의 가르침은 따르는 이가 없어 잊혔다.`, { creed: id }); }
 };
@@ -423,7 +423,7 @@ SIM.living = (st, p) => {
   const ways = st.adj[p.id], top = SIM.top(st, l), open = ways.length ? ways.filter(({ to }) => { const o = SIM.top(st, st.lords[st.prov[to].owner]), K = st.tr[SIM.key(top.id, o.id)] || {}; return o.id == top.id || !(K.embargo || SIM.hostile(st, top.id, o.id) || st.prov[to].waste); }).length / ways.length : 0;
   const res = ['iron', 'salt', 'stone', 'herb', 'vine', 'spice'].filter(k => p.res[k]).length, ruin = (1 - p.dev * .5) * (p.waste ? .1 : 1);
   const by = {
-    field: p.cleared * rot * T.fert * (p.fertMod || 1) * (1 + .06 * p.bld.mill) * (l.tech.heavyPlough && (p.ter == 'plain' || p.ter == 'river') ? 1.1 : 1) * .21 * u,
+    field: (p.district||0) + p.cleared * rot * T.fert * (p.fertMod || 1) * (1 + .06 * p.bld.mill) * (l.tech.heavyPlough && (p.ter == 'plain' || p.ter == 'river') ? 1.1 : 1) * .21 * u,
     flock: (p.sheep * .02 + p.horses * .015) * u,
     fish: T.fish * 5 * (1 + .35 * (p.boats || 0)) * u,
     wood: (p.wood * .03 + p.pigs * .02) * u,
