@@ -91,6 +91,7 @@ function openPane(k,extra=''){
  $('pane').classList.toggle('book',['room','bio','fashion','folks'].includes(k)||k==='home'&&extra==='hall');$('pane').hidden=false;$('pane').scrollTop=0;
  let t='',name='',b=s.b;
  if(k==='room'||k==='home'&&extra==='hall')[name,t]=roomShelf(extra);
+ else if(k==='commons'){name='살림과 구휼';t=commonsPage(s)}
  else if(k==='intervention'){name='군사 지원과 보복전';t=aidLedger()}
  else if(k==='frontier'){name='망명 · 구원 · 봉기';t=frontierPanel()}
  else if(k==='bio')[name,t]=personalPage(extra);
@@ -136,7 +137,7 @@ function openPane(k,extra=''){
  const h=houses[chosen],lord=houses[armsOf(chosen)];
  t='<small>'+h.en+'　·　'+estate().name+'　·　'+esc(s.weather)+'　·　평온 '+s.order+'</small>';
  t+='<div class="roll"><canvas width="354" height="152" data-plate="'+chosen+'"></canvas><span>'+lord.device+' 문장<small>'+h.dress+'</small><small>통치자 · 주민 · 수비대</small></span></div>';
- t+=alarmPanel()+townReport(s)+fortReport(s);
+ t+=wide('commons','살림과 구휼 · 에일집')+alarmPanel()+townReport(s)+fortReport(s);
  if(s.marchland||s.lastRising||s.lastAppeal||pleaAt(s))t+=wide('frontier','망명 · 구원 · 봉기');
  const wounds=(world.aid||[]).filter(e=>e.home===chosen);
  if(wounds.length||s.fallen){
@@ -188,11 +189,11 @@ function openPane(k,extra=''){
  hud();render()
 }
 function watch(id){hide();focus=id;zoom=1.85;follow();hud()}
-function follow(){let p=s.people.find(p=>p.id===focus);if(p&&packingSalt(p)){focus=-1;return openPane('room','salt')}if(p?.custody){focus=-1;return openPane('room','gaol')}if(p&&atPost(p)){[cx,cy]=shopSite(s,postOf(p));cy-=44;bound();return}if(p&&inChapel(p)){[cx,cy]=estate().shrine;cy-=44;bound();return}if(p&&indoors(s,p)){[cx,cy]=doorOf(s,p);cy-=44;bound();return}if(p)p=shownResident(p);if(p?.station){focus=-1;setView(true);return}if(p){cx=p.x;cy=p.y-42;bound()}else focus=-1}
+function follow(){let p=s.people.find(p=>p.id===focus);if(p&&atAlehouse(p,s.t)){focus=-1;return openPane('room',s.ale.key)}if(p&&packingSalt(p)){focus=-1;return openPane('room','salt')}if(p?.custody){focus=-1;return openPane('room','gaol')}if(p&&atPost(p)){[cx,cy]=shopSite(s,postOf(p));cy-=44;bound();return}if(p&&inChapel(p)){[cx,cy]=estate().shrine;cy-=44;bound();return}if(p&&indoors(s,p)){[cx,cy]=doorOf(s,p);cy-=44;bound();return}if(p)p=shownResident(p);if(p?.station){focus=-1;setView(true);return}if(p){cx=p.x;cy=p.y-42;bound()}else focus=-1}
 function tap(x,y){
  if(panelName){hide();return}
  if(bare)return;
- let pt=[cx+(x-w/2)/sc/zoom,cy+(y-h/2)/sc/zoom],near=s.people.filter(p=>!packingSalt(p)&&!p.station&&!p.custody&&!p.flight?.inside&&!atPost(p)&&!inChapel(p)&&!indoors(s,p)).map(p=>shownResident(p)).map(p=>[p.id,dist(pt,[p.x,p.y-16])]).sort((a,b)=>a[1]-b[1])[0];
+ let pt=[cx+(x-w/2)/sc/zoom,cy+(y-h/2)/sc/zoom],near=s.people.filter(p=>!atAlehouse(p,s.t)&&!packingSalt(p)&&!p.station&&!p.custody&&!p.flight?.inside&&!atPost(p)&&!inChapel(p)&&!indoors(s,p)).map(p=>shownResident(p)).map(p=>[p.id,dist(pt,[p.x,p.y-16])]).sort((a,b)=>a[1]-b[1])[0];
  const d=estate();
  const patient=world.aid?.find(e=>tendingIn(e,clock())===chosen&&dist(pt,streetPoint(e,...aidSite(aidLayout(e),clock())))<42);
  if(patient)return watchAction(null,patient);
@@ -222,6 +223,9 @@ function tap(x,y){
  focus=-1;zoom=1;bound();hud()
 }
 function command(k){
+ if(k.startsWith('poor-')&&Object.hasOwn(poorLaws,k.slice(5))){
+  commonFund(s).policy=k.slice(5);save();return openPane('commons')
+ }
  if(fieldWatch)return fieldCommand(k);
  if(/^revenge[0-9]+$/.test(k))return patrolWatch(+k.slice(7));
  if(/^border[0-6]$/.test(k))return trackBorder(+k.slice(6));

@@ -79,7 +79,7 @@ function related(a,b){
 }
 function receiveResident(v,p,infant,migrant){
  if(migrant){
-  for(const k of ['uid','noble','sex','name','birth','child','lifespan','trait','charm','taste','coins','renown','parents','ancestors','generation','memories'])
+  for(const k of ['uid','noble','sex','name','birth','child','lifespan','trait','charm','taste','coins','renown','parents','ancestors','generation','memories','debt','stall','soldTool','fedUntil','idleDays'])
    p[k]=migrant[k];
   p.spouse=p.crush=p.rival=p.friend=null;v.past=v.past.filter(q=>q.uid!==p.uid)
  }else giveIdentity(v,p,infant?0:19+Math.floor(rollLife(v)*17));
@@ -275,9 +275,11 @@ function seasonsOfLife(v,f){
     noteLife(p,'성인이 되어 일손을 보탰다.');add(p.name+' · 어른이 됐다.','성장')
    }
    if(ageOf(p,v.t)>=18){
-    const jobsDone=Math.max(0,p.work-(p.lastWork||0));
+    const jobsDone=Math.max(0,p.work-(p.lastWork||0)-(p.idleDays||0));
     const wages=Math.floor(jobsDone/7)+(p.trait===3?1:0)+Math.min(3,Math.floor((p.shopDays||0)/5));
-    p.coins=limit(p.coins+wages-(v.hunger?5:1)-(v.occupation?2:0),0,80);
+    p.coins=limit(p.coins+wages-(p.fedUntil>v.t?0:Math.max(v.alarm?.price||1,v.hunger?5:1))-(v.occupation?2:0),0,80);
+    p.idleDays=0;
+    if(p.soldTool&&p.coins>=4&&!p.debt){p.coins-=2;v.gold+=2;delete p.soldTool;noteLife(p,'새 연장을 샀다.')}
     p.shopDays=0;
     p.lastWork=p.work;
     if(v.order>=65)p.renown=Math.min(35,p.renown+1)

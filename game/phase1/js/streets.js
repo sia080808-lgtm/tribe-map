@@ -128,7 +128,7 @@ function resolveStreet(d,layer,visible){
  const points=new Map(),blocks=streetBlocks(d),trees=stand.points;
  const walled=s.b.wall||s.b.fence;
  const actors=layer.actors;
- actors.sort((a,b)=>a.priority-b.priority||b.left+b.right-a.left-a.right);
+ actors.sort((a,b)=>a.priority-b.priority||(a.stretcher&&b.stretcher?a.key.t-b.key.t:b.left+b.right-a.left-a.right));
  // Anticipate oncoming traffic before two ground contacts meet. Each
  // pedestrian keeps to their own right; a stopped worker keeps their place.
  if(recent&&dt>0)for(const a of actors){
@@ -172,7 +172,7 @@ function resolveStreet(d,layer,visible){
   const {left:L,right:R,half:H,key}=a;
   const x=a.x+(a.dodgeX||0),y=a.y+(a.dodgeY||0);
   const old=recent&&previous.points.get(key);
-  const keep=old&&Math.hypot(old.ax-a.x,old.ay-a.y)<52&&Math.hypot(old.x-a.x,old.y-a.y)<103;
+  const keep=old&&(a.stretcher||Math.hypot(old.ax-a.x,old.ay-a.y)<52&&Math.hypot(old.x-a.x,old.y-a.y)<103);
   const dx=keep?a.x-old.ax:0,dy=keep?a.y-old.ay:0;
   const obstacles=[];
   for(const q of blocks)obstacles.push([q.l-R,q.t-6,q.r+L,q.b+7]);
@@ -204,6 +204,7 @@ function resolveStreet(d,layer,visible){
     if(sweep&&j<staticN&&cutsBox(old.x,old.y,u,v,...q))return false
    }
    if(walled){
+    if(keep&&Math.hypot(u-old.x,v-old.y)<120&&wallCrossing(d,old.x,old.y,u,v))return false;
     if(touchesCurtain(d,u,v,full?L:foot,full?R:foot,wide&&full?13:6,5,4))return false;
     if((u!==a.x||v!==a.y)&&insideRing(d,[u,v])!==ring)return false
    }
@@ -222,7 +223,9 @@ function resolveStreet(d,layer,visible){
   }
   // Advance toward the saved route with a bounded correction. Compare two
   // passing lanes before stopping, so opposing walkers can pass shoulder to shoulder.
-  if(keep&&dt===0&&dx===0&&dy===0&&free(old.x,old.y,false,false)){
+  if(keep&&a.stretcher&&a.still&&old.stretcher&&old.still){
+   X=old.x;Y=old.y
+  }else if(keep&&dt===0&&dx===0&&dy===0&&free(old.x,old.y,false,false)){
    X=old.x;Y=old.y
   }else{
    offer(x,y);
@@ -267,7 +270,17 @@ function resolveStreet(d,layer,visible){
     for(const [u,v] of compass)offer(x+u*r,y+v*r,2);
    if(X===undefined){X=x;Y=y}
   }
-  const record={tight:a.tight,waypoint:dt===0&&keep?old.waypoint:a.waypoint,x:X,y:Y,ax:a.x,ay:a.y,left:L,right:R,half:H};
+  // A rigid team holds its lane. A second litter or a changing clearance
+  // correction at a post must not kick it to the opposing side of the road.
+  if(a.stretcher&&keep&&old.stretcher){
+   const change=Math.hypot(X-old.x,Y-old.y),limitStep=dt*105;
+   if(change>limitStep){
+    const q=limitStep/change;
+    X=tween(old.x,X,q);Y=tween(old.y,Y,q)
+   }
+  }
+  a.xShown=X;a.yShown=Y;
+  const record={stretcher:a.stretcher,still:a.still,tight:a.tight,waypoint:dt===0&&keep?old.waypoint:a.waypoint,x:X,y:Y,ax:a.x,ay:a.y,left:L,right:R,half:H};
   points.set(key,record);placed.push(record);
   if(visible(X,Y-22,Math.max(115,L+55,R+55),153)){
    layer(Y+(a.depth||0),()=>{

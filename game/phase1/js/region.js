@@ -61,12 +61,19 @@ function estuary(d){
   const x=890+fr()*700,y=fr()*885;
   if(x>coastline(y)+13)local(x,y,fr()*.7+.5,()=>path('M-13 0q6 2 10 -2q7 4 14 0',1.35,'','#5b5e55'))
  }
- for(const [x,y,w] of [[1229,398,183],[1197,510,224],[1151,593,181]]){
+ // The landing starts on dry bank beyond both circuits. Guide stones lead
+ // through the two aligned water gates. No pier forms a walkable shortcut.
+ for(let j=0;j<9;j++)for(const sign of [-1,1]){
+  const x=1084+j*16,y=349+sign*(11+j%3);
+  line([x,y,x+7,y+(j%3-1)],1.8,'#ad977d')
+ }
+ for(const [left,y,right] of saltBerths){
+  const w=right-left,x=left+w/2;
   timberSpan(x,y,w,false);
   for(let u=-w/2;u<=w/2;u+=31)line([x+u,y+23,x+u,y+8],3.5)
  }
  ship(1436,475,1.67);ship(1285,708,1.05);ship(1393,269,.92);
- path('M1305 341q10 -10 22 -2q4 -11 15 -11M1331 355q7 -9 14 -1q6 -9 13 -5',2);
+ path('M1305 301q10 -10 22 -2q4 -11 15 -11M1331 315q7 -9 14 -1q6 -9 13 -5',2);
  const [sx,sy]=saltYard(d);local(sx-581,sy-683,1,()=>{
  // Evaporation beds in front of the warehouse.
  path('M512 710L549 699H660L631 719H511Z',1.6,'#eff0e5', '#786951');

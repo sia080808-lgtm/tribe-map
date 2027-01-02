@@ -93,6 +93,7 @@ function mendBreach(v){
  setFoot(p,tread(f.route,(v.t-f.began)/(f.ready-f.began)));
  if(v.t<f.ready)return;
  p.rescue='성문 수리';f.work+=.1/(f.burnt?30:15);
+ if(f.work>1-1e-8)f.work=1;
  if(f.work>=1){
   releaseCrew(v,p);delete v.gap;
   atVillage(v.i,()=>add('성 입구를 고쳐 다시 지킬 수 있어요.','건축'))

@@ -14,9 +14,9 @@ const yardLayouts=new Map();
 function wallLayout(i,l){
  const key=i*10+l;
  if(yardLayouts.has(key))return yardLayouts.get(key);
- const from=fortPlan(i,l-1),to=fortPlan(i,l),old=oldPlans[i],curtain=old.segments.slice(1,-1);
- const fresh=l===5?curtain:l===4?to.segments.slice(0,-2):old.segments;
- // Keep the two original shoulders of the gate, including during dismantling.
+ const from=fortPlan(i,l-1),to=fortPlan(i,l),old=oldPlans[i],curtain=old.segments;
+ const fresh=l===5?curtain:l===4?to.segments:old.segments;
+ // Salvage both old gate shoulders with their courses. Rebuild the complete inner circuit at level five.
  const third=(edges,j)=>edges.slice(Math.floor(edges.length*j/3),Math.floor(edges.length*(j+1)/3));
  const mid=([x,y,X,Y])=>[(x+X)/2,(y+Y)/2];
  const layout=Array.from({length:3},(_,j)=>{

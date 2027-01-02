@@ -119,7 +119,7 @@ function stopAtGate(d,u){
 function stopAtPostern(d,u){
  const [x,y]=u.prev,[X,Y]=u.pt;
  if(x===X&&y===Y)return;
- for(const g of rampartShape(d).posterns){
+ for(const g of rampartShape(d).doors){
   const a=(x-g.x)*g.ay-(y-g.y)*g.ax,b=(X-g.x)*g.ay-(Y-g.y)*g.ax;
   if(a*b>0||a===b)continue;
   const q=a/(a-b),dx=X-x,dy=Y-y;
@@ -137,6 +137,9 @@ function tickLine(r){
  for(const u of l.units){
   if(u.hp<=0||t<u.enter)continue;
   walkLine(u,t);
+  if(f.wall&&!u.attack&&!u.special&&!V(z.b).gap&&u.phase!=='sortie'&&insideRing(d,u.prev)&&!insideRing(d,u.pt)){
+   u.pt=u.prev;u.walking=false;delete u.road
+  }
   if(u.attack&&f.wall){
    if(!V(z.b).gap)stopAtGate(d,u);
    stopAtPostern(d,u)

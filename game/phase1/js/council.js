@@ -52,7 +52,7 @@ function activeLaw(v,k){return v.council?.law===k&&v.council.until>st.t}
 function watchmen(v){return v.people.filter(p=>p.job===8&&p.phase===1).length}
 function watchStrength(v){
  const q=v.council;
- return Math.min(8,watchmen(v)+Number(!!v.b.tower)+Number(!!v.b.wall)+
+ return Math.min(8,watchmen(v)+Number(v.commons?.watch>v.t)*2+Number(!!v.b.tower)+Number(!!v.b.wall)+
   Number(q.alarm>st.t)+Number(activeLaw(v,'watch'))+(v.i===6&&v.stone>=6?1:0))
 }
 function drillBonus(v){return Math.floor(v.council.drill/3)}

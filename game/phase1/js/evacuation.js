@@ -18,6 +18,8 @@ function guardRoster(v,z,t){
 }
 function beginAlarm(v,z){
  const d=estates[v.i],t=v.t;
+ for(const p of v.people)if(p.errand)endErrand(v,p);
+ if(v.theft)closeTheft(v,v.theft,'비상사태로 수색 중단');
  v.alarm={id:z.id,at:t,stock:v.food,issued:0,short:0,closed:z.field.start,gate:!!z.field.wall,blocked:0};
  v.ritual=0;delete v.serviceAt;delete v.familyScene;
  if(!z.line)for(const [j,p] of guardRoster(v,z,t).entries()){
@@ -63,6 +65,7 @@ function flightStep(p,t){
  }
  if(p.path.length)return;
  if(p.call){p.phase=1;return}
+ if(f.duty)return;
  if(f.dest){
   f.inside=true;f.enter=t;delete f.transfer;p.rescue=refugeName(f.dest)+' 대피 완료'
  }else f.hiding=true
@@ -94,7 +97,12 @@ function alarmTick(v,z){
  if(!z){
   liftAlarm(v);
   for(const p of v.people)if((p.flight||p.call)&&t>=a.clear+1+(p.id%9)*.37){
-   delete p.flight;delete p.call;releaseCrew(v,p);
+   delete p.flight;delete p.call;
+   if(a.suspect===p.uid){
+    const e=bookLocal(v,v.i,'theft',p.name,'배급 곡식 절도',[p.x,p.y],{proof:true,uid:p.uid});
+    p.custody=e.id;p.rescue='구금 중';p.job=9;p.path=[];continue
+   }
+   releaseCrew(v,p);
    if(v.damage?.[p.house]){p.job=15;p.phase=0;walkTo(p,doorOf(v,p))}
   }
   if(!v.people.some(p=>p.flight||p.call))delete v.alarm;
@@ -103,6 +111,7 @@ function alarmTick(v,z){
  if(v.gap&&!a.breach){
   a.breach=t;atVillage(v.i,()=>add('방어선이 무너졌다. 성과 예배당에서 대피를 이어간다.','피난'))
  }
+ const hazards=cordonTick(v,z);
  let route,openRoute,second;
  const entrances=[offset(d.hall,0,23),offset(d.shrine,0,23)];
  const recheck=Math.round(t*10)%6===0;
@@ -113,6 +122,11 @@ function alarmTick(v,z){
    startFlight(p,t)
   }
   const f=p.flight;
+  if(z.line&& !f.inside && z.line.units.some(u=>u.attack&&u.hp&&u.enter<=t&&dist(u.pt,[p.x,p.y])<72)){
+   if(f.duty)headIn(p);
+   f.hiding=true;f.dest='';f.planned=false;p.path=[];p.rescue='엄폐 중';continue
+  }
+  if(f.duty&&cordonStep(v,p,z,hazards))continue;
   if(f.transfer&&!f.moved&&t>=f.depart&&f.inside){
    if(v.occupation){delete f.transfer;continue}
    second??=paths(d).refugeRoutes([entrances[Number(f.transfer==='chapel')]],warHazards(d,z,t));

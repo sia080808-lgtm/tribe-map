@@ -33,11 +33,14 @@ for(const mode of ['caught','lost','released','solved','aborted']){
  }
  theftRoll=realRoll;console.log('PASS',mode)
 }
-createWorld();until(30);assert(V(4).theft);resumed(37);resumed(56);
-assert(V(4).thefts?.length===1);
-createWorld();until(81);const v=world.v.find(a=>a.council.cases.length);
+// The first estate to be targeted varies with guards and household spending.
+createWorld();until(30);const target=world.v.find(a=>a.theft);assert(target);
+resumed(37);resumed(56);assert(V(target.i).thefts?.length===1);
+createWorld();
+while(clock()<1600&&!world.v.some(a=>a.council.cases.length===1))worldTick();
+const v=world.v.find(a=>a.council.cases.length===1);
 assert(v);const c=v.council.cases[0];delete v.gaol;delete c.writ;
-gaolTick(v);gaolTick(v);assert.equal(custody(v).length,1);resumed(116);
+gaolTick(v);gaolTick(v);assert.equal(custody(v).length,1);resumed(clock()+35);
 assert.equal(V(v.i).gaol.ledger.filter(a=>a.kind==='판결').length,1);
 console.log('PASS live search, pending spy case migration, replay');
 createWorld();s.b.wall=1;const p=s.people[0];cancelTask(s,p);

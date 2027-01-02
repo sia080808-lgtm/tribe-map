@@ -79,6 +79,7 @@ function assign(p){
  else if((s.damage||s.gap)&&constructionNeed(s)[0]>s.wood&&!num(1)){j=1;pt=around(d.wood,93,49)}
  else if((s.damage||s.gap)&&constructionNeed(s)[1]>s.stone&&!num(2)){j=2;pt=around(d.ore,88,43)}
  else if(horseOpening(s)){j=14;pt=d.work.slice()}
+ else if(p.trait===5&&wayOfLife(p)==='한량'&&!risk&&p.coins>0&&Math.floor(s.t/16)%4!==3){j=9;pt=around(d.square,68,34)}
  else if(f<2&&num(0)<Math.ceil(n*(risk?.42:.29))&&s.crops<Math.min(n*5,200)){j=0}
  else if(f===2&&s.crops>0&&num(0)<Math.ceil(n*.38)){j=0}
  else if(num(3)<(risk||f===3?Math.ceil(n*.28):Math.max(1,Math.floor(n*.12)))){j=3;pt=around(d.hunt,117,48)}
@@ -98,6 +99,7 @@ function assign(p){
 }
 function complete(p){
  let j=p.job,b=s.b,f=season(),boost=s.until>s.t?s.bless:'';
+ if(j===9)p.idleDays=(p.idleDays||0)+1;
  p.work++;
  if(finishOutside(p))j=-1;
  if(j===0){
@@ -197,7 +199,7 @@ function tick(){
  if(Math.floor(s.t/24)!==prev)turn();else issueRations(s);
 
 
- stableTick(s);
+ stableTick(s);commonsTick(s);
  if(s.feud&&s.t>=s.feud){detainBrawler(s);s.feud=0;s.gold=Math.max(0,s.gold-3);s.order=Math.min(100,s.order+6);add('마을 어른들이 중재해 두 집안이 화해했다.','갈등')}
  if(s.pray&&(s.t-s.pray.at>38||s.pray.ask==='rain'&&season()!==1||s.pray.ask==='peace'&&!s.feud&&s.order>57))s.pray=null;
  if(s.serviceAt&&s.serviceAt<=s.t)gatherForService();
@@ -219,6 +221,7 @@ function tick(){
  }
  let [x,y]=p.path[0]||p.aim;
  let d=Math.hypot(x-p.x,y-p.y),v=(p.job===15?10.4:p.job===8||p.job===7?9.4:p.job===5?7:8.1)+(p.id%5)*.4;
+ if(s.commons?.mended>s.t)v*=1.05;
  if(p.outwork&&p.job===p.outwork.job){
   const h=mountFor(s,p);
   if(p.outwork.cargo)v*=h?1.06:.77;else if(h)v*=1.16;
@@ -226,7 +229,8 @@ function tick(){
  }
  if(d<=v){p.x=x;p.y=y;p.path.shift();if(p.path.length)continue;if(p.mission){p.station=true;continue}
  if(p.phase===2){if(!unload(p))complete(p)}
- else{p.phase=1;if(postOf(p)){clockIn(p);continue}if(p.job===15)p.homeSince=s.t;if(p.job===7)p.pewSince=s.t;p.until=p.job===7?s.ritual:p.job===10?s.feud:p.job===8&&s.raid?(s.raid.end??s.raid.at+21):s.t+(p.job===6?6:p.job===8?2.4:1.85)+random()*1.25;if(p.job===4)p.sawAt=s.t;startOutside(p)}}
+ else{p.phase=1;if(postOf(p)){clockIn(p);continue}if(p.job===15)p.homeSince=s.t;if(p.job===7)p.pewSince=s.t;p.until=p.job===7?s.ritual:p.job===10?s.feud:p.job===8&&s.raid?(s.raid.end??s.raid.at+21):s.t+(p.job===6?6:p.job===8?2.4:1.85)+random()*1.25;if(p.job===4)p.sawAt=s.t;startOutside(p);
+ if(p.job<=3)p.until=s.t+(p.until-s.t)*(p.trait===3?.78:p.trait===5?1.45:1)*(p.soldTool?1.22:1)}}
  else{if(!p.outwork?.cargo||Math.abs(x-p.x)>.1)p.dir=x<p.x?-1:1;p.x+=(x-p.x)*v/d;p.y+=(y-p.y)*v/d}
  }
 }

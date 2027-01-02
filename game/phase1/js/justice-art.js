@@ -2,7 +2,7 @@ function theftPose(z,t){
  if(t<z.gone){
   const taking=t>=z.at&&t<z.hit;
   return {pt:t<z.hit?tread(z.route,(t-z.start)/(z.at-z.start)):tread(z.hide,(t-z.hit)/(z.gone-z.hit)),
-   thief:true,moving:!taking,say:taking?z.goods+'에 손을 뻗어요.':t>=z.hit?'도둑이 장물을 들고 달아나요.':z.site+' 쪽으로 몰래 다가가요.'}
+   thief:true,moving:!taking,say:taking&&z.fraud?'장부의 액수를 고쳐 적어요.':taking?z.goods+'에 손을 뻗어요.':t>=z.hit?'도둑이 장물을 들고 달아나요.':z.site+' 쪽으로 몰래 다가가요.'}
  }
  const i=Math.min(2,Math.floor((t-z.gone)/5)),q=(t-z.gone-i*5)/3.4;
  return {pt:tread(z.search[i],q),i,moving:q<1,say:['경비가 발자국을 살펴요.','주민에게 목격한 일을 물어요.','길가에 숨긴 장물을 찾아요.'][i]}
@@ -34,7 +34,10 @@ function justiceArt(layer,t){
  const z=s.theft,guard=(key,x,y,d,moving)=>onStreet(layer,key,x,y,()=>keepGuard(x,y,d,t,armsOf(chosen),moving,1));
  if(z){
   const a=theftPose(z,t),[x,y,dir]=a.pt;
-  if(a.thief)onStreet(layer,z,x,y,()=>prisoner(x,y,dir,t,a.moving,t>=z.hit?'loot':'reach'));
+  if(a.thief&&z.uid&&kin(s,z.uid)){
+   const p=kin(s,z.uid);
+   onStreet(layer,p,x,y,()=>civilMotion({...p,x,y,dir},z.fraud?'fraud':'theft',t,a.moving,t>=z.hit))
+  }else if(a.thief)onStreet(layer,z,x,y,()=>prisoner(x,y,dir,t,a.moving,t>=z.hit?'loot':'reach'));
   else{
    guard(z,x,y,dir,a.moving);
    if(!a.moving){

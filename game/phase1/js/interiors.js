@@ -136,7 +136,7 @@ function housePlate(key,t,life){
  for(const x of [57,88,131,160,249,284,331,362])line([x,206,x+15,206],1.45,'#867764');
  cottageRoom(h,life,t);
  const f=s.damage?.[key];
- if(!f)drawHousehold(life,t);
+ if(!f){drawHousehold(life,t);aleRoom(life,t)}
  else if(f.out){
   for(let j=0;j<5;j++)line([60+j*70,206,64+j*70,145],2.8);
   line([61,153,340,204,64,203,346,152],2.35);

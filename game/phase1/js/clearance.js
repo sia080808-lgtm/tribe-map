@@ -12,14 +12,15 @@ function rampartShape(d){
   const a=run.at(-1),b=runs[(j+1)%runs.length][0],span=dist(a,b);
   return {x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,ax:(b[0]-a[0])/span,ay:(b[1]-a[1])/span,span}
  });
- const gates=gaps(d.walls);if(d.inner)gates.push(...gaps(d.inner).slice(d.level===4?-1:0));
+ const gates=gaps(d.walls);if(d.inner)gates.push(...gaps(d.inner));
  // Wall runs end at road openings. Exclude the main gate, marsh
  // channels and unfinished spans with no posts to support a door.
  const attached=p=>!d.standing||d.segments.some(([x,y,u,v])=>
   (p[0]===x&&p[1]===y)||(p[0]===u&&p[1]===v));
  const posterns=gates.slice(0,d.walls.length-1).filter((g,j)=>
   !waterAt(d.i,g.x,g.y)&&attached(d.walls[j].at(-1))&&attached(d.walls[j+1][0]));
- const shape={edges,outline,gates,posterns,blocks:foundations(d)};
+ const doors=d.inner?posterns.concat(gaps(d.inner).slice(0,-1).filter(g=>!waterAt(d.i,g.x,g.y))):posterns;
+ const shape={edges,outline,gates,posterns,doors,blocks:foundations(d)};
  rampartInfo.set(d,shape);return shape
 }
 function insideRing(d,[x,y]){
@@ -202,4 +203,17 @@ function portalPose(d,x,y,l,r,h,b,litter=false){
  }
  const [u,v]=wallPose(d,x,y,l,r,h,b);
  return [u,v,turn]
+}
+
+// An avoidance correction may slide along a curtain, never across its face.
+function wallCrossing(d,x,y,u,v){
+ const dx=u-x,dy=v-y;
+ for(const e of rampartShape(d).edges){
+  if(Math.max(x,u)<e.west||Math.min(x,u)>e.east||Math.max(y,v)<e.north||Math.min(y,v)>e.south)continue;
+  const den=dx*e.dy-dy*e.dx;
+  if(!den)continue;
+  const a=((e.x-x)*e.dy-(e.y-y)*e.dx)/den,b=((e.x-x)*dy-(e.y-y)*dx)/den;
+  if(a>0&&a<1&&b>=0&&b<=1)return true
+ }
+ return false
 }

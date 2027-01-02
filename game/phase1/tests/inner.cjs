@@ -14,14 +14,15 @@ function trial(seed,outcome){
  const war=SIM.declare(st,st.lords[0],st.lords[4],'raid',4,'test');
  SIM.plan=planner;readEvents();dispatchPending();
  const z=conflict(4).war,f=z.field;
- // Isolate reconstruction from a second siege in this 210-second fixture.
+ // Isolate reconstruction from a second siege in this recovery fixture.
  for(const l of st.lords)l.cd.war=100;
  if(outcome!=='held'){
   b.gold=47;b.food=165;b.b.barn=1;b.wood=70;b.stone=48;a.council.drill=8;b.council.drill=2
  }
  const saved=[],snap=()=>encodeGame(0,0,0),recorded=new Set();
  let fleeing=false,paid=0,loaded=0,wet=false,crew=false,gate=false,returned=false,charged=false;
- while(clock()<210){
+ // Let a replacement builder complete a delayed last course after curfew.
+ while(clock()<210||b.gap&&clock()<250){
   const coins=a.gold,grain=a.food;
   if(outcome==='yield'&&clock()===95.9){b.council.law='bread';b.council.drill=0;b.gold=0;b.b.tower=0}
   worldTick();
@@ -70,10 +71,10 @@ function trial(seed,outcome){
   assert.equal(b.buildLedger.filter(x=>x.key===b.lastSiege.fire&&x.kind==='수리').length,1);
   assert.equal(paid,Number(outcome==='captive'))
  }
- const expected=snap();
+ const expected=snap(),through=clock();
  for(const raw of saved){
   assert(decodeGame(raw));const time=clock();
-  while(clock()<210)worldTick();
+  while(clock()<through)worldTick();
   assert(expected===snap(),'different result after reload at '+time)
  }
  console.log('PASS',outcome,'inner strikes',z.inner.clashes,'evacuated again',b.lastSiege.moves,'restores',saved.length)

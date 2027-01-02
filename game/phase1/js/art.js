@@ -119,7 +119,7 @@ function localRender(factor){
  if(!curfew(s.t))for(let i=0;i<4;i++){const x=(s.t*12+i*37+272)%1550,y=122+sin(s.t*.7+i)*13+i*4;if(visible(x,y,14,13))local(x,y,.85,()=>{let v=sin(s.t*3+i)*4;path('M-12 '+(v-3)+'Q-5 -7 0 0Q4 -6 12 '+(v-4),1.7)})}
  hoistArt(d,layer,visible,clock()+acc);frontierArt(d,layer,visible);refugeArt(d,layer,visible);insideArt(d,layer,visible);
  if(chosen===4)saltLayers(d,layer);
- justiceArt(layer,clock()+acc);visitors(layer,visible);incidentArt(d,layer,visible);
+ commonsArt(layer,clock()+acc);justiceArt(layer,clock()+acc);visitors(layer,visible);incidentArt(d,layer,visible);
  // One fight per town. Use the original gate duel only when its location matches.
  const siegeNow=mapSiege(clock()+acc);
  if(siegeNow?.line&&!siegeNow.resolved)onMapArmy(d,siegeNow,layer,visible);
@@ -136,7 +136,7 @@ function localRender(factor){
   if(battle?.active&&dist([p.x,p.y],d.gate)<102&&p.job===8&&p.id!==focus)continue;
   walkOnStreet(layer,p,()=>villager(p))
  }
- resolveStreet(d,layer,visible);
+ resolveStreet(d,layer,visible);movingDoors(d,layer,visible,clock()+acc);
  for(const paint of layer.ground)paint();
  for(const item of layers.sort((a,b)=>a.y-b.y))item.draw()
  if(s.feud>s.t){local(...offset(d.square,0,-30),1,()=>path('M0 -1L-2 -12M7 1L13 -6M-10 0L-17 -7',2.1))}

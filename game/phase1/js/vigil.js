@@ -106,15 +106,16 @@ function restingFigure(e,t,bandage){
 }
 function bearers(e,t,up,walk,coffin=false,turn=0){
  const angle=-turn*Math.PI/2;
- const sway=walk?sin(t*10):0;
- const carrier=side=>local(33*side*cos(angle),30*side*sin(angle),.9,()=>{
-  c.scale(-side,1);c.translate(0,8*(1-up));
+ const sway=walk?sin((t-(coffin?e.gather:e.pickup))*10):0;
+ const approach=coffin?0:1-smooth(.9,2.25,t-e.t);
+ const carrier=side=>local((33+23*approach)*side*cos(angle),(30+20*approach)*side*sin(angle),.9,()=>{
+  c.globalAlpha*=1-approach;c.scale(-side,1);c.translate(0,8*(1-up));
   for(const k of [-1,1])line([k*3,-12,k*(5+4*sway),-8*(1-up)],2.5);
   c.rotate(.32*(1-up));civilian(e.home,side+2);
   line([1,-21,7,-14,10,-13-4*(1-up)],2.2)
  });
  carrier(1);
- local(0,-2-up*13-Math.abs(sway),1,()=>{
+ local(0,-2-up*13-.33*Math.abs(sway),1,()=>{
   c.scale(1,1-.26*turn);c.rotate(angle);
   c.translate(0,turn*6);
   if(turn>.05){
@@ -196,15 +197,16 @@ function aftermath(d,layer,visible){
   const layout=aidLayout(e),[u,v]=aidSite(layout,t),age=t-e.t;
   const [X,Y,angle=0]=e.walkHome?wallPose(d,u,v,14,14):portalPose(d,u,v,51,51,40,8,true);
   const settle=!e.walkHome&&bedFits(d,[u,v])?1-smooth(0,30,dist([u,v],layout.bed)):0;
-  const x=tween(X,u,settle),y=tween(Y,v,settle),turn=angle*(1-settle);
+  const x=tween(X,u,settle),y=tween(Y,v,settle);
+  const turn=angle*(1-settle);
   const span=e.walkHome?11:49-33*turn;
   onStreet(layer,e,x,y,()=>local(x,y,1,()=>{
    if(age<.8){
     const k=smooth(0,.8,age);
     c.rotate((e.attack?1:-1)*k*1.53);c.translate(0,-6*k);
     local(0,0,.9,()=>fieldSoldier(e.home,e.attack,t,e.j,false,false));
-   }else if(age<1.9)restingFigure(e,t,false);
-   else if(t<e.arrive)bearers(e,t,smooth(1.9,3.6,age)*(1-smooth(e.arrive-.82,e.arrive,t)),t>=e.pickup,false,turn);
+   }else if(age<.9)restingFigure(e,t,false);
+   else if(t<e.arrive)bearers(e,t,smooth(2.25,3.55,age)*(1-smooth(e.arrive-.82,e.arrive,t)),t>=e.pickup,false,turn);
    else if(!e.dead){
     if(e.walkHome){
      const p=kin(s,e.uid);if(p)mournFigure(p,0,0,t,true,false)
@@ -215,7 +217,7 @@ function aftermath(d,layer,visible){
     const k=smooth(e.bury+1.4,e.bury+3.4,t);
     c.scale(1,.17+.83*k);graveMarker(t>e.bury+4.2)
    }
-  }),{left:span,right:span,half:14+18*turn,priority:0,depth:5});
+  }),{left:span,right:span,half:14+18*turn,priority:-2,depth:5,stretcher:!e.walkHome,still:t<=e.pickup||t>=e.arrive&&(!e.procession||t<=e.gather||t>=e.bury)});
   if(chosen!==e.home)continue;
   const helper=kin(s,e.helper);
   if(helper&&t<e.nurseAt){
@@ -286,7 +288,7 @@ function panWar(immediate=false){
   const e=shot.e,i=tendingIn(e,t);
   if(i<0)return;
   if(i!==chosen){setView(false,i,false);mapWatch=shot;immediate=true}
-  pt=aidSite(aidLayout(e),t);k=t>=e.arrive?2.8:2.47
+  pt=streetPoint(e,...aidSite(aidLayout(e),t));k=t>=e.arrive?2.8:2.47
  }else if(unit){
   const dt=limit(10*acc,0,1);
   pt=unit.pt.map((x,i)=>tween(unit.prev[i],x,dt));k=2.83

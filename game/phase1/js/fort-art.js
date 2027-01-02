@@ -103,14 +103,6 @@ function fortDefenses(d,layer,visible){
  if(d.level!==5)return;
  const k=bridgeLift(s,clock()+acc);
  if(k>0)layer(d.gate[1]+4,()=>drawBridge(d,k));
- const war=conflict(s.i)?.war,h=war?.b===s.i?war.inner:null;
- if(h&&!h.opened)layer(d.innerGate[1]+3,()=>{
-  const [x,y]=d.innerGate;
-  const p=(u,b)=>[x+u*(d.out[0]?.38:1),y+u*(d.out[0]?.95:0)-b];
-  for(let j=-36;j<=36;j+=6)line([...p(j,0),...p(j,36)],3);
-  for(const b of [7,25,36])line([...p(-36,b),...p(36,b)],3);
-  if(h.barHits)line([...p(-8,32),...p(3,19),...p(-2,13),...p(7,5)],2.8,verm)
- })
 }
 function fortReport(v){
  const l=fortLevel(v),g=fortGoal(v),b=v.build;

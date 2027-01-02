@@ -44,6 +44,11 @@ function gaolVerdict(v,e,proved,overrule){
  e.release=t+(proved&&serious?16:proved&&!local?8:2);
  if(proved&&serious)e.transfer=true;
  const theft=v.thefts?.find(z=>z.writ===e.id);
+ if(proved&&local&&e.kind==='theft'){
+  const q=kin(v,e.uid),paid=Math.min(q?.coins||0,e.loss||0);
+  if(q){q.coins-=paid;v.gold+=paid;q.renown=Math.max(0,q.renown-3)}
+  e.outcome=(paid?'배상 '+paid+'닢':'이웃 보증')+' · 근신 후 귀가';e.release=t+6
+ }
  if(theft)theft.outcome=e.outcome;
  gaolEntry(v,e,'판결',e.outcome);
  const p=local&&kin(v,e.uid);

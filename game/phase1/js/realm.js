@@ -135,7 +135,7 @@ function clash(r){
 }
 function finish(r){
  if(!r.war||r.war.plan?.battle===false)return;
- let z=r.war,{a,b}=z,u=V(a),v=V(b),power=atVillage(b,defense),held=lineHolds(z,power);
+ let z=r.war,{a,b}=z,u=V(a),v=V(b),power=atVillage(b,defense),held=!v.alarm?.yielded&&lineHolds(z,power);
  const lord=leader(b),owner=lord.seat===b&&!lord.regent?{id:lord.id,name:SIM.nm(lord),arm:armsOf(b)}:null;
  const old=!held&&z.goal!=='raid'?oldCourt(z):null;
  const result=SIM.resolve(st,z.id,{win:held?'defender':'attacker'});
