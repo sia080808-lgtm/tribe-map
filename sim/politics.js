@@ -291,15 +291,16 @@ const wasteland = st => {
   for (const p of st.prov) if (p.waste) { const yrs = (st.t - p.waste) / 12, owner = st.lords[p.owner]; if (yrs < 3) continue;
     const ex = st.exiles.find(e => e.home == p.id), creed = st.adj[p.id].map(x => st.prov[x.to]).find(q => q.creed && q.creedShare > .3);
     const near = st.adj[p.id].map(x => SIM.top(st, st.lords[st.prov[x.to].owner])).filter((o, i, a) => o.alive && a.indexOf(o) == i && o.tre > 350 && SIM.lands(st, o).length < SIM.roomFor(st, o) && !SIM.atWar(st, o));
-    const r = rnd(st);
-    if (r < .07) {                                                                          // 새 나라가 선다
+    // 빈 땅은 오래 묵을수록 소문이 퍼지고 밭이 쉬어, 해마다 사람이 모여들 가망이 커진다. 폐허는 대개 열 해 만에 다시 선다.
+    const more = Math.min(.25, (yrs - 3) * .012), r = rnd(st);
+    if (r < .07 + more) {                                                                          // 새 나라가 선다
       const settlers = 60 + Math.floor(rnd(st) * 60);
       if (ex) { st.exiles = st.exiles.filter(e => e != ex); const v = newHouse(st, p, { house: ex.house, cul: ex.cul, nm: ex.nm, like: ex.v, legit: 65, faith: ex.faith }); p.pe += settlers;
         logSub(st, 'rise', 'exile', `쫓겨났던 ${v.nm}의 집안이 흩어진 사람들을 모아 ${p.n}의 폐허로 돌아왔다. 나라를 다시 세운다.`, { prov: p.id, lords: [v.id], big: 1, ...FX(st, [{ k: 'people', at: p.id, n: settlers, from: -1 }]) }); }
       else if (creed) { const F = st.faiths[creed.creed], v = newHouse(st, p, { faith: creed.creed, legit: 60, like: { ji: 6, sin: 8, in: 7, yong: 5, eom: 7 } }); p.pe += settlers; p.creed = creed.creed; p.creedShare = .8; p.bld.shrine = 1;
         logSub(st, 'rise', 'creed', `${F.n}을(를) 따르는 무리가 ${p.n}의 폐허에 모여 새 나라를 세웠다. 우두머리는 설교자 ${v.nm}.`, { prov: p.id, lords: [v.id], big: 1, ...FX(st, [{ k: 'people', at: p.id, n: settlers, from: -1 }]) }); }
       else { const v = newHouse(st, p, {}); p.pe += settlers; logSub(st, 'rise', 'wander', `떠돌던 사람들이 ${p.n}의 폐허에 모여들었다. ${v.nm}을(를) 우두머리로 세우고 새 나라를 열었다.`, { prov: p.id, lords: [v.id], big: 1, ...FX(st, [{ k: 'people', at: p.id, n: settlers, from: -1 }]) }); }
-    } else if (r < .17 && near.length) {                                                    // 이웃이 돈을 들여 사람을 옮겨 심는다
+    } else if (r < .17 + more && near.length) {                                                    // 이웃이 돈을 들여 사람을 옮겨 심는다
       const o = near.sort((a, b) => b.tre - a.tre)[0], seat = st.prov[o.seat], n = Math.min(90, seat.pe * .15); o.tre -= 250; seat.pe -= n; p.pe += n; p.waste = 0; p.dev = .4;
       if (p.owner != o.id) { if (owner.alive) SIM.grudge(st, owner, o.id, 10); p.owner = o.id; } p.cul = o.cul; p.held = 0;
       log(st, 'settle', `${nm(o)}이(가) 은 250닢을 들여 ${p.n}의 폐허에 사람들을 옮겨 살게 했다.`, { prov: p.id, lords: [o.id], big: 1, ...FX(st, [G(st, 250, o.seat, -1), { k: 'people', at: p.id, n, from: o.seat }]) });
