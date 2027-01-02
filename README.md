@@ -44,6 +44,7 @@
 - GPT 0.10.0~0.13.0 검토(가족, 감독 카메라, 설치 파일): [docs/REVIEW_0.13.0.md](docs/REVIEW_0.13.0.md)
 - GPT 0.14.0~0.18.0 검토(일터 교대, 공성, 습격): [docs/REVIEW_0.18.0.md](docs/REVIEW_0.18.0.md), 줌인하면 나타나는 사람: [docs/FIX_0.18.0_SIGNS.md](docs/FIX_0.18.0_SIGNS.md)
 - 밀밭과 왕관 0.19.0~0.55.0 검토(0.55.0의 멈춤, 들것 교착, 굶어 떠나는 아이, 여섯 명에서 멈춘 마을): [docs/REVIEW_0.55.0.md](docs/REVIEW_0.55.0.md)
+- 들것 교착 고침(부상자가 싸움터에 몇십 년 누워 있던 것): [docs/FIX_0.56.3_LITTER.md](docs/FIX_0.56.3_LITTER.md), 넣는 스크립트 `docs/patches/0.56.3-litter.py`
 - 방치형 재미 설계: [docs/IDLE_DESIGN.md](docs/IDLE_DESIGN.md)
 - 필요한 그림 목록: [docs/GRAPHICS_REQUEST.md](docs/GRAPHICS_REQUEST.md)
 - 함께 일하는 규칙: [HANDOFF.md](HANDOFF.md)
