@@ -67,7 +67,7 @@ function atlasRender(progress=0){prayerPins45.length=0;
  if(!mountWatch&&!chase&&!watch&&!bare&&p<.22){for(let i=0;i<7;i++)mapLabel(i);drawSpotMarks()}
 }
 function setView(map,i=chosen,animate=true,automatic=false){
- mountWatch='';mapWatch=null;main.classList.remove("reading");
+ mountWatch='';mapWatch=null;readingPane('');
  if(i==null||!world.v[i])return;
  let prev=view;chosen=i;s=V(i);view=map?1:0;zoom=1;cx=800;cy=450;focus=-1;panelName='';$('pane').hidden=true;flashUntil=0;
  if(!map&&groundId!==chosen)makeGround();
@@ -125,6 +125,11 @@ function magnify(up,point=null){
 }
 function gestures(){
  let pts=new Map(),pinch=null,lock=false;
+ // Android can interrupt a gesture without delivering the final pointerup.
+ const clearTouches=()=>{pts.clear();drag=pinch=null;lock=false;director.held.clear();director.intercept=null};
+ window.addEventListener('blur',clearTouches);
+ window.addEventListener('resize',clearTouches);
+ document.addEventListener('visibilitychange',clearTouches);
  let xy=e=>rot?[e.clientY,h-e.clientX]:[e.clientX,e.clientY];
  canvas.onpointerdown=e=>{
  canvas.setPointerCapture(e.pointerId);pts.set(e.pointerId,xy(e));
@@ -148,8 +153,9 @@ function gestures(){
  if(!drag)return;
  if(dist(p,drag.pt)>7){drag.move=true;focus=-1;if(!view){cx=drag.cx-(p[0]-drag.pt[0])/sc/zoom;cy=drag.cy-(p[1]-drag.pt[1])/sc/zoom;bound()}}
  };
- canvas.onpointerup=e=>{if(!lock&&drag&&!drag.move)(view?spotTap:tap)(...xy(e),drag.hits);pts.delete(e.pointerId);drag=null;pinch=null};
- canvas.onpointercancel=e=>{pts.delete(e.pointerId);drag=null;pinch=null};
+ canvas.onpointerup=e=>{if(!pts.has(e.pointerId))return;if(!lock&&drag&&!drag.move)(view?spotTap:tap)(...xy(e),drag.hits);pts.delete(e.pointerId);drag=null;pinch=null};
+ canvas.onpointercancel=clearTouches;
+ canvas.onlostpointercapture=e=>{if(pts.has(e.pointerId))clearTouches()};
  let wheelAt=-300;canvas.onwheel=e=>{e.preventDefault();if(!panelName&&performance.now()-wheelAt>130){wheelAt=performance.now();magnify(e.deltaY<0,xy(e))}}
 }
 // Cache geometry by trip, outside the save. Interpolate by distance across the

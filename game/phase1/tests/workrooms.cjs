@@ -32,11 +32,21 @@ const {pathToFileURL}=require('node:url');
    // Reach a staffed village by normal play, without placing buildings by hand.
    // Seasonal worship can recall staff in the middle of a batch.
    // Select an uninterrupted shift, with the next season after closing time.
-   // The first two shifts now overlap a covert recall or night duty.
+   // One of these shifts ends during a theft investigation.
    const full=()=>clock()>4200&&clock()%24+21-dayTime(clock())<24&&dayTime(clock())<11&&world.v.find(v=>shops.every(k=>v.people.some(p=>atPost(p)===k)));
    // Use the default world with a smithy and all six active shops.
    while(clock()<5400&&!full())worldTick();
    if(!full())throw Error('No full workshop day');
+   setView(false,full().i,false);
+   const tower=staffOf(s,'tower');
+   while(dayTime(clock())<34)worldTick();
+   if(s.theft?.uid!==tower.uid||clock()<s.theft.gone||tower.rescue!=='집에 숨음'||
+      sleeping(tower)||roomLife('tower',clock()).active||
+      roomLife(tower.house,clock()).people.some(a=>a.p===tower&&a.act==='sleep'))
+    throw Error('The hiding watchman must not also be asleep or on duty');
+   // The next full shift is uninterrupted. Check all six workers there.
+   while(clock()<5400&&!full())worldTick();
+   if(!full())throw Error('No second full workshop day');
    setView(false,full().i,false);
    const workers=shops.map(k=>staffOf(s,k)),ids=workers.map(p=>p.uid);
    if(new Set(ids).size!==6)throw Error('Double booking');
@@ -56,14 +66,15 @@ const {pathToFileURL}=require('node:url');
     hide()
    }
    if(before!==snap())throw Error('view changed the village');
-   const settle=()=>{while(dayTime(clock())<34)worldTick()};
+   // Late arrivals settle by 34.92. The first wake-up is at 35.05.
+   const settle=()=>{while(dayTime(clock())<35)worldTick()};
    settle();const end=snap();
    if(!decodeGame(before))throw Error('restore failed');
    settle();
    if(snap()!==end)throw Error('inconsistent shift after restore');
    for(const k of shops){
     const p=staffOf(s,k);
-    if(!sleeping(p)||!roomLife(p.house,clock()).people.some(a=>a.p===p&&a.act==='sleep')||roomLife(k,clock()).active)throw Error('missing at home '+k)
+    if(p?.uid!==ids[shops.indexOf(k)]||!sleeping(p)||!roomLife(p.house,clock()).people.some(a=>a.p===p&&a.act==='sleep')||roomLife(k,clock()).active)throw Error('missing at home '+k)
    }
    const counts=shops.map(k=>s.shifts[k].count);
    if(counts.some(n=>n<1))throw Error('incomplete batch '+counts);

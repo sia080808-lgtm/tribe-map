@@ -1,4 +1,4 @@
-const installed41='0.56.4';
+const installed41='0.56.5';
 let updateView41='idle',latest41='';
 function updateEntry(){
  return row('업데이트 확인','v'+installed41+'　›','updates')
@@ -8,7 +8,7 @@ function updatePage(){
  const help={
   checking:'새 버전을 확인하고 있어요.',
   current:'최신 버전을 사용 중이에요.',
-  ready:'새 버전이 있어요. 내려받기 전에 현재 세계를 저장해요.',
+  ready:saveProtected?'기존 기록을 그대로 둔 채 업데이트해요. 임시 세계는 저장되지 않아요.':'새 버전이 있어요. 내려받기 전에 현재 세계를 저장해요.',
   opened:'다운로드한 APK를 열고 안드로이드에서 업데이트를 눌러 주세요.',
   offline:'버전을 확인하지 못했어요. 인터넷 연결을 확인하고 잠시 후 다시 시도해 주세요.',
   browser:'링크를 열 수 없어요. 기본 브라우저를 확인해 주세요.',
@@ -34,6 +34,6 @@ function checkUpdate41(){
  if(window.TribeUpdates)try{window.TribeUpdates.check()}catch{window.tribeUpdateResult('offline','')}
 }
 function download41(){
- if(!save()){updateView41='blocked';openPane('updatePage');return}
+ if(!saveProtected&&!save()){updateView41='blocked';openPane('updatePage');return}
  try{window.TribeUpdates.download()}catch{window.tribeUpdateResult('browser',latest41)}
 }

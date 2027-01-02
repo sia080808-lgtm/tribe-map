@@ -1,6 +1,7 @@
 // A deed stays with its family. A guest bed is a reservation, not a second home.
 const refugeKey=k=>/^camp[0-9]+$/.test(k);
-const staying=(v,p)=>v.relief?.places[p.uid]||p.house;
+// A house key belongs to the current village. A migrant keeps the old uid.
+const staying=(v,p)=>!p||p.home!=null&&p.home!==v.i?null:v.relief?.places?.[p.uid]||p.house;
 const sleepersAt=(v,k)=>v.people.filter(p=>staying(v,p)===k);
 const hallBeds=v=>v.lodging?8:v.b.wall?4:2;
 const shelterSize=(v,k)=>k==='hall'?hallBeds(v):refugeKey(k)?6:working(v,k)?beds(v,k):0;

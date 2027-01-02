@@ -177,7 +177,7 @@ public final class MapActivity extends Activity {
     }
     @Override public void onBackPressed(){
         if(game==null){moveTaskToBack(true);return;}
-        game.evaluateJavascript("(function(){if(typeof ready==='undefined'||!ready)return false;if(panelName){hide();return true}if(bare){document.getElementById('return').click();return true}if(!view){command('continent');return true}return false})()",result->{
+        game.evaluateJavascript("typeof goBack==='function' && typeof ready!=='undefined' && ready && goBack()",result->{
             if(!isFinishing()&&!"true".equals(result))moveTaskToBack(true);
         });
     }
