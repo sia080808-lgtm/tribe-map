@@ -109,6 +109,7 @@ function councilScene(t){
  return result('write','서기가 오늘의 일을 장부에 적어요.')
 }
 function roomLife(key,t){
+ if(key==='inn')return tapLife(t);
  if(key==='salt'||key==='gaol')return justiceLife(key,t);
  if(trades[key])return workshopLife(key,t);
  if(key==='chapel')return chapelLife(t);
@@ -116,7 +117,7 @@ function roomLife(key,t){
  const group=sleepersAt(s,key);
  const people=group.filter(p=>!s.damage?.[key]&&indoors(s,p)).map(p=>({p,slot:group.indexOf(p),act:homeAct(s,p,t)}));
  let seats=group.length;
- if(s.ale?.key===key)for(const p of s.people.filter(p=>atAlehouse(p,t))){
+ if(publicRoom(s)===key)for(const p of s.people.filter(p=>atAlehouse(p,t))){
   const slot=group.indexOf(p);
   people.push({p,slot:slot>=0?slot:seats++,act:'talk',visit:true})
  }
@@ -305,7 +306,7 @@ function drawHousehold(f,t){
  const places=f.home?.loft?Math.max(f.group.length,beds(s,f.key)):n;
  const layout=homeLayout(n,places),{large,seat,span}=layout,z=large?Math.min(.8,6.5/n):1.13;
  const bed=layout.bed,flat=!f.home.loft,door=flat?305:315;
- const fight=s.ale?.key===f.key&&s.ale.fight;
+ const fight=publicRoom(s)===f.key&&s.ale.fight;
  const face=a=>{
   if(f.awake.length<2)return seat(a.seat??a.slot)<218?1:-1;
   const other=f.voice&&a!==f.voice?f.voice:f.awake[f.awake.indexOf(a)+1]||f.awake[f.awake.length-2];
@@ -464,7 +465,7 @@ function roomText(el,value){if(el.textContent!==value)el.textContent=value}
 function flipRoom(dir){
  const key=activeRoom()?.dataset.key;
  if(!key)return;
- const keys=trades[key]&&!s.b[key]?shops:['hall',...homeKeys(s),'chapel',...shops.filter(k=>s.b[k]),'housing',...camps(s),'gaol',...(chosen===4?['salt']:[])];
+ const keys=trades[key]&&!s.b[key]?shops:['hall',...homeKeys(s),...(ownPub(s)?['inn']:[]),'chapel',...shops.filter(k=>s.b[k]),'housing',...camps(s),'gaol',...(chosen===4?['salt']:[])];
  openPane('room',keys[(keys.indexOf(key)+dir+keys.length)%keys.length])
 }
 function roomMemberArt(){
@@ -477,11 +478,15 @@ function updateRoomList(el,life,t){
  const l=leader(chosen);
  const info=life.key==='housing'?aidList():'';
  const domestic=dwellingKey(life.key)?houseDetails(s,life.key):'';
- const signature=[s.ale?.key,s.ale?.mugs,s.ale?.fight?.first,...(life.people||[]).filter(a=>a.visit).map(a=>a.p.uid+'-'+a.p.errand.refused),domestic,info,fortLevel(s),!!s.occupation,s.alarm?.chapel,...refugeGuests(s,life.key).map(p=>'refuge'+p.uid),s.relief?.stamp,s.relief?.vote.t,s.b.wall,s.damage?.[life.key]?.out,s.damage?.[life.key]?.paid,life.demo,life.worker?.house,s.styles.wave,s.lodging,s.abandoned[life.key],!!s.damage?.[life.key],...life.group.map(p=>p.uid+'/'+p.id+'/'+ageOf(p)),holder(chosen),l.gen,l.seat,Math.floor(l.age),Math.floor(l.heir?.age)].join('|');
+ const signature=[pubStage(s),s.ale?.project?.stage,s.ale?.nights,...(life.visitors||[]).map(g=>g.uid),s.ale?.key,s.ale?.mugs,s.ale?.fight?.first,...(life.people||[]).filter(a=>a.visit).map(a=>a.p.uid+'-'+a.p.errand.refused),domestic,info,fortLevel(s),!!s.occupation,s.alarm?.chapel,...refugeGuests(s,life.key).map(p=>'refuge'+p.uid),s.relief?.stamp,s.relief?.vote.t,s.b.wall,s.damage?.[life.key]?.out,s.damage?.[life.key]?.paid,life.demo,life.worker?.house,s.styles.wave,s.lodging,s.abandoned[life.key],!!s.damage?.[life.key],...life.group.map(p=>p.uid+'/'+p.id+'/'+ageOf(p)),holder(chosen),l.gen,l.seat,Math.floor(l.age),Math.floor(l.heir?.age)].join('|');
  if(el.members!==signature){
   // Do not replace an active touch target just as a birth or departure occurs.
   if(director.held.size&&el.members)return;
   el.members=signature;
+  if(life.key==='inn'||dwellingKey(life.key)){
+   const title=$('content').querySelector('h2')?.firstChild;
+   if(title?.nodeType===3)title.textContent=life.key===publicRoom(s)?pubName(s):placeName(life.key)
+  }
   $('roomList').innerHTML=info||warRefugeRows(life.key)+roomRoster(life.key,life);
   roomMemberArt()
  }
@@ -522,5 +527,5 @@ function refreshRoom(el,force=false){
  const sheltered=refugeGuests(s,key).length;
  roomText($('roomLine'),sheltered&&s.occupation?(life.key==='chapel'&&s.alarm?.chapel?'주민들이 손을 들고 항복해요.':'적군이 떠날 때까지 몸을 낮춰요.'):sheltered?sheltered+'명이 이곳에 대피했어요. 식량 '+s.food:life.line);
  updateRoomList(el,life,t);
- sketch(el,()=>key==='housing'?housingPlate(t,life):refugeKey(key)?tentInterior(t,life):life.shop?workshopPlate(t,life):key==='hall'?keepInterior(t,life):key==='chapel'?chapelPlate(t,life):housePlate(key,t,life))
+ sketch(el,()=>key==='inn'?tapInterior(life,t):key==='housing'?housingPlate(t,life):refugeKey(key)?tentInterior(t,life):life.shop?workshopPlate(t,life):key==='hall'?keepInterior(t,life):key==='chapel'?chapelPlate(t,life):housePlate(key,t,life))
 }

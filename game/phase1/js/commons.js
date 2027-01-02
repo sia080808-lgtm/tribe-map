@@ -74,7 +74,7 @@ function settleErrand(v,p,a){
 function sendErrand(v,p,kind,other){
  const d=estates[v.i],t=v.t,market=working(v,'market')?offset(d.market,0,26):d.square;
  const ale=['brew','ale','host'].includes(kind);
- const target=kind==='tab'?(v.i===p.tab.town&&v.ale?.owner===p.tab.from?doorOf(v,kin(v,v.ale.owner)):market):ale||kind==='peace'?doorOf(v,kin(v,v.ale.owner)):{dock:landing,alms:offset(working(v,'barn')?d.barn:d.hall,0,27),
+ const target=kind==='tab'?(v.i===p.tab.town&&v.ale?.owner===p.tab.from?tapDoor(v):market):ale||kind==='peace'?tapDoor(v):{dock:landing,alms:offset(working(v,'barn')?d.barn:d.hall,0,27),
   works:offset(d.square,39,11),rest:offset(d.square,-56,22),patrol:front(d,-39),
   care:other&&doorOf(v,other),sick:doorOf(v,p)}[kind]||market;
  const route=footway(d,[p.x,p.y],target);
@@ -94,6 +94,7 @@ function errandsStep(v,p){
  if(a.ale&&a.back)return pubReturn(v,p,a);
  if(a.ale)return aleStep(v,p,a);
  if(t<a.end)return;
+ if(a.kind==='tapBuild'){completeTapWorks(v,p);return endErrand(v,p)}
  if(!a.back&&['dock','alms','patrol'].includes(a.kind)){
   if(a.kind!=='dock'){settleErrand(v,p,a);a.paid=true}
   a.back=true;a.start=t;a.route=footway(estates[v.i],[p.x,p.y],a.kind==='dock'?offset(estates[v.i].market,0,25):doorOf(v,p));
@@ -104,7 +105,7 @@ function errandsStep(v,p){
 }
 function commonsTick(v){
  const t=v.t;
- settleFight(v);
+ lodgingTick(v);settleFight(v);
  for(const p of v.people)if(p.errand)errandsStep(v,p);
  aleTick(v);
  if(t%4||v.alarm||v.raid||v.risk||v.rising||v.occupation||v.incident||v.build?.yard||v.feud||v.ritual>t||ruins.has(v))return;
@@ -142,13 +143,7 @@ function commonsTick(v){
 const atAlehouse=(p,t)=>p.errand?.ale&&t>=p.errand.at&&!p.errand.back;
 function aleTick(v){
  const t=v.t,h=dayTime(t),day=Math.floor(t/40);
- if(v.ale){
-  const owner=kin(v,v.ale.owner);
-  if(!owner||owner.house!==v.ale.key||v.abandoned[v.ale.key]){
-   for(const p of v.people)if(p.errand?.ale)endErrand(v,p);
-   delete v.ale
-  }
- }
+ if(v.ale&&t%1===0)inheritTap(v);
  if(t%1||v.alarm||v.raid||v.risk||v.occupation||v.rising||v.feud||v.build?.yard||ruins.has(v))return;
  if(!v.ale&&working(v,'market')&&count(v)>=14&&v.food>count(v)*2&&v.wood>3){
   const pool=v.people.filter(p=>able(p)&&ageOf(p,t)>=18&&p.coins>=2&&/^h\d+$/.test(p.house)&&working(v,p.house));
@@ -159,32 +154,38 @@ function aleTick(v){
   noteLife(p,'집 앞에 가지를 내걸고 에일을 팔기 시작했다.',t);
   minute(v.i,'장사',p.name+'의 집에서 에일을 빚기 시작했다.',-1,true)
  }
- const a=v.ale;if(!a||a.fight||tapPolicy(v)==='shut'||!working(v,a.key)||v.hunger||v.food<=count(v)||v.build?.key===a.key)return;
+ const a=v.ale;if(!a||a.fight||tapPolicy(v)==='shut'||!pubUsable(v)||v.hunger||v.food<=count(v)||(!ownPub(v)&&v.build?.key===a.key))return;
+ if(h>=1&&h<=10&&pubStage(v)<4)beginTapWorks(v);
+ if(a.project)return;
  const owner=kin(v,a.owner),ready=p=>able(p)&&!postOf(p)&&![4,8,10].includes(p.job)&&!p.outwork?.cargo&&p.phase!==2;
- if(h>=5&&h<=11&&a.mugs<3&&owner.coins>=1&&v.wood>1&&v.food>count(v)*2&&ready(owner)&&a.brewDay!==day){
-  if(sendErrand(v,owner,'brew'))a.brewDay=day
+ if(h>=5&&h<=11&&a.mugs<(ownPub(v)?6:3)&&(owner.coins>=1||v.gold>=5)&&v.wood>1&&v.food>count(v)*2&&ready(owner)&&a.brewDay!==day){
+  if(sendErrand(v,owner,'brew')){
+   if(!owner.coins){v.gold--;owner.coins++;aleNotice(v,'영지가 양조 재료비 한 닢을 보탰다.')}
+   a.brewDay=day
+  }
  }
  if(h>=14&&h<=19&&a.mugs&&a.openDay!==day&&ready(owner)){
   if(sendErrand(v,owner,'host'))a.openDay=day
  }
  if(h>=16&&h<(tapPolicy(v)==='early'?19:23)&&owner.errand?.kind==='host'&&a.mugs){
   const guests=v.people.filter(p=>p.errand?.kind==='ale'&&!p.errand.back);
-  if(guests.length>=Math.min(3,a.mugs))return;
-  const q=v.people.filter(p=>ready(p)&&p!==owner&&ageOf(p,t)>=18&&!(p.barred>t)&&!p.tab?.late&&!(p.tab?.due<=t)&&p.aleDay!==day&&dist([p.x,p.y],doorOf(v,owner))<485)
+  if(guests.length>=Math.min(ownPub(v)?4:3,a.mugs))return;
+  const q=v.people.filter(p=>ready(p)&&p!==owner&&ageOf(p,t)>=18&&!(p.barred>t)&&!p.tab?.late&&!(p.tab?.due<=t)&&p.aleDay!==day&&dist([p.x,p.y],tapDoor(v))<485)
    .sort((a,b)=>((a.aleDay??-2)-(a.trait===2||wayOfLife(a)==='한량'?2:0))-((b.aleDay??-2)-(b.trait===2||wayOfLife(b)==='한량'?2:0)))[0];
   if(q&&sendErrand(v,q,'ale'))q.aleDay=day
  }
 }
 function aleStep(v,p,a){
  const b=v.ale,owner=b&&kin(v,b.owner);
- if(!owner||!working(v,b.key)||v.build?.key===b.key||v.hunger||v.food<=count(v))return endErrand(v,p);
+ if(!owner||!pubUsable(v)||!ownPub(v)&&v.build?.key===b.key||v.hunger||v.food<=count(v))return endErrand(v,p);
  if(b.fight&&[b.fight.first,b.fight.second,b.owner].includes(p.uid))return;
  const law=tapPolicy(v),closed=law==='shut'||law==='early'&&dayTime(v.t)>=22;
  if(v.t<a.at)return;
  if(a.kind==='brew'&&law==='shut')return endErrand(v,p);
  if(a.kind==='brew'&&v.t>=a.end){
   if(v.food>count(v)*2&&v.wood>1&&p.coins){
-   v.food-=2;v.wood--;p.coins--;v.gold++;b.cost++;b.batches++;b.mugs+=6
+   const lots=ownPub(v)&&v.food>=count(v)*2+4&&v.wood>=3&&p.coins>=2?2:1;
+   v.food-=2*lots;v.wood-=lots;p.coins-=lots;v.gold+=lots;b.cost+=lots;b.batches+=lots;b.mugs+=6*lots
   }
   return endErrand(v,p)
  }

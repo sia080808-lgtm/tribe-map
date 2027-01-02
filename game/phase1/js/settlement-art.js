@@ -135,7 +135,7 @@ function atlasShop(k,x,y){
 }
 function settlementPlate(v,lots,t){
  const level=fortLevel(v),dead=ruins.has(v),z=v.build;
- const stamp=[level,dead,!!v.gap,z?.key,z?.done,...Object.keys(v.b).filter(k=>v.b[k]).sort(),...Object.values(v.damage||{}).map(f=>f.key+!!f.out),
+ const stamp=[pubStage(v),publicRoom(v),level,dead,!!v.gap,z?.key,z?.done,...Object.keys(v.b).filter(k=>v.b[k]).sort(),...Object.values(v.damage||{}).map(f=>f.key+!!f.out),
   ...lots.map(a=>[a.key,a.h.level,a.h.band,a.h.shop,a.h.wear,a.status].join('/'))].join('|');
  const cached=villagePrints.get(v);
  if(cached?.stamp===stamp)return cached;
@@ -167,12 +167,16 @@ function settlementPlate(v,lots,t){
    if(v.b[key])stampAt(key==='mill'||key==='tower'?57:y,()=>dead||v.damage?.[key]?.out?local(x,y,.39,fallenFrame):atlasShop(key,x,y));
    else if(z?.key===key)stampAt(y,()=>path('M'+(x-12)+' '+y+'v-17l12 -9 12 9v17m-24 -16l24 16m-24 0l24 -16',1.4))
   }
+  if(ownPub(v)&&!dead)stampAt(15,()=>local(0,15,.238,()=>innFacade(v,0,true)));
   if(v.i===4)stampAt(58,()=>{croft(105,28,.35);local(99,32,.37,saltBarrel)});
   for(const a of lots){
    const [x,y]=a.pos;
    if(!a.work)stampAt(a.h.n>=11?-6:y,()=>{
     if(dead||a.status==='empty'||a.status==='burnt')local(x,y,.29,fallenFrame);
-    else homePrint(a.h,x,y,atlasScale(v,a.h))
+    else{
+     homePrint(a.h,x,y,atlasScale(v,a.h));
+     if(publicRoom(v)===a.key)cupBoard(x-8,y-6,.29,0,pubStage(v)===1)
+    }
    })
   }
   if(level>=2&&!dead)stampAt(55,()=>atlasRing(plan,level,true,!!v.gap));

@@ -33,6 +33,7 @@ function streetBlocks(d){
  if(d.i===4)put(offset(d.hall,-56,0),34,28);
  if(d.i===4){put(saltYard(d),48,43,4);for(const b of saltCasks(d))put(b,13,26,3)}
  put(d.shrine,38,33);
+ if(innSiteUsed(d))put(innLots[d.i],45,42,6);
  for(const [k,p] of Object.entries(d.sites)){
   if(k==='fence'||k==='wall'||k==='tower'&&s.b.wall||!s.b[k]&&s.build?.key!==k)continue;
   if(k[0]==='h')put(p,capacities[k]===8?54:capacities[k]===6?46:capacities[k]===2?26:d.i===3?41:36,capacities[k]>=6?37:d.i===5?37:28,d.i===6?12:4);

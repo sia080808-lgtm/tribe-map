@@ -76,7 +76,7 @@ function arrive(r){
  if(clock()>=192){borough(u).traffic++;borough(v).traffic++}
  u.gold+=proceeds;u.sold+=proceeds;u.exported++;v.imported++;v.source=a;
  if(r.trip.herd)r.trip.herd.forEach(h=>stableHorse(v,h));else change(v,g,n);
- release(u,'cart',r.id);
+ offerBed(r);release(u,'cart',r.id);
  r.trip=null;r.last=clock();world.trades++;
  broadcast(villages[a]+' → '+villages[b]+' · '+items[g]+' '+n+' / 금화 '+proceeds,'교역',a,b);
 }

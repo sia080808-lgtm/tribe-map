@@ -68,7 +68,7 @@ function resetFortPlans(towns){
  for(let i=0;i<7;i++)estates[i]=towns?.[i].build?.yard?masonryPlan(towns[i]):towns?fortPlan(i,fortLevel(towns[i])):oldPlans[i]
 }
 function peaceForWorks(v,started=false){
- return !v.alarm&&!v.raid&&!v.gap&&!v.risk&&!v.rising&&!v.occupation&&!v.returnParade&&!v.lordReturn&&!v.incident&&
+ return !v.ale?.visitors?.length&&!v.alarm&&!v.raid&&!v.gap&&!v.risk&&!v.rising&&!v.occupation&&!v.returnParade&&!v.lordReturn&&!v.incident&&
   (started||!v.marchland)&&!conflict(v.i)&&!ruins.has(v)&&!Object.keys(v.damage||{}).length&&
   !world.aid?.some(e=>e.home===v.i||e.b===v.i)&&!world.returning?.some(r=>r.b===v.i)&&
   !world.politics?.agents?.some(a=>a.b===v.i)&&!world.v.some(u=>u.marchland?.exile?.here===v.i)

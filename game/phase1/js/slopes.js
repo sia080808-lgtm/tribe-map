@@ -83,6 +83,7 @@ function needsGrade(y,i,j){
 // A cart and a draught horse need more space than a single walker.
 const cartGrids=new WeakMap();
 function freightRoad(d){
+ syncInnLot(d);
  if(!cartGrids.has(d))cartGrids.set(d,navigatorFor(d,true));
  return cartGrids.get(d)
 }

@@ -2,6 +2,7 @@
 // ends at the post. The line across an opening is NOT an obstacle.
 const rampartInfo=new WeakMap();
 function rampartShape(d){
+ syncInnLot(d);
  if(rampartInfo.has(d))return rampartInfo.get(d);
  const edges=d.segments.map(([x,y,u,v])=>{
   const dx=u-x,dy=v-y;
@@ -46,6 +47,7 @@ function touchesCurtain(d,x,y,left,right,up,down=6,pad=8){
 // Prefer the shrine side, even if the nearest cell to the old offset is outside.
 const wardSites=new WeakMap();
 function wardBays(d){
+ syncInnLot(d);
  if(wardSites.has(d))return wardSites.get(d);
  const nav=paths(d),list=[],blocks=rampartShape(d).blocks;
  for(let y=100;y<830;y+=10)for(let x=100;x<1520;x+=10){
@@ -63,6 +65,7 @@ function wardBerth(d,preferred,taken){
  // Care takes longer than a walk past the eaves. Prefer a clear view of
  // the whole team, including the assistant kneeling in front of the bed.
  const roofs=[[...d.shrine,40,90],[...d.hall,93,116]];
+ if(innSiteUsed(d))roofs.push([...innLots[d.i],47,85]);
  for(const [k,xy] of Object.entries(d.sites)){
   if(['fence','wall'].includes(k)||!town.b[k]&&town.build?.key!==k)continue;
   roofs.push([...xy,k[0]==='h'?43:46,k==='mill'||k==='tower'?104:70])

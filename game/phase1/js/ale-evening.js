@@ -20,6 +20,9 @@ function aleCash(v,owner,n){
   owner.coins++;b.sales++;
   b.levy=(b.levy??((b.sales-1)%4))+(tapPolicy(v)==='duty'?2:1);
   if(b.levy>=4){owner.coins--;v.gold++;b.tax++;b.levy-=4}
+  else if(pubStage(v)<4&&b.sales%2&&b.sales>=3&&(b.reserve||0)<4){
+   b.reserve=(b.reserve||0)+1;owner.coins--
+  }
  }
 }
 function settleTab(v,p){
@@ -65,6 +68,10 @@ function pourAle(v,p,order,owner){
  }else{
   order.refused=true;p.rescue='외상 거절';order.end=v.t+1.4;return false
  }
+ if(!order.cups){
+  const guests=a.customers??={};
+  guests[p.uid]=(guests[p.uid]||0)+1
+ }
  a.mugs--;a.served++;
  order.paid=true;order.cups=(order.cups||0)+1;order.poured=v.t;
  p.rescue=order.cups===1?'이야기 나누기':order.cups===2?'술기운이 오름':'만취';
@@ -105,7 +112,7 @@ function aleFight(v,p,q){
 function settleFight(v){
  const b=v.ale,f=b?.fight;if(!f)return;
  const p=kin(v,f.first),q=kin(v,f.second),g=kin(v,f.guard);
- if(v.alarm||v.raid||v.hunger||!p?.errand||!q?.errand||!working(v,b.key)){
+ if(v.alarm||v.raid||v.hunger||!p?.errand||!q?.errand||!pubUsable(v)){
   if(g?.errand?.kind==='peace')endErrand(v,g);
   delete b.fight;return
  }

@@ -97,6 +97,7 @@ function foundations(d){
  if(d.i===4)put(offset(d.hall,-56,0),39,32);
  if(d.i===4){put(saltYard(d),57,50,10);for(const b of saltCasks(d))put(b,22,33,8)}
  put(d.shrine,45,37);
+ if(innSiteUsed(d))put(innLots[d.i],52,45,9);
  for(const [k,p] of Object.entries(d.sites)){
   if(k==='wall'||k==='fence')continue;
   if(k[0]==='h')put(p,d.i===3?54:46,d.i===5?44:35,d.i===6?15:8);
@@ -236,7 +237,7 @@ function navigatorFor(d,cart=false){
  }
  return {snap:p=>point(snap(p)),pathFrom,refugeRoutes}
 }
-function paths(d){return d.nav||(d.nav=navigatorFor(d))}
+function paths(d){syncInnLot(d);return d.nav||(d.nav=navigatorFor(d))}
 function restoreEstates(){
  if(world.estates===1)return;
  for(const v of world.v){

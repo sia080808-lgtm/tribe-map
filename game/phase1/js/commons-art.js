@@ -48,20 +48,14 @@ function civilMotion(p,k,t,moving,load=false){
  })
 }
 function commonsArt(layer,t){
- const b=s.ale;
- if(b&&working(s,b.key)&&!s.abandoned[b.key]){
-  const [x,y]=estate().sites[b.key];
-  layer(y+6,()=>local(x-27,y-23,.9,()=>{
-   line([6,-3,-15,-12,-17,-12],2.4);
-   c.translate(-15,-12);c.rotate(.11*sin(t*2));
-   path('M0 0V8M0 6L-5 4L-4 9L-9 12L-4 15L-4 20L1 17L6 20L6 15L10 10L5 9L6 4Z',1.45,paper);
-   line([0,6,1,15,-4,11],1.25)
-  }))
- }
+ tapSiteArt(layer,t);
  for(const p of s.people){
   const a=p.errand;if(!a||atAlehouse(p,t))continue;
   if(a.guideFor&&kin(s,a.guideFor)?.errand?.guide===p.uid)continue;
   const q=townPose(estate(),interpolate(p));
+  if(a.kind==='tapBuild'){
+   onStreet(layer,p,q.x,q.y,()=>civilMotion(q,'works',t,t<a.at,t<a.at),{left:23,right:23});continue
+  }
   if(a.kind==='peace'){
    onStreet(layer,p,q.x,q.y,()=>keepGuard(q.x,q.y,p.dir||1,t,armsOf(chosen),t<a.at,1));continue
   }
@@ -113,14 +107,14 @@ function commonsPage(v){
  const a=v.ale;
  if(a){
   const p=kin(v,a.owner);
-  out+='<h3>에일집 · '+esc(p?.name||'주인 교체 중')+'</h3>'+row(homeName(a.key),a.mugs+'잔 남음　›','room'+a.key)+
+  out+='<h3>에일집 · '+esc(p?.name||'주인 교체 중')+'</h3>'+row(pubName(v),a.mugs+'잔 남음　›','room'+publicRoom(v))+
    row('양조 '+a.batches+'회 · 재료비 '+a.cost,'매출 '+a.sales+' · 납세 '+a.tax+'닢')+
-   '<small>한 번 빚을 때 곡식 2와 땔감 1을 사고 여섯 잔을 만들어요. 흉년과 포위 중에는 쉬어요.</small>'+pubLedger(v)
+   tapDetails(v)+'<small>곡식 2와 땔감 1로 여섯 잔을 빚어요. 독립 양조장에서는 한 번에 열두 잔까지 빚을 수 있어요.</small>'+pubLedger(v)
  }else out+='<small>주민 14명 이상인 마을에 장터가 서고 곡식과 땔감이 넉넉하면 민가에 에일집이 열려요.</small>';
  if(v.alarm||v.lastSiege)out+=warLedger(v.alarm||v.lastSiege);
  out+='<h3>주민의 살림 · 이름을 눌러 따라가기</h3>';
  for(const p of [...v.people].sort((a,b)=>Number(!!(b.errand||b.flight?.duty))-Number(!!(a.errand||a.flight?.duty)))){
-  out+=row(esc(p.name)+' · '+(ageOf(p)<18?'아이':wayOfLife(p)),esc(duty(p))+' · '+p.coins+'닢　›',atAlehouse(p,v.t)?'room'+v.ale.key:'trail'+p.id)+debtLine(p)+tabRow(p)
+  out+=row(esc(p.name)+' · '+(ageOf(p)<18?'아이':wayOfLife(p)),esc(duty(p))+' · '+p.coins+'닢　›',atAlehouse(p,v.t)?'room'+publicRoom(v):'trail'+p.id)+debtLine(p)+tabRow(p)
  }
  return out
 }
@@ -165,7 +159,7 @@ function quarrelPose(p,role,t,f){
  })
 }
 function pubStatus(f,t){
- const b=s.ale;if(!b||f.key!==b.key)return '';
+ const b=s.ale;if(!b||f.key!==publicRoom(s))return '';
  if(b.fight){
   const g=kin(s,b.fight.guard);
   return t-b.fight.start<1.1?'탁자를 치며 시비를 걸어요.':g?'다툼이 커져 경비가 출동했어요.':'주변 사람들이 싸움을 말려요.'

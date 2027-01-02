@@ -45,7 +45,9 @@ function build(k){
  if(chosen===3&&k==='barn')return lodge(x,y,1.05);
  house(x,y,k[0]==='h'?.93:1.09,k)
 }
+let groundInn=false;
 function makeGround(){
+ groundInn=innSiteUsed(estate());
  groundId=chosen;groundSeason=season();seed=4332+chosen*137;let a=document.createElement('canvas');a.width=W*1.6;a.height=H*1.6;c=a.getContext('2d');c.scale(1.6,1.6);c.lineCap=c.lineJoin='round';c.fillStyle=paper;c.fillRect(0,0,W,H);
  for(let i=0;i<5500;i++){c.globalAlpha=.024+fr()*.04;dot(fr()*W,fr()*H,fr()*.94)}c.globalAlpha=1;
  const d=estate();
@@ -72,7 +74,7 @@ function townClip(factor){
  return (x,y,rx,ry)=>Math.abs(x-cx)<=halfW+rx+sceneMargin&&Math.abs(y-cy)<=halfH+ry+sceneMargin;
 }
 function localRender(factor){
- if(groundId!==chosen||groundSeason!==season()||stand?.d!==estate()||benchStamp!==benchPhases(estate()).join("/"))makeGround();
+ if(groundInn!==innSiteUsed(estate())||groundId!==chosen||groundSeason!==season()||stand?.d!==estate()||benchStamp!==benchPhases(estate()).join("/"))makeGround();
  c=ctx;c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle=paper;c.fillRect(0,0,w,h);c.translate(w/2,h/2);c.scale(sc*zoom*factor,sc*zoom*factor);c.translate(-cx,-cy);c.lineJoin=c.lineCap='round';
  const d=estate(),part=currentScene(),visible=townClip(factor);
  liveRuler=rulerLocation(clock()+acc);

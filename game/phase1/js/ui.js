@@ -20,7 +20,7 @@ function date(t){
 const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 function notice(x){flash=x;flashUntil=performance.now()+3200;hud()}
 function hide(){readingPane('');director.last=performance.now();panelName='';$('pane').hidden=true;focus=-1;save();hud();render()}
-function duty(p){if(!p.rescue&&p.headache>s.t&&p.job<=3)return '숙취 · '+jobs[p.job];if(packingSalt(p))return '소금 창고 · 포대에 담기';if(p.rescue)return p.rescue;if(p.job===4)return workInk.duty(p);if(p.outwork&&p.job===p.outwork.job)return workInk.duty(p);if(postOf(p))return atPost(p)?jobs[p.job]:'출근 중';if(inChapel(p))return '예배 중';if(p.job===7&&p.phase===0)return '예배당 가는 길';if(s.damage?.[p.house]&&p.job===15)return returned(p)?sleeping(p)?'취침 중':'피난 중':'대피 중';return indoors(s,p)?roomDuty(s,p,s.t):p.job===8&&darkAt(clock())?'야간 순찰':jobs[p.job]}
+function duty(p){if(p.mission==='lodging')return villages[p.route]+' · 여관 방문';if(!p.rescue&&p.headache>s.t&&p.job<=3)return '숙취 · '+jobs[p.job];if(packingSalt(p))return '소금 창고 · 포대에 담기';if(p.rescue)return p.rescue;if(p.job===4)return workInk.duty(p);if(p.outwork&&p.job===p.outwork.job)return workInk.duty(p);if(postOf(p))return atPost(p)?jobs[p.job]:'출근 중';if(inChapel(p))return '예배 중';if(p.job===7&&p.phase===0)return '예배당 가는 길';if(s.damage?.[p.house]&&p.job===15)return returned(p)?sleeping(p)?'취침 중':'피난 중':'대피 중';return indoors(s,p)?roomDuty(s,p,s.t):p.job===8&&darkAt(clock())?'야간 순찰':jobs[p.job]}
 function hud(){
  lightHUD();
  $('doors').hidden=!!view;
@@ -138,6 +138,7 @@ function openPane(k,extra=''){
  const h=houses[chosen],lord=houses[armsOf(chosen)];
  t='<small>'+h.en+'　·　'+estate().name+'　·　'+esc(s.weather)+'　·　평온 '+s.order+'</small>';
  t+='<div class="roll"><canvas width="354" height="152" data-plate="'+chosen+'"></canvas><span>'+lord.device+' 문장<small>'+h.dress+'</small><small>통치자 · 주민 · 수비대</small></span></div>';
+ if(s.ale)t+=wide('room'+publicRoom(s),pubName(s)+'　›');
  t+=wide('commons','살림과 구휼 · 에일집')+wide('clinic','치료와 요양 · '+careHouse(s))+alarmPanel()+townReport(s)+fortReport(s);
  if(s.marchland||s.lastRising||s.lastAppeal||pleaAt(s))t+=wide('frontier','망명 · 구원 · 봉기');
  const wounds=(world.aid||[]).filter(e=>e.home===chosen);
@@ -194,8 +195,15 @@ function openPane(k,extra=''){
  for(const el of $('content').querySelectorAll('[data-plate]'))insigniaCanvas(el,Number(el.dataset.plate));
  hud();render()
 }
-function watch(id){hide();focus=id;zoom=1.85;follow();hud()}
-function follow(){let p=s.people.find(p=>p.id===focus);if(p&&atAlehouse(p,s.t)){focus=-1;return openPane('room',s.ale.key)}if(p&&packingSalt(p)){focus=-1;return openPane('room','salt')}if(p?.custody){focus=-1;return openPane('room','gaol')}if(p&&atPost(p)){[cx,cy]=shopSite(s,postOf(p));cy-=44;bound();return}if(p&&inChapel(p)){[cx,cy]=estate().shrine;cy-=44;bound();return}if(p&&indoors(s,p)){[cx,cy]=doorOf(s,p);cy-=44;bound();return}if(p)p=shownResident(p);if(p?.station){focus=-1;setView(true);return}if(p){cx=p.x;cy=p.y-42;bound()}else focus=-1}
+function watch(id){
+ const p=s.people.find(q=>q.id===id);
+ if(p?.mission==='lodging'){
+  const v=V(p.route),g=v.ale?.visitors?.find(g=>g.uid===p.uid);
+  if(g){setView(false,v.i,false);if(g.paid&&!g.end)return openPane('room','inn');
+   const t=g.pause||v.t;[cx,cy]=g.end?tread(g.back,(t-g.leave)/(g.end-g.leave)):tread(g.route,(t-g.start)/(g.at-g.start));zoom=2.8;bound();hud();render();return}
+ }
+ hide();focus=id;zoom=1.85;follow();hud()}
+function follow(){let p=s.people.find(p=>p.id===focus);if(p&&atAlehouse(p,s.t)){focus=-1;return openPane('room',publicRoom(s))}if(p&&packingSalt(p)){focus=-1;return openPane('room','salt')}if(p?.custody){focus=-1;return openPane('room','gaol')}if(p&&atPost(p)){[cx,cy]=shopSite(s,postOf(p));cy-=44;bound();return}if(p&&inChapel(p)){[cx,cy]=estate().shrine;cy-=44;bound();return}if(p&&indoors(s,p)){[cx,cy]=doorOf(s,p);cy-=44;bound();return}if(p)p=shownResident(p);if(p?.station){focus=-1;setView(true);return}if(p){cx=p.x;cy=p.y-42;bound()}else focus=-1}
 function tap(x,y){
  if(panelName){hide();return}
  if(bare)return;
@@ -213,6 +221,9 @@ function tap(x,y){
  }
  for(const k of camps(s))if(dist(pt,offset(tentSite(s,k),0,-16))<32)return openPane('room',k);
  if(near&&near[1]<23&&s.people.find(p=>p.id===near[0])?.job===8)return openPane('bio',s.people.find(p=>p.id===near[0]));
+ if(ownPub(s)){
+  const [x,y]=innLots[s.i];if(Math.abs(pt[0]-x)<47&&pt[1]<y+7&&pt[1]>y-(pubStage(s)===4?72:56))return openPane('room','inn')
+ }
  if(dist(pt,offset(d.hall,0,-54))<70)return openPane('home','hall');
  if(dwellingKey(s.build?.key)&&!s.b[s.build.key]&&dist(pt,[s.build.x,s.build.y-24])<40)return openPane('room','housing');
  for(const k of homeKeys(s)){

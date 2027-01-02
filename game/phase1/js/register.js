@@ -12,9 +12,10 @@ function kinRow(label,id){
 function roomShelf(key){
  const left='<canvas id="roomPlate" width="880" height="448" data-key="'+key+'"></canvas>'+
   '<nav><button data-do="previousRoom" aria-label="이전 집">‹</button><span id="roomLine"></span><button data-do="nextRoom" aria-label="다음 집">›</button></nav>';
- return [key==='gaol'?villages[chosen]+' · 구금과 재판':key==='salt'?villages[chosen]+' · 소금 창고':roomNames[key]?villages[chosen]+' · '+roomNames[key]:key==='hall'?villages[chosen]+' · '+estate().name:key==='chapel'?villages[chosen]+' · 예배당':placeName(key),bookSpread(left,'<div id="roomList"></div>')]
+ return [key===publicRoom(s)?pubName(s):key==='gaol'?villages[chosen]+' · 구금과 재판':key==='salt'?villages[chosen]+' · 소금 창고':roomNames[key]?villages[chosen]+' · '+roomNames[key]:key==='hall'?villages[chosen]+' · '+estate().name:key==='chapel'?villages[chosen]+' · 예배당':placeName(key),bookSpread(left,'<div id="roomList"></div>')]
 }
 function roomRoster(key,life){
+ if(key==='inn')return tapRoster(life);
  if(life.shop)return (s.damage?.[key]?guestRows(key):'')+workshopList(life);
  if(key==='chapel')return chapelRoster(life);
  const hall=key==='hall',family=life.group;
@@ -22,8 +23,8 @@ function roomRoster(key,life){
  let right=guestRows(key);
  if(s.damage?.[key])return right;
  if(dwellingKey(key)&&!s.abandoned[key])right+=houseDetails(s,key);
- if(s.ale?.key===key){
-  right+=row('에일집 · '+s.ale.mugs+'잔','장부와 영업 방침　›','commons');
+ if(publicRoom(s)===key){
+  right+=row('에일집 · '+s.ale.mugs+'잔','장부와 영업 방침　›','commons')+tapDetails(s);
   for(const q of life.people.filter(a=>a.visit&&a.p.errand.kind==='ale')){
    const p=q.p,a=p.errand;
    right+=row(esc(p.name)+' · '+(a.cups||0)+'잔',a.refused?'외상 거절':a.toast||esc(duty(p)),'bio'+p.id)
