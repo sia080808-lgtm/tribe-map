@@ -165,6 +165,7 @@ function chapelRoster(f){
  const names=clerics[chosen];
  let html='<h3>예배당을 돌보는 사람들</h3>'+row('사제 '+names[0],'<span id="priestState"></span>')+
   row('성당지기 '+names[1],'<span id="wardenState"></span>')+
+  row('치료와 요양',careHouse(s)+'　›','clinic')+
   row('마을의 기도','<span id="petition"></span>　›','pray')+
   '<h3>예배에 온 주민　'+f.group.length+'명</h3>';
  if(sealed(s))html+='<p>피난하는 동안 예배를 쉬어요.</p>';

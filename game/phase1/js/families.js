@@ -79,7 +79,7 @@ function related(a,b){
 }
 function receiveResident(v,p,infant,migrant){
  if(migrant){
-  for(const k of ['uid','noble','sex','name','birth','child','lifespan','trait','charm','taste','coins','renown','parents','ancestors','generation','memories','debt','stall','soldTool','fedUntil','idleDays','tab','barred','sleepIn','headache'])
+  for(const k of ['uid','noble','sex','name','birth','child','lifespan','trait','charm','taste','coins','renown','parents','ancestors','generation','memories','debt','stall','soldTool','fedUntil','idleDays','tab','barred','sleepIn','headache','wounds','practice','disability','convalescent'])
    if(migrant[k]!==undefined)p[k]=migrant[k];
   p.spouse=p.crush=p.rival=p.friend=null;v.past=v.past.filter(q=>q.uid!==p.uid)
  }else giveIdentity(v,p,infant?0:19+Math.floor(rollLife(v)*17));
@@ -95,6 +95,7 @@ function leaveResident(v,p,reason){
  if(!p||p.mission)return;
  cancelTask(v,p);
  const spouse=kin(v,p.spouse);
+ if(v.clinic)delete v.clinic.team[p.uid];
  const loss=reason==='별세'||reason==='전사';
  if(spouse){
   spouse.spouse=null;spouse.aloneUntil=v.t+96;

@@ -6,6 +6,7 @@ function aleCup(x,y,t,lift){
  })
 }
 function civilMotion(p,k,t,moving,load=false){
+ if(limitedWork(p)&&moving)return survivorInk(p,p.x,p.y,t,true,p.dir||1);
  const beat=sin(t*5+p.id),a=1+beat;
  indoorWalk(p.x,p.y,p.dir||1,1,t,moving,()=>{
   if(!moving&&['works','wood','field','mill'].includes(k))c.rotate(.1+.17*beat);

@@ -59,10 +59,21 @@ function wardBays(d){
  wardSites.set(d,list);return list
 }
 function wardBerth(d,preferred,taken){
- const available=wardBays(d);
+ const available=wardBays(d),town=V(d.i);
+ // Care takes longer than a walk past the eaves. Prefer a clear view of
+ // the whole team, including the assistant kneeling in front of the bed.
+ const roofs=[[...d.shrine,40,90],[...d.hall,93,116]];
+ for(const [k,xy] of Object.entries(d.sites)){
+  if(['fence','wall'].includes(k)||!town.b[k]&&town.build?.key!==k)continue;
+  roofs.push([...xy,k[0]==='h'?43:46,k==='mill'||k==='tower'?104:70])
+ }
  let best,score=Infinity;
  for(const pt of available){
   let cost=dist(pt,preferred)+dist(pt,d.shrine)*.72;
+  for(const [x,y,w,h] of roofs){
+   const dx=Math.abs(pt[0]-x),dy=y-pt[1];
+   if(dx<50+w&&dy>-49&&dy<h+25)cost+=380+(50+w-dx)*1.25;
+  }
   for(const other of taken){
    const dx=Math.abs(other[0]-pt[0]),dy=Math.abs(other[1]-pt[1]);
    if(dx<106&&dy<54)cost+=3000+(106-dx)*(54-dy)

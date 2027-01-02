@@ -74,7 +74,7 @@ function nightShift(p){
  // Finish bringing the harvest home before going indoors.
  if(p.phase===2&&p.path.length&&[0,1,2,3].includes(p.job))return false;
  const quota=Math.max(1,s.council?.guards||0);
- if(p.child<=s.t&&(p.job===8?num(8)<=quota:num(8)<quota)){
+ if(canEnlist(s,p)&&p.child<=s.t&&(p.job===8?num(8)<=quota:num(8)<quota)){
   p.job=8;p.phase=0;p.task='';
   p.round=(p.round||0)+1;
   walkTo(p,front(d,-23-(p.id%2)*14,(p.round%2?1:-1)*20));

@@ -96,12 +96,15 @@ function restingFigure(e,t,bandage){
   path('M-23 -7Q5 -11 16 -14L23 -7V0L-23 0Z',1.8,paper);
   path('M-13 -7L-10 0M0 -9L4 -1M9 -11L15 -2',1.2)
  }else{
-  local(16,-7-Math.abs(sin(t*2))*.68,1,()=>{
+  const part=e.injury?.part;
+  local(16,-7-Math.abs(sin(t*(e.injury?.infected?4:2)))*.68,1,()=>{
    dot(0,0,7);dot(0,0,5.15,paper);line([-4,-1,-2,0],1.4);
-   if(bandage)path('M-7 -3L6 -7L7 -3L-5 1Z',1.25,paper)
+   if(bandage&&(!part||part==='head'))path('M-7 -3L6 -7L7 -3L-5 1Z',1.25,paper)
   });
   line([-4,-4,3,-6,9,-4],1.45,trim);
-  if(bandage)path('M0 -10L6 -10L3 0H-3Z',1.3,paper)
+  if(bandage&&part==='leg')path('M-22 -7L-14 -9L-13 0L-21 0ZM-18 -7L-17 -1',1.4,paper);
+  else if(bandage&&part==='arm')path('M-6 -7L6 -9L8 -3L-5 -1ZM-2 -7L0 -2',1.4,paper);
+  else if(bandage&&part!=='head')path('M0 -10L6 -10L3 0H-3Z',1.3,paper)
  }
 }
 function bearers(e,t,up,walk,coffin=false,turn=0){
@@ -142,7 +145,8 @@ function graveMarker(k){
 function tender(e,t){
  const dip=.5+.5*sin(t*3.1),band=t-(e.nurseAt||e.start);
  path('M-23 1V7M21 1V7M-25 -1H25',2.25);
- restingFigure(e,t,band>2.1);
+ restingFigure(e,t,band>2.1||e.injury?.doctor?.seen);
+ wardArt(e,t);
  if(band>=0&&e.helper&&kin(s,e.helper)){
   local(28,-1,1,()=>{
    c.scale(-1,1);line([-7,0,2,-8,10,-1],2.4);
@@ -152,7 +156,7 @@ function tender(e,t){
    path('M13 -13L21 -14L21 -8L14 -7Z',1.25,paper)
   })
  }
- if(e.herbs){
+ if(e.herbs&&!e.injury?.doctor?.seen){
   path('M-40 4L-46 -5L-29 -4L-32 4ZM-36 -6L-39 -19L-32 -13L-36 -6L-27 -15',1.7,paper)
  }
 }
@@ -161,6 +165,7 @@ function tendingIn(e,t){
  return e.attack&&t<e.leave+3?-1:e.home
 }
 function mournFigure(p,x,y,t,walking,prayer){
+ if(limitedWork(p))return survivorInk(p,x,y,t,walking,p.dir||1,.96);
  local(x,y,ageOf(p)<18?.79:.94,()=>{
   const step=walking?sin(t*9+p.id):0;
   for(const k of [-1,1])line([k*3,-12,k*(5+step*4),0],2.35);
@@ -234,6 +239,7 @@ function aftermath(d,layer,visible){
    }
   }),{left:span,right:span,half:14+18*turn,priority:-2,depth:5,stretcher:!e.walkHome,still:t<=e.pickup||t>=e.arrive&&(!e.procession||t<=e.gather||t>=e.bury)});
   if(chosen!==e.home)continue;
+  approachingCare(e,t,layer,d);
   const helper=kin(s,e.helper);
   if(helper&&t<e.nurseAt){
    const [a,b]=tread(layout.approach,(t-(e.nurseStart??e.start))/(e.nurseAt-(e.nurseStart??e.start)||1));
@@ -254,7 +260,7 @@ function careLabel(e,t){
  if(t<e.pickup)return e.dead?'전사':'부상';
  if(t<e.arrive)return e.dead?'고향으로':'후송';
  if(e.dead)return !e.start?'추모':t<e.bury?'장례':'작별';
- return e.walkHome?'귀가':'치료'
+ return e.walkHome?'귀가':e.injury?.infected&&!e.outcome?'감염':'치료'
 }
 function careText(e,t){
  const prefix=e.name+' · ';
@@ -263,7 +269,15 @@ function careText(e,t){
  if(t<e.pickup)return prefix+(e.dead?'전사했어요.':'다쳐서 쓰러졌어요.');
  if(e.crew&&!e.dead&&t<e.arrive)return prefix+e.crew.map(m=>kin(V(e.home),m.uid)?.name).join(' · ')+' 후송 중';
  if(t<e.arrive)return prefix+(e.dead?'마지막 길을 함께해요.':'들것으로 옮기고 있어요.');
+ if(e.diedAt&&!e.start)return prefix+'치료 중 세상을 떠났어요.';
  if(e.dead)return prefix+(!e.start?'장례를 기다려요.':(e.kin?'가족':'이웃')+(t<e.bury?'이 모였어요.':'이 마지막 인사를 해요.'));
+ if(e.injury){
+  const a=e.injury,m=a.doctor;
+  if(e.outcome)return prefix+e.outcome+(e.walkHome?' · 집으로 돌아가요.':' · 대피 중이에요.');
+  if(m&&!m.done)return prefix+woundLabel(e)+' · '+careRoles[m.role]+' '+(kin(V(e.home),m.uid)?.name||'')+(t<m.at?' 방문 중':t-m.at<1.85?' 약 준비 중':' 처치 중');
+  if(a.infected)return prefix+woundLabel(e)+' · 열이 내리길 기다려요.';
+  if(!e.helper)return prefix+woundLabel(e)+(m?.seen?' · 치료를 받고 쉬어요.':' · 진료를 기다려요.')
+ }
  if(!e.walkHome&&!e.helper)return prefix+'간병할 사람이 올 때까지 쉬고 있어요.';
  if(t<e.nurseAt)return prefix+(kin(V(e.home),e.helper)?.name||'이웃')+' · 간병하러 오는 중';
  return prefix+(e.walkHome?'나아서 집에 돌아가요.':e.herbs?'약초를 바르고 붕대를 감아요.':'상처를 씻고 붕대를 감아요.')

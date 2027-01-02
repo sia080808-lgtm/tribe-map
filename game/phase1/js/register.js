@@ -80,6 +80,11 @@ function personalPage(p){
   s.people.filter(q=>q.crush===p.uid&&p.crush!==q.uid).map(q=>kinRow('나를 좋아해요',q.uid)).join('');
  let right=(staying(s,p)!==p.house?row('오늘 잘 곳',placeName(staying(s,p))+'　›','room'+staying(s,p)):'')+'<h3>가족</h3>'+(family||'<small>아직 마을에 가족이 없어요.</small>')+(relations?'<h3>마음이 가는 이웃</h3>'+relations:'');
  if(age>=18)right+=row('생활 방식',wayOfLife(p)+(p.stall?' · 좌판 주인':'')+(p.soldTool?' · 연장 없음':'')+(hotHead(p)?' · 다혈질':''))+debtLine(p)+tabRow(p);
+ const profession=medicalRole(s,p),condition=impairment(p);
+ if(profession)right+=row('치료 담당',careRoles[profession]+' · 실습과 진료 '+(p.practice||0)+'회　›','clinic');
+ if(condition)right+=row('몸 상태',condition+'　›','clinic')+'<small>군역과 무거운 일을 쉬고 장터와 기록관에서 일해요.</small>';
+ const patient=world.aid?.find(e=>!e.dead&&e.uid===p.uid);
+ if(patient)right+=row(woundLabel(patient),careLabel(patient,s.t)+'　›','care'+patient.war+'/'+p.uid);
  right+='<h3>살아온 이야기</h3>'+p.memories.map(([y,line])=>'<p><small>'+y+'년　</small>'+esc(line)+'</p>').join('')+row('이웃 만나기','주민 명부　›','folks');
  return [esc(p.name),bookSpread(left,right)]
 }

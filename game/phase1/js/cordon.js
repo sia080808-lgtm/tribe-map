@@ -134,7 +134,7 @@ function cordonTick(v,z){
    a.yielded=true;minute(v.i,'항복','배급이 끊겨 수비대가 항복을 결정했다.',-1,true)
   }
  }
- const pool=v.people.filter(p=>p.flight?.inside&&!p.flight.transfer&&ageOf(p,t)>=18&&ageOf(p,t)<60);
+ const pool=v.people.filter(p=>!limitedWork(p)&&!medicalRole(v,p)&&p.flight?.inside&&!p.flight.transfer&&ageOf(p,t)>=18&&ageOf(p,t)<60);
  if(pool.length<2||v.people.filter(p=>p.flight?.duty).length>=3)return hazards;
  const rank=p=>p.trait===1?2:p.trait===5?0:1;
  const p=pool.sort((a,b)=>rank(a)-rank(b))[0];

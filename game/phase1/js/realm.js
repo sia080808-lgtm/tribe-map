@@ -34,7 +34,7 @@ const involved=(r,i)=>r.a===i||r.b===i,partner=(r,i)=>r.a===i?r.b:r.a;
 const conflict=i=>world.roads.find(r=>r.war&&involved(r.war,i));
 const allies=i=>world.bonds.filter(r=>involved(r,i)).map(r=>partner(r,i));
 const price=[3,4,4,3,3,3,3,2],bundle=[7,2,2,6,3,3,6,3];
-const freePeople=v=>v.people.filter(p=>p.child<=v.t&&!p.mission&&!p.rescue&&![7,10].includes(p.job)).sort((a,b)=>Number(!!postOf(a))-Number(!!postOf(b)));
+const freePeople=v=>v.people.filter(p=>p.child<=v.t&&!limitedWork(p)&&!p.mission&&!p.rescue&&![7,10].includes(p.job)).sort((a,b)=>Number(!!postOf(a))-Number(!!postOf(b)));
 function surplus(v,g){
  if(g===2)return freeHerd(v).length>=bundle[g]+(v.i===2?2:0);
  let keep=g===0?Math.ceil(count(v)*(activeLaw(v,"bread")?2.4:1.85)):g===3||g===6?4:g===7?1:0;
@@ -102,7 +102,7 @@ function march(event,war){
  if(event.plan?.battle===false)return false;
  const plan=event.plan||null;
  const {route,roads,target:b,goal}=event,a=route[0],r=world.roads[roads[0]];
- const u=V(a),v=V(b),troops=freePeople(u).slice(0,Math.min(nArmy(u),u.food,count(u)-2));
+ const u=V(a),v=V(b),troops=freePeople(u).filter(p=>canEnlist(u,p)).slice(0,Math.min(nArmy(u),u.food,count(u)-2));
  if(troops.length<2)return false;
  let size=drillBonus(u)+Number(!!reportAt(a,b))+troops.length+2+Math.floor(chance()*4)+(working(u,'forge')?2:0);
  const mount=freeHerd(u)[0],kit=outfit(u,v,plan,!!mount,stock(u,1)>0);

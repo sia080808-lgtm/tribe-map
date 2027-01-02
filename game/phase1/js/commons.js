@@ -19,7 +19,7 @@ function burghRoll(v){
 function poorLaw(v){
  const b=v.commons;
  if(b?.policy&&b.policy!=='auto')return b.policy;
- if(v.hunger||v.people.some(p=>p.coins===0&&ageOf(p,v.t)>=60))return 'alms';
+ if(v.hunger||v.people.some(p=>p.coins===0&&(ageOf(p,v.t)>=60||limitedWork(p))))return 'alms';
  if(v.order<54||v.theft)return 'patrol';
  return 'works'
 }
@@ -80,7 +80,7 @@ function sendErrand(v,p,kind,other){
  const route=footway(d,[p.x,p.y],target);
  if(route.nodes.length<2||dist(route.nodes.at(-1),target)>95)return;
  cancelTask(v,p);p.job=9;p.phase=0;p.task='';p.path=[];p.rescue=civilLabels[kind];
- const at=t+Math.max(.4,route.total/(kind==='patrol'?92:77));
+ const at=t+Math.max(.4,route.total/((kind==='patrol'?92:77)*paceOf(p)));
  p.errand={kind,ale,route,other:other?.uid,start:t,at,end:at+({brew:5,ale:7,host:12,rest:13,leisure:5,works:4,sick:12,shop:5,patrol:3}[kind]||2.1)};
  p.civicAt=t;return true
 }
@@ -97,7 +97,7 @@ function errandsStep(v,p){
  if(!a.back&&['dock','alms','patrol'].includes(a.kind)){
   if(a.kind!=='dock'){settleErrand(v,p,a);a.paid=true}
   a.back=true;a.start=t;a.route=footway(estates[v.i],[p.x,p.y],a.kind==='dock'?offset(estates[v.i].market,0,25):doorOf(v,p));
-  a.at=t+Math.max(.4,a.route.total/72);a.end=a.at+.8;return
+  a.at=t+Math.max(.4,a.route.total/(72*paceOf(p)));a.end=a.at+.8;return
  }
  if(!a.paid)settleErrand(v,p,a);
  endErrand(v,p)
@@ -113,17 +113,19 @@ function commonsTick(v){
  .sort((a,b)=>(a.civicAt||0)-(b.civicAt||0)||a.coins-b.coins);
  const now=v.people.filter(p=>p.errand),free=k=>!now.some(q=>q.errand.kind===k);
  if(!idle.length||now.length>=Math.max(2,Math.floor(count(v)/9)))return;
+ const veteran=idle.find(p=>limitedWork(p)&&p.coins<=1&&!(p.fedUntil>t));
+ if(veteran&&!night&&policy==='alms'&&v.food>0&&free('alms'))return sendErrand(v,veteran,'alms');
  const poor=idle.find(p=>p.coins<=1||p.debt?.late),q=idle[0];
- if(policy==='patrol'&&v.gold>=3&&!(b.watch>t)&&free('patrol')&&(night||v.order<50))
-  return sendErrand(v,idle.find(p=>p.trait===1)||q,'patrol');
+ if(!limitedWork(q)&&policy==='patrol'&&v.gold>=3&&!(b.watch>t)&&free('patrol')&&(night||v.order<50))
+  return sendErrand(v,idle.find(p=>!limitedWork(p)&&p.trait===1)||q,'patrol');
  if(night)return;
  const tab=idle.find(p=>p.tab?.due<=t);
  if(tab)return sendErrand(v,tab,'tab');
  const due=idle.find(p=>p.debt?.due<=t);
  if(due)return sendErrand(v,due,due.coins<due.debt.sum&&!due.soldTool?'pledge':'pay');
  if(poor&&policy==='alms'&&v.food>0&&!(poor.fedUntil>t)&&free('alms'))return sendErrand(v,poor,'alms');
- if(poor&&policy==='works'&&v.gold>2&&ageOf(poor,t)<65&&free('works'))return sendErrand(v,poor,'works');
- if(v.i===4&&free('dock')&&!(b.nextBoat>t)){if(sendErrand(v,q,'dock'))b.nextBoat=t+32;return}
+ if(poor&&!limitedWork(poor)&&policy==='works'&&v.gold>2&&ageOf(poor,t)<65&&free('works'))return sendErrand(v,poor,'works');
+ if(!limitedWork(q)&&v.i===4&&free('dock')&&!(b.nextBoat>t)){if(sendErrand(v,q,'dock'))b.nextBoat=t+32;return}
  const needy=idle.find(p=>!p.debt&&p.coins<=(p.trait===2?1:0)&&!(p.fedUntil>t));
  if(needy)return sendErrand(v,needy,'loan');
  if((q.civicAt??-100)>t-39||count(v)<8)return;

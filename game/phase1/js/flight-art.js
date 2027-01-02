@@ -2,6 +2,7 @@
 function drawFlight(p,t){
  const f=p.flight,child=ageOf(p)<13,elder=ageOf(p)>=60,dir=p.dir||1;
  const running=!f.hiding&&f.steps>0;
+ if(limitedWork(p)&&!f.hiding)return survivorInk(p,p.x,p.y,t,running,dir);
  const a=(f.steps+acc*100)*(child?.205:.154)+p.id*2;
  const step=running?sin(a):0;
  local(p.x,p.y,child?.74:1,()=>{

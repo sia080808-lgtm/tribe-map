@@ -72,8 +72,16 @@ function assign(p){
  const d=estate(),fields=d.fields;let j=9,i=p.id,pt=around(d.square,84,39),f=season(),b=s.b,n=pop(),risk=s.food<n*1.6;
  p.phase=0;p.task='';p.job=-1;
  if(p.child>s.t){j=11;pt=ageOf(p)<5?doorOf(s,p):around(d.square,127,52)}
- else if(s.raid&&num(8)<Math.min(8,Math.ceil(n*.35))){j=8;pt=front(d,-9-Math.floor(num(8)/3)*30,(num(8)%3-1)*26)}
- else if(s.council&&num(8)<s.council.guards&&!risk){j=8;pt=front(d,-25,num(8)*25-24)}
+ else if(limitedWork(p)){
+  const siteKey=['book','market'].find(k=>dayTime(s.t)<20&&canWork(s,k)&&!s.people.some(q=>postOf(q)===k));
+  if(siteKey){
+   j=trades[siteKey].job;pt=offset(shopSite(s,siteKey),0,24);delete p.benchAt
+  }else{
+   j=9;pt=around(d.square,60,26)
+  }
+ }
+ else if(canEnlist(s,p)&&s.raid&&num(8)<Math.min(8,Math.ceil(n*.35))){j=8;pt=front(d,-9-Math.floor(num(8)/3)*30,(num(8)%3-1)*26)}
+ else if(canEnlist(s,p)&&s.council&&num(8)<s.council.guards&&!risk){j=8;pt=front(d,-25,num(8)*25-24)}
  else if(s.ritual>s.t&&num(7)<Math.min(6,Math.floor(n*.45))){j=7;pt=offset(d.shrine,-53+num(7)*23,27+num(7)%2*18)}
  else if(s.feud>s.t&&num(10)<2){j=10;pt=offset(d.square,-18+num(10)*36,20)}
  else if((s.damage||s.gap)&&constructionNeed(s)[0]>s.wood&&!num(1)){j=1;pt=around(d.wood,93,49)}
@@ -89,7 +97,7 @@ function assign(p){
  else if([1,4,5].includes(s.i)&&num(14)<1&&stock(s,s.i)<18){j=14;pt=s.i===4?offset(saltYard(d),0,30):d.work.slice()}
  else if(num(1)<Math.ceil(n*.13)&&(s.wood<35||s.wood<s.stone)){j=1;pt=around(d.wood,93,49)}
  else if(num(2)<Math.ceil(n*.11)&&s.stone<40){j=2;pt=around(d.ore,88,43)}
- else if(b.fence&&num(8)<1){j=8;pt=front(d,-30,random()*64-32)}
+ else if(canEnlist(s,p)&&b.fence&&num(8)<1){j=8;pt=front(d,-30,random()*64-32)}
  else if(f===3&&num(12)<2){j=12;pt=offset(d.barn,random()*42-21,24)}
  else if(f<2&&s.crops<n*6){j=0}
  else if(risk&&num(3)<6){j=3;pt=around(d.hunt,117,48)}
@@ -199,6 +207,7 @@ function tick(){
  if(Math.floor(s.t/24)!==prev)turn();else issueRations(s);
 
 
+ if(Number.isInteger(s.t))healthTick(s);
  stableTick(s);commonsTick(s);
  if(s.feud&&s.t>=s.feud){detainBrawler(s);s.feud=0;s.gold=Math.max(0,s.gold-3);s.order=Math.min(100,s.order+6);add('마을 어른들이 중재해 두 집안이 화해했다.','갈등')}
  if(s.pray&&(s.t-s.pray.at>38||s.pray.ask==='rain'&&season()!==1||s.pray.ask==='peace'&&!s.feud&&s.order>57))s.pray=null;
@@ -221,6 +230,7 @@ function tick(){
  }
  let [x,y]=p.path[0]||p.aim;
  let d=Math.hypot(x-p.x,y-p.y),v=(p.job===15?10.4:p.job===8||p.job===7?9.4:p.job===5?7:8.1)+(p.id%5)*.4;
+ v*=paceOf(p);
  if(s.commons?.mended>s.t)v*=1.05;
  if(p.outwork&&p.job===p.outwork.job){
   const h=mountFor(s,p);

@@ -129,7 +129,7 @@ function settleFight(v){
 }
 function aleWalkHome(v,p,a){
  const t=v.t,route=footway(estates[v.i],[p.x,p.y],doorOf(v,p)),n=a.cups||0;
- a.back=true;a.route=route;a.start=t;a.at=t+Math.max(.65,route.total/(n>=3?42:n===2?58:73));
+ a.back=true;a.route=route;a.start=t;a.at=t+Math.max(.65,route.total/((n>=3?42:n===2?58:73)*paceOf(p)));
  p.rescue=n>=2?'비틀거리며 귀가':'에일집에서 귀가';
  if(n<3)return;
  p.sleepIn=t-dayTime(t)+44;p.headache=p.sleepIn+12;

@@ -213,6 +213,14 @@ function rollLoss(z,u){
  a=Math.imul(a^(a>>>16),0x45d9f3b);a=Math.imul(a^(a>>>16),0x45d9f3b);
  return ((a^(a>>>16))>>>0)/4294967296
 }
+function recordWarDeath(v,p,e,t){
+ v.deaths++;v.fallen=(v.fallen||0)+1;
+ leaveResident(v,p,'전사');
+ if(v.elder===p.uid)v.elder=null;
+ if(v.relief)reliefPlan(v);
+ for(const q of v.people)if(e.family.includes(q.uid))noteLife(q,p.name+'을 기억하며 기도했다.',t);
+ v.order=Math.max(0,v.order-3)
+}
 function casualty(z,u,t){
  const v=V(u.i),p=kin(v,u.uid),d=estates[z.b],home=estates[u.i];
  if(!p)return;
@@ -232,21 +240,17 @@ function casualty(z,u,t){
  (V(z.b).debris??=[]).push({pt:u.pt,t,kind:'shield',i:u.i});
  p.mission='';p.station=false;p.job=9;p.phase=0;p.path=[];
  if(dead){
-  v.deaths++;v.fallen=(v.fallen||0)+1;
-  leaveResident(v,p,'전사');
-  if(v.elder===u.uid)v.elder=null;
-  if(v.relief)reliefPlan(v);
-  for(const q of v.people)if(family.includes(q.uid))noteLife(q,p.name+'을 기억하며 기도했다.',t);
-  v.order=Math.max(0,v.order-3)
+  recordWarDeath(v,p,event,t)
  }else{
+  event.injury=newWound(event,p,u.armour);
   p.rescue='부상';p.wounds=(p.wounds||0)+1;
-  noteLife(p,villages[z.b]+'에서 싸우다 다쳤다.',t)
+  noteLife(p,villages[z.b]+' 전투 · '+woundLabel(event),t)
  }
  atVillage(v.i,()=>add(p.name+' · '+(dead?'전사':'부상')+' · '+villages[z.b],'전투'))
 }
 function serviceFor(v,e,t){
  const d=estates[v.i],nav=paths(d);
- const adults=v.people.filter(p=>able(p)&&ageOf(p,t)>=18);
+ const adults=v.people.filter(p=>able(p)&&ageOf(p,t)>=18&&!limitedWork(p));
  if(adults.length<2)return;
  v.burials=(v.burials||0)+1;
  e.grave=nav.snap(offset(d.shrine,-67+((v.burials-1)%3)*42,92));
@@ -254,7 +258,7 @@ function serviceFor(v,e,t){
  const family=v.people.filter(q=>e.family.includes(q.uid)&&able(q)&&ageOf(q,t)>=5);
  const attendees=family.length?family:v.people.filter(q=>able(q)&&ageOf(q,t)>=18).sort((a,b)=>Number(b.uid===e.friend)-Number(a.uid===e.friend));
  e.kin=!!family.length;
- e.pall=attendees.slice(0,3).filter(p=>ageOf(p,t)>=18).slice(0,2).map(p=>p.uid);
+ e.pall=attendees.slice(0,3).filter(p=>ageOf(p,t)>=18&&!limitedWork(p)).slice(0,2).map(p=>p.uid);
  const extras=adults.filter(p=>!e.pall.includes(p.uid)).slice(0,2-e.pall.length);
  e.pall.push(...extras.map(q=>q.uid));
  const group=attendees.slice(0,3);
@@ -290,25 +294,30 @@ function aidTick(){
  });
  for(const v of world.v)if(v.debris?.length&&Number.isInteger(t))v.debris=v.debris.filter(a=>t-a.t<64);
  if(!world.aid?.length)return;
+ // Admit all arrivals before assigning beds to the most serious cases.
+ const towns=new Set();
+ for(const e of world.aid){
+  const v=V(e.home);handleTransport(e,v,t);
+  if(e.dead||t<e.arrive||e.walkHome)continue;
+  if(e.start==null)startTreatment(v,kin(v,e.uid),e,t);
+  if(e.injury&&!e.outcome)towns.add(v)
+ }
+ for(const v of towns)for(const e of triage(v))callHealer(v,e,t);
  world.aid=world.aid.filter(e=>{
   const v=V(e.home),p=e.dead?null:kin(v,e.uid);
-  handleTransport(e,v,t);
   if(p){
    p.rescue=t<e.pickup?'부상':t<e.arrive?'후송 중':e.walkHome?'회복 후 귀가':'치료 중';
    if(t>=e.leave||!e.attack)setFoot(p,aidSite(e,t))
   }
   if(t<e.arrive)return true;
-  if(!e.start){
-   if(e.dead){
-    if(sealed(v)||v.raid||world.aid.some(o=>o!==e&&o.home===v.i&&o.mourners&&t<o.end))return true;
-    serviceFor(v,e,t)
-   }else{
-    e.start=t;e.herbs=stock(v,5)>0;
-    if(e.herbs)change(v,5,-1);
-    e.recovered=t+(e.herbs?12:21);
-   }
+  if(!e.dead){
+   findNurse(v,e,t);woundReview(v,p,e,t);
+   if(e.dead)return true
   }
-  if(!e.dead)findNurse(v,e,t);
+  if(e.dead&&!e.start){
+   if(sealed(v)||v.raid||world.aid.some(o=>o!==e&&o.home===v.i&&o.mourners&&t<o.end))return true;
+   serviceFor(v,e,t);if(!e.start)return true
+  }
   for(const a of (e.mourners||[]).concat(e.porters||[])){
    const q=kin(v,a.uid);
    if(!q)continue;
@@ -320,7 +329,7 @@ function aidTick(){
   if(!e.dead&&!e.walkHome&&t>=e.recovered&&!sealed(v)){
    if(nurse)releaseCrew(v,nurse);
    e.walkHome=footway(estates[v.i],e.bed,doorOf(v,p));
-   e.end=t+Math.max(1,e.walkHome.total/51)
+   e.recovered=t;e.end=t+Math.max(1,e.walkHome.total/(51*paceOf(p)))
   }
   if(!e.end||t<e.end)return true;
   if(p){

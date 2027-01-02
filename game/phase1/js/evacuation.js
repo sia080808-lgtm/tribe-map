@@ -13,7 +13,7 @@ function warHazards(d,z,t){
 }
 function guardRoster(v,z,t){
  const d=estates[v.i],rank=p=>(p.job===8?0:1200)+dist([p.x,p.y],d.gate);
- return v.people.filter(p=>able(p)&&ageOf(p,t)>=18&&p.job!==7)
+ return v.people.filter(p=>able(p)&&canEnlist(v,p)&&ageOf(p,t)>=18&&p.job!==7)
   .sort((a,b)=>rank(a)-rank(b)).slice(0,Math.min(nArmy(v),Math.max(2,Math.ceil(z.n*.87))))
 }
 function beginAlarm(v,z){
@@ -54,6 +54,7 @@ function flightStep(p,t){
  if(f?.inside)return;
  const child=ageOf(p,t)<13,elder=ageOf(p,t)>=60;
  let stride=p.call?10.6:elder?8.4:child?10.1:11.2+(p.id%5)*.5;
+ stride*=paceOf(p);
  if(f&&t-f.start<(p.id%5)*.1)return;
  while(p.path.length&&stride>.001){
   const [x,y]=p.path[0],dx=x-p.x,dy=y-p.y,len=Math.hypot(dx,dy),run=Math.min(stride,len);

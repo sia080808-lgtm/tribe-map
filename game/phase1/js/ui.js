@@ -91,6 +91,7 @@ function openPane(k,extra=''){
  $('pane').classList.toggle('book',['room','bio','fashion','folks'].includes(k)||k==='home'&&extra==='hall');$('pane').hidden=false;$('pane').scrollTop=0;
  let t='',name='',b=s.b;
  if(k==='room'||k==='home'&&extra==='hall')[name,t]=roomShelf(extra);
+ else if(k==='clinic'){name='치료와 요양';t=medicalPage(s)}
  else if(k==='commons'){name='살림과 구휼';t=commonsPage(s)}
  else if(k==='intervention'){name='군사 지원과 보복전';t=aidLedger()}
  else if(k==='frontier'){name='망명 · 구원 · 봉기';t=frontierPanel()}
@@ -137,13 +138,13 @@ function openPane(k,extra=''){
  const h=houses[chosen],lord=houses[armsOf(chosen)];
  t='<small>'+h.en+'　·　'+estate().name+'　·　'+esc(s.weather)+'　·　평온 '+s.order+'</small>';
  t+='<div class="roll"><canvas width="354" height="152" data-plate="'+chosen+'"></canvas><span>'+lord.device+' 문장<small>'+h.dress+'</small><small>통치자 · 주민 · 수비대</small></span></div>';
- t+=wide('commons','살림과 구휼 · 에일집')+alarmPanel()+townReport(s)+fortReport(s);
+ t+=wide('commons','살림과 구휼 · 에일집')+wide('clinic','치료와 요양 · '+careHouse(s))+alarmPanel()+townReport(s)+fortReport(s);
  if(s.marchland||s.lastRising||s.lastAppeal||pleaAt(s))t+=wide('frontier','망명 · 구원 · 봉기');
  const wounds=(world.aid||[]).filter(e=>e.home===chosen);
  if(wounds.length||s.fallen){
   t+=row('다친 주민 '+wounds.filter(e=>!e.dead).length+'명','전사한 주민 '+(s.fallen||0)+'명');
   for(const e of wounds){
-   t+=row(esc(e.name),careLabel(e,clock())+'　›','care'+e.war+'/'+e.uid);
+   t+=row(esc(e.name)+(e.injury&&!e.dead?' · '+woundLabel(e):''),careLabel(e,clock())+'　›','care'+e.war+'/'+e.uid);
    const crew=e.delivered?[]:(e.crew||[]).map(m=>kin(s,m.uid)?.name).filter(Boolean);
    if(crew.length)t+='<small>운반 · '+esc(crew.join(' · '))+'</small>';
    if(e.helper&&!e.walkHome)t+='<small>간병 · '+esc(kin(s,e.helper)?.name||'')+'</small>'

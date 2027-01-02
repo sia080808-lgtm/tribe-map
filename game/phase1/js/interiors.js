@@ -26,6 +26,7 @@ function sketch(el,fn){
  finally{c=old}
 }
 function likeness(p,x,y,z,t,flip=false){
+ if(limitedWork(p))return survivorInk(p,x,y,t,false,flip?-1:1,z);
  local(x,y,z*(ageOf(p)<6?.54:ageOf(p)<18?.77:1),()=>{
   c.scale(flip?-1:1,1);
   line([-5,-9,-6,0,-3,0],2.35);line([4,-9,6,0,9,0],2.25);

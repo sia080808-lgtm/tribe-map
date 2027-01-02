@@ -62,6 +62,7 @@ function walkingSpace(p){
  if(p.job===5)r=39;
  if(p.phase===2)l=17;
  if(p.flight)l=r=14;
+ if(p.disability?.cane)r=23;
  if(work&&a){l=16;r=k==='timber'||k==='stone'?65:k==='hunt'?22:47}
  if(role==='load'){l=work?119:57;r=work?r:53}
  if(role==='field')r=92;

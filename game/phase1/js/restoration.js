@@ -155,7 +155,7 @@ function borderTick(v,t){
 }
 function startRising(v,restore,t){
  const g=v.marchland,e=g.exile,d=estates[v.i],nav=paths(d);
- const locals=v.people.filter(p=>able(p)&&ageOf(p,t)>=18&&p.job!==7)
+ const locals=v.people.filter(p=>able(p)&&canEnlist(v,p)&&ageOf(p,t)>=18&&p.job!==7)
   .sort((a,b)=>b.renown-a.renown).slice(0,Math.min(5,Math.floor(g.anger/22)+(restore?0:1)));
  if(!restore&&!locals.length)return;
  const id='district/'+v.i+'/'+g.war+'/'+(++g.round);

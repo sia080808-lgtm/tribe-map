@@ -22,6 +22,7 @@ function altar(){local(...estate().shrine,1,()=>{
  path('M-7 -39L-7 -62L8 -62V-40ZM-11 -61L0 -78L12 -61Z',1.9,paper);
  path('M0 -77V-88M-5 -83H5M3 -24V-4M15 -18V-10M25 -19V-11',1.7);
  path('M-23 0V-10L-18 -17L-13 -10V0ZM-2 -49L-2 -55L1 -58L4 -55V-49Z',1.5,ink);
+ clinicSign(s.clinic?.level)
 })}
 function blade(x,y){local(x,y,1,()=>{
  path('M-24 0L-15 -64L14 -64L23 -1Z M-20 -62L0 -86L21 -61Z',2,paper)

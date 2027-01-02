@@ -25,8 +25,8 @@ function transportPlan(e,t){
   if(hazards.some(h=>dist(h,e.pt)<75))return false;
   if(war.field?.wall&&!V(e.b).gap)hazards.push([...d.gate,38])
  }
- const start=away?home.exit:e.pt,score=q=>dist([q.x,q.y],start)-(e.family.includes(q.uid)?126:0)-(q.trait===1?65:0);
- const pool=v.people.filter(p=>wardVolunteer(v,p,t)&&p.uid!==e.uid).sort((a,b)=>score(a)-score(b));
+ const start=away?home.exit:e.pt,score=q=>(medicalRole(v,q)?460:0)+dist([q.x,q.y],start)-(e.family.includes(q.uid)?126:0)-(q.trait===1?65:0);
+ const pool=v.people.filter(p=>wardVolunteer(v,p,t)&&!limitedWork(p)&&p.uid!==e.uid).sort((a,b)=>score(a)-score(b));
  if(pool.length<2)return false;
  const team=[];
  for(const p of pool){
@@ -100,7 +100,7 @@ function findNurse(v,e,t){
  if(e.helper||e.walkHome||t>=e.recovered||t<(e.checkAt||0))return;
  e.checkAt=t+1;
  const rank=p=>(e.family.includes(p.uid)?0:900)+(p.trait===0?0:120)+dist([p.x,p.y],e.bed);
- const p=v.people.filter(q=>wardVolunteer(v,q,t)&&q.uid!==e.uid).sort((a,b)=>rank(a)-rank(b))[0];
+ const p=v.people.filter(q=>wardVolunteer(v,q,t)&&q.uid!==e.uid&&(!e.injury||!medicalRole(v,q))).sort((a,b)=>rank(a)-rank(b))[0];
  if(!p)return;
  const d=estates[v.i],target=offset(e.bed,27,-7);
  const war=conflict(v.i)?.war;
@@ -108,6 +108,6 @@ function findNurse(v,e,t){
  const approach=aidRoad(d,[p.x,p.y],target,hazards);
  if(!approach)return;
  assignHand(v,p,'부상자 돌보기');e.helper=p.uid;e.nurseStart=t;e.approach=approach;
- e.nurseAt=t+Math.max(.45,approach.total/76);
+ e.nurseAt=t+Math.max(.45,approach.total/(76*paceOf(p)));
  e.recovered=Math.max(e.recovered,e.nurseAt+7)
 }

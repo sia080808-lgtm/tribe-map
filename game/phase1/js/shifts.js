@@ -46,8 +46,8 @@ function assignShifts(h){
   }
   if(staffed>=quota||s.people.filter(p=>postOf(p)).length>=quota)continue;
   const door=offset(shopSite(s,k),0,k==='mill'?36:24);
-  const score=p=>(map[k]?.uid===p.uid?-2000:0)+(p.job===9?-300:0)+(p.job===4?500:0)+dist([p.x,p.y],door);
-  const p=s.people.filter(p=>!(p.sleepIn>s.t)&&!postOf(p)&&!p.rescue&&!p.mission&&!p.station&&ageOf(p)>=18&&p.child<=s.t&&
+  const score=p=>(limitedWork(p)?-3000:0)+(map[k]?.uid===p.uid?-2000:0)+(p.job===9?-300:0)+(p.job===4?500:0)+dist([p.x,p.y],door);
+  const p=s.people.filter(p=>(!limitedWork(p)||k==='market'||k==='book')&&!(p.sleepIn>s.t)&&!postOf(p)&&!p.rescue&&!p.mission&&!p.station&&ageOf(p)>=18&&p.child<=s.t&&
    ![7,8,10,15,3,0,14].includes(p.job)&&p.phase<2&&!(p.outwork&&p.phase===1)).sort((a,b)=>score(a)-score(b))[0];
   if(!p)continue;
   map[k]={uid:p.uid,day,count:0};
@@ -59,7 +59,7 @@ function clockIn(p){
  const k=postOf(p),map=s.shifts??={};
  if(map[k]?.uid!==p.uid)map[k]={uid:p.uid,day:Math.floor(s.t/dayLength),count:0};
  p.benchAt=s.t;
- p.until=s.t+trades[k].cycle
+ p.until=s.t+trades[k].cycle*(limitedWork(p)?1.45:1)
 }
 function shiftTick(p,h){
  const k=postOf(p);
@@ -84,7 +84,7 @@ function shiftTick(p,h){
    if(lot){b.grain-=lot;b.flour=(b.flour||0)+lot}
   }
   if(k==='book'){learn(know(5)?2:1);p.notes=(p.notes||0)+1}
-  p.until+=trades[k].cycle
+  p.until+=trades[k].cycle*(limitedWork(p)?1.45:1)
  }
  return true
 }
