@@ -12,7 +12,7 @@ function warHazards(d,z,t){
  return danger
 }
 function guardRoster(v,z,t){
- const d=estates[v.i],rank=p=>(p.job===8?0:1200)+dist([p.x,p.y],d.gate);
+ const d=estates[v.i],rank=p=>(serviceBand(v,p)?-1500:p.job===8?0:1200)+dist([p.x,p.y],d.gate);
  return v.people.filter(p=>able(p)&&canEnlist(v,p)&&ageOf(p,t)>=18&&p.job!==7)
   .sort((a,b)=>rank(a)-rank(b)).slice(0,Math.min(nArmy(v),Math.max(2,Math.ceil(z.n*.87))))
 }

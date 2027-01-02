@@ -190,9 +190,9 @@ function turn(){
  else if(f===2){add(sealed(s)?'가을이 왔지만 추수를 나갈 수 없다.':'황금빛 이삭이 고개를 숙인다. 추수가 시작됐다.','가을')}
  else {add('첫눈이 내렸다. 가을에 거둔 곡식은 '+s.harvest+'이다.','겨울');s.crops=0}
  horseTurn(s);recover(s,f);
- seasonsOfLife(s,f);resettle(s,f);civicSeason(s,f);
+ seasonsOfLife(s,f);resettle(s,f);civicSeason(s,f);cultureSeason(s);honourSeason(s);
  if((f===0||f===2)&&!ruins.has(s)&&n>cap())s.order-=6;
- if(!sealed(s)&&f===3&&s.food>n*2&&s.order<75){s.food-=n;s.order+=10;add('긴 식탁을 차리고 이웃과 겨울 음식을 나눴다.','잔치')}
+ if(courtSafe(s)&&!s.festival&&!s.inauguration&&!s.hunger&&f===3&&s.food>n*2&&s.order<75){s.food-=n;s.order+=10;startFestival(s,'마을 겨울 잔치','supper',n)}
  if(f===3)for(let p of s.people)if(p.job===0&&p.phase!==2&&!p.mission)assign(p);
  if((year()>=2&&random()<.26||s.order<45)&&s.feud<=s.t&&s.t-s.miss>78){
  s.feud=s.t+18;s.miss=s.t;s.order-=14;add(s.food<n?'남은 곡식을 두고 두 집안이 다툰다.':b.market?'장터 수익을 나누다가 두 집안이 다툰다.':'밭의 경계를 두고 두 집안이 다툰다.','갈등');

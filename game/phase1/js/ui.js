@@ -19,7 +19,7 @@ function date(t){
 }
 const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 function notice(x){flash=x;flashUntil=performance.now()+3200;hud()}
-function hide(){readingPane('');director.last=performance.now();panelName='';$('pane').hidden=true;focus=-1;save();hud();render()}
+function hide(){if(main.classList.contains('reading'))cx=W/2;readingPane('');director.last=performance.now();panelName='';$('pane').hidden=true;focus=-1;save();hud();render()}
 function duty(p){if(p.mission==='lodging')return villages[p.route]+' · 여관 방문';if(!p.rescue&&p.headache>s.t&&p.job<=3)return '숙취 · '+jobs[p.job];if(packingSalt(p))return '소금 창고 · 포대에 담기';if(p.rescue)return p.rescue;if(p.job===4)return workInk.duty(p);if(p.outwork&&p.job===p.outwork.job)return workInk.duty(p);if(postOf(p))return atPost(p)?jobs[p.job]:'출근 중';if(inChapel(p))return '예배 중';if(p.job===7&&p.phase===0)return '예배당 가는 길';if(s.damage?.[p.house]&&p.job===15)return returned(p)?sleeping(p)?'취침 중':'피난 중':'대피 중';return indoors(s,p)?roomDuty(s,p,s.t):p.job===8&&darkAt(clock())?'야간 순찰':jobs[p.job]}
 function hud(){
  lightHUD();
@@ -30,8 +30,9 @@ function hud(){
  $('event').classList.toggle('quietTown',!view);
  const care=!view&&!s.alarm?.inner&&nearbyCare();
  const flight=!view&&s.alarm&&!care&&s.people.some(p=>p.flight);
- $('watchRaid').hidden=view||!flight&&!care&&!publicScene(s,clock()+acc);
- $('watchRaid').textContent=care?careLabel(care,clock()):flight?'피난':'현장';
+ const event=!view&&courtEvent(s,clock()+acc);
+ $('watchRaid').hidden=view||!flight&&!care&&!event&&!publicScene(s,clock()+acc);
+ $('watchRaid').textContent=care?careLabel(care,clock()):flight?'피난':event?event.kind==='oath'?'취임식':'잔치':'현장';
  
  let scope=view?'atlas':'town';
  if($('tools').dataset.scope!==scope){
@@ -151,6 +152,7 @@ function openPane(k,extra=''){
    if(e.helper&&!e.walkHome)t+='<small>간병 · '+esc(kin(s,e.helper)?.name||'')+'</small>'
   }
  }
+ t+=row('문화와 배움',(schools[s.arts?.school||0])+'　›','roomculture');
  t+=row('생산과 목장','작업 · 말 따라보기　›','husbandry');
  t+=row('집과 살림',s.relief?'피난처와 수리비　›':'잠자리와 공사비　›','roomhousing');
  t+=row('성 안 보기','주인과 무기고　›','roomhall')+row('구금과 재판',gaolName(s)+'　›','roomgaol')+row('옷과 장신구','유행 살펴보기　›','fashion');
@@ -273,6 +275,7 @@ function command(k){
   hide();zoom=2.75;cx=z.x;cy=z.y-24;bound();hud();render();return
  }
  if(k==='evacuate'||k==='watchRaid'&&(!nearbyCare()||s.alarm?.inner)&&s.alarm)return observeFlight();
+ if(k==='watchRaid'&&!nearbyCare()&&courtEvent(s,clock()+acc))return openPane('room','hall');
  if(k==='watchRaid')return nearbyCare()?watchAction(null,nearbyCare()):followRaid(chosen);
  if(k.startsWith('care')){
   const e=world.aid?.find(e=>'care'+e.war+'/'+e.uid===k);
@@ -292,6 +295,10 @@ function command(k){
  if(/^justice[0-6]$/.test(k))return followRaid(+k.slice(7));
  if(/^gaol[0-6]$/.test(k)){setView(false,+k.slice(4),false);return openPane('room','gaol')}
  if(/^writ[0-9]+$/.test(k)){const el=activeRoom();if(el){el.picked=+k.slice(4);refreshRoom(el,true)}return}
+ if(k.startsWith('folio-')){
+  const el=activeRoom();if(el?.dataset.key==='culture'){el.folio=+k.slice(6);refreshRoom(el,true)}
+  return
+ }
  if(k.startsWith('room'))return openPane('room',k.slice(4));
  if(k.startsWith('bio')){
   const person=s.people.find(p=>p.id===+k.slice(3));
@@ -303,7 +310,7 @@ function command(k){
   if(panelName)hide();
   return
  }
- if(k==='eye'||k==='back'){bare=!bare;$('hud').hidden=bare;$('return').hidden=!bare;return}
+ if(k==='eye'||k==='back'){const fitted=!view&&zoom<=townFit()+.001;bare=!bare;$('hud').hidden=bare;$('return').hidden=!bare;if(fitted)zoom=townFit();bound();render();return}
  if(k==='close'||k==='dismiss')return hide()
  if(/^relay\d+$|^wagon\d+$/.test(k)){
   hide();const home=chosen;setView(true,home,false);mountWatch=k;render();return
@@ -339,6 +346,12 @@ function wire(){
  // A tap on the map can open a sheet before Android sends its synthetic click.
  let pressed;
  main.addEventListener('pointerdown',e=>{pressed=e.target.closest('button')},true);
+ // Some mobile WebViews suppress the first synthetic click after a drag.
+ main.addEventListener('pointerup',e=>{
+  if(e.pointerType!=='touch'||!pressed||!['minus','plus'].includes(pressed.id))return;
+  const b=pressed;pressed=null;
+  if(document.elementFromPoint(e.clientX,e.clientY)?.closest('button')===b)command(b.id)
+ },true);
  main.onclick=e=>{
   const b=e.target.closest('button');
   if(e.detail&&pressed!==b)return;

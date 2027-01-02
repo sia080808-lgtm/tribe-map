@@ -124,31 +124,80 @@ function timberFrame(pt,q){
  for(let j=0;j<5;j++)line([x+13,y-h*j*.16,x+26,y-h*j*.16],1.45,wood);
  if(q>.8){line([x-30,y-h,x+8,y-h],2.3,wood);dot(x-14,y-h,3,wood);dot(x-14,y-h,1.45,paper)}
 }
+// In side elevation the lintel would project across both towers. Assemble
+// the hinged leaves from the two jambs instead, on the actual gate axis.
 function buildingGate(d,q,bridge){
- const pt=(a,b,n=0)=>{const p=front(d,n,a);if(d.out[0])p[0]+=a*.32;p[1]-=b;return p};
- for(const side of [-1,1]){
-  line([...pt(side*36,0),...pt(side*36,49)],3,'#75553b');
-  line([...pt(side*36,45),...pt(side*24,31)],1.9,'#75553b')
- }
+ if(q<=0)return;
  if(bridge){
   for(let j=0;j<Math.ceil(9*q);j++){
-   const n=j*5;line([...pt(-22,1,n),...pt(22,1,n)],4.2,'#866744')
+   const n=j*5;line([...front(d,n,-22),...front(d,n,22)],4.2,'#b59973')
   }
-  for(const a of [-20,20])line([...pt(a,39),...pt(a,0,42*q)],1.5)
- }else{
-  line([...pt(-36,48),...pt(36,48)],3.6,'#75553b');
-  for(let j=0;j<Math.ceil(12*q);j++){
-   const a=-33+j*6;
-   line([...pt(a,48),...pt(a,16+q*18)],3.2);
-   line([...pt(a,47),...pt(a,17+q*18)],1.35,paper)
+  for(const a of [-18,18])line([...front(d,0,a),...front(d,42*q,a)],1.6);
+  const chain=smooth(.6,1,q);
+  if(chain)for(const a of [-18,18]){
+   const [x,y]=front(d,39,a),[u,v]=offset(front(d,0,a*1.44),0,-42);
+   line([x,y,tween(x,u,chain),tween(y,v,chain)],1.5)
   }
-  line([...pt(-35,16+q*18),...pt(35,16+q*18)],2.55)
+  return
+ }
+ const g=rampartShape(d).gates[d.walls.length-1];
+ if(Math.abs(g.ax)<.42){
+  const far=g.ay>0?-1:1;
+  for(const sign of [far,-far]){
+   const [x,y]=front(d,0,sign*g.span*.5*g.ay*d.out[0]);
+   local(x,y,1,()=>{
+    const h=28*smooth(0,.32,q);
+    path('M-5 0V-'+h+'H5V0Z',1.5,'#e7d5b5');
+    if(h>16)for(const a of [6,h-4])line([-5,-a,5,-a],2.3)
+   })
+  }
+  posternAt(g,smooth(.3,.78,q)*(1-smooth(.82,1,q)),true);
+  return
+ }
+ const pt=(a,h)=>offset(front(d,0,a),0,-h),span=g.span*.5-8;
+ const rise=48*smooth(0,.3,q);
+ for(const side of [-1,1]){
+  const x=side*span;
+  line([...pt(x,0),...pt(x,rise)],4,'#75553b');
+  if(rise>22)line([...pt(x,rise-3),...pt(x-side*12,rise-17)],2,'#75553b')
+ }
+ if(q<=.3)return;
+ line([...pt(-span,48),...pt(span,48)],3.6,'#75553b');
+ const f=(q-.3)/.7;
+ for(let j=0;j<Math.ceil(12*f);j++){
+  const a=span*((j+.5)/6-1);
+  line([...pt(a,48),...pt(a,16+f*18)],3.2);
+  line([...pt(a,47),...pt(a,17+f*18)],1.35,paper)
+ }
+ line([...pt(-span,16+f*18),...pt(span,16+f*18)],2.55)
+}
+function workPosts(d,layer,visible,m){
+ if(!d.workRuns)return;
+ const completed=new Set(),towers=new Set();
+ for(const [j,r] of m.layout.entries()){
+  const n=s.build.yard.lots[j].n;
+  if(n>m.steps.indexOf('cap'))for(const e of r.edges)completed.add(e);
+  if(n>m.steps.indexOf('tower'))towers.add(r.post.join())
+ }
+ for(const run of d.workRuns)for(const [idx,pt] of run.entries()){
+  if(!visible(...pt,56,105))continue;
+  const near=d.added.filter(e=>dist(e,pt)<1||dist(e.slice(2),pt)<1);
+  if(!near.length)continue;
+  const end=idx===0||idx===run.length-1,full=near.some(e=>completed.has(e));
+  const depth=Math.max(pt[1],...near.map(e=>(e[1]+e[3])/2));
+  const gate=dist(pt,d.workRuns[0][0])<1||dist(pt,d.workRuns.at(-1).at(-1))<1;
+  layer(depth+1,()=>{
+   if(!full){if(end)wallPost(...pt,false,false,false);return}
+   if(end||towers.has(pt.join())||chosen===6)wallPost(...pt,gate,true,towers.has(pt.join()));
+   else local(...pt,1,()=>path('M-6 2L-6 -30L5 -30L6 2ZM-6 -26H6',1.5,paper))
+  },true)
  }
 }
 function queueMasonry(d,layer,visible){
  const y=s.build?.yard;
  if(!y)return;
  const m=wallLayout(s.i,y.level);
+ workPosts(d,layer,visible,m);
  for(let j=0;j<3;j++){
   const r=m.layout[j],q=y.lots[j],p=masonOf(s,j),f=(q.saved||0)+(1-(q.saved||0))*orderFraction(p),step=q.n+(wallJob(s,j)==='grade'?0:f);
   const prog=k=>limit(step-m.steps.indexOf(k),0,1);
@@ -180,7 +229,7 @@ function queueMasonry(d,layer,visible){
    }
   });
   const tower=prog('tower');
-  if(tower)layer(r.post[1]+2,()=>local(...r.post,1,()=>{
+  if(tower&&(!d.workRuns||q.n<=m.steps.indexOf('tower')))layer(r.post[1]+2,()=>local(...r.post,1,()=>{
    c.save();c.beginPath();c.rect(-32,-82*tower,64,82*tower+7);c.clip();
    wallPost(0,0,false,true,true);c.restore()
   }));
@@ -196,6 +245,7 @@ function queueMasonry(d,layer,visible){
  }
  if(m.steps.length===Math.min(...y.lots.slice(0,3).map(o=>o.n))){
   const p=masonOf(s,3),saved=y.lots[3].saved||0,f=saved+(1-saved)*orderFraction(p);
-  layer(m.to.gate[1]+1,()=>buildingGate(m.to,f,y.lots[3].n===1))
+  const bridge=y.lots[3].n===1,target=!bridge&&m.to.inner?oldPlans[s.i]:m.to;
+  if(f)layer(target.gate[1]+1,()=>buildingGate(target,f,bridge))
  }
 }

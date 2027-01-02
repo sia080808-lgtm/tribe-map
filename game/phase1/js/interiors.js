@@ -11,6 +11,10 @@ function dressResident(p,detail=false){
   path(['M-5 -22L-14 -14L-12 -7L-5 -10Z','M-9 -25L-10 -29L7 -25L7 -21Z','M-10 -14L9 -15L10 -10L-10 -10Z','M-3 -21L2 -19L-3 -16L2 -14'][z.men],1.55,paper)
  }
  if(elder)path('M-8 -31Q-2 -39 5 -32M-3 -25L4 -24',2,paper);
+ if(s.arts?.trim&&p.coins>=5){
+  path('M-8 -21Q-3 -13 7 -21M-7 -19L-6 -16M4 -19L6 -16',1.35,'','#9d682b');
+  dot(-3,-19,2.1,'#b0843a')
+ }
  if(!detail)return;
  path(['M-9 -24L-15 -12L-6 -15L3 -22Z','M-8 -16L8 -17M-8 -12L8 -13','M-8 -23L0 -18L7 -22M-8 -20L0 -15L7 -19','M-10 -21L-5 -22L-6 -17L-12 -16Z'][z.cut],1.3,paper);
  dot(-3,-21,3,ink);device(z.jewel,-3,-21,.22,paper)

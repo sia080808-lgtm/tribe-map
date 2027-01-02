@@ -73,9 +73,9 @@ function setView(map,i=chosen,animate=true,automatic=false){
 }
 function render(){
  if(!world)return;
- sc=Math.min(w/W,h/H)*(view?.96:1.035);
+ sc=view?Math.min(w/W,h/H)*.96:townScale();
  if(main.classList.contains('reading')&&!view&&zoom===1)cx=800+$('pane').offsetWidth*.44/sc;
- else if(zoom===1)cx=800;
+ else if(!view&&zoom===1)bound();
  updateCaption();
  if(trans){
  let p=limit((performance.now()-trans.at)/575,0,1);if(p>=1)trans=null;
@@ -95,7 +95,10 @@ function spotTap(x,y){
  for(const town of world.v){const party=travelParty(town);if(party&&dist([u,v],roadMark(party.trip,clock()+acc))<48)return trackBorder(town.i)}
  if(hot?.trip?.ambush&&V(hot.trip.b).incident)return followRaid(hot.trip.b);
  if(hot?.war?.reprisal)return patrolWatch(hot.war.id);
- if(hot?.war?.field)return watchAction(hot.war);
+ if(hot?.war?.field){
+  const hit=hot.war.line&&atlasBattle(hot.war).sort((a,b)=>Math.hypot(a.x-u,a.y-v-12)-Math.hypot(b.x-u,b.y-v-12))[0];
+  return watchAction(hot.war,null,hit?.unit.uid)
+ }
  if(hot)return setView(false,(hot.trip||hot.war).b);
  for(const z of world.politics.agents)if(clock()<z.arrive){
   const [ax,ay]=agentPoint(z);
@@ -107,8 +110,9 @@ function spotTap(x,y){
 }
 function magnify(up,point=null){
  if(view){if(up)setView(false,point?townAt(...worldPoint(...point)):chosen);return}
- if(!up&&zoom<=1.01)return setView(true)
- focus=-1;let prev=zoom;zoom=limit(zoom+(up?.45:-.45),1,2.8);
+ if(!up&&zoom<=townFit()+.001)return setView(true);
+ focus=-1;const prev=zoom;
+ zoom=up&&zoom<1?1:!up&&zoom>1?Math.max(1,zoom-.45):limit(zoom+(up?.45:-.45),townFit(),2.8);
  if(point){cx+=(point[0]-w/2)/sc*(1/prev-1/zoom);cy+=(point[1]-h/2)/sc*(1/prev-1/zoom)}
  bound();render()
 }
@@ -126,8 +130,9 @@ function gestures(){
  if(pts.size===2&&pinch&&!panelName){
  let r=dist(...pts.values())/pinch.start;
  if(view){if(r>1.19){lock=true;setView(false,townAt(...worldPoint(...pinch.pt)))}}
- else if(r*pinch.zoom<.83){lock=true;setView(true)}
- else{focus=-1;zoom=limit(r*pinch.zoom,1,2.8);cx=pinch.cx+(pinch.pt[0]-w/2)/sc*(1/pinch.zoom-1/zoom);cy=pinch.cy+(pinch.pt[1]-h/2)/sc*(1/pinch.zoom-1/zoom);bound()}
+ // Only a fresh, deliberate pinch from the fitted sheet can leave it.
+ else if(pinch.zoom<=townFit()+.001&&r<.78){lock=true;setView(true)}
+ else{focus=-1;zoom=limit(r*pinch.zoom,townFit(),2.8);cx=pinch.cx+(pinch.pt[0]-w/2)/sc*(1/pinch.zoom-1/zoom);cy=pinch.cy+(pinch.pt[1]-h/2)/sc*(1/pinch.zoom-1/zoom);bound()}
  return
  }
  if(!drag)return;
@@ -181,21 +186,73 @@ function progressOn(r){
  const inset=r.war?27:5;
  return inset+travel*(itinerary(r).total-2*inset);
 }
-function journeyPoint(r){return itinerary(r).at(progressOn(r))}
+// Both views use the same interpolated feet, facing and combat clock.
+// Project against the town's actual perimeter. Compression past the wall
+// keeps soldiers near the map symbol without putting them in a river.
+const battleScales=new WeakMap();
+function atlasFoot(d,x,y){
+ let scale=battleScales.get(d);
+ if(!scale){
+  const points=d.walls.flat(),xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+  const l=Math.min(...xs),r=Math.max(...xs),a=Math.min(...ys),b=Math.max(...ys);
+  scale=[(l+r)/2,(a+b)/2,(r-l)/2,(b-a)/2];battleScales.set(d,scale)
+ }
+ const [cx,cy,w,h]=scale,[X,Y]=mapCentres[d.i];
+ const project=(v,r,extra)=>Math.sign(v)*(Math.min(1,Math.abs(v))*r+extra*Math.tanh(Math.max(0,Math.abs(v)-1)*1.9));
+ const size=d.level>=4?1:.89;
+ return [X+project((x-cx)/w,108*size,29),Y+project((y-cy)/h,47*size,23)]
+}
+function atlasBattle(z){
+ const d=estates[z.b],t=clock()+acc,live=[];
+ for(const unit of z.line.units){
+  if(unit.hp<=0||t<unit.enter)continue;
+  const [x,y]=atlasFoot(d,...battleFoot(d,unit));
+  live.push({unit,x,y,dir:unit.face,action:t-unit.swing})
+ }
+ return live
+}
+function journeyPoint(r){
+ if(r.war?.line){
+  const live=atlasBattle(r.war),mark=live.find(p=>p.unit.attack&&p.action<.86)||live.find(p=>p.unit.attack)||live[0];
+  if(mark)return [mark.x,mark.y]
+ }
+ return itinerary(r).at(progressOn(r))
+}
+function drawAtlasBattle(z,marks){
+ const t=clock()+acc,l=z.line,d=estates[z.b],field=z.field;
+ if(field?.camp&&t>l.started+5)for(const [j,pt] of l.camps.entries()){
+  const f=smooth(5+j*1.7,12+j*1.7,t-l.started);
+  if(f)local(...atlasFoot(d,...pt),.5,()=>inkTent(0,0,f))
+ }
+ for(const {x,y,unit:u,dir,action} of marks.sort((a,b)=>a.y-b.y)){
+  local(x,y,u.mounted?.52:.65,()=>{
+   if(z.plan?.a==='ruse'&&u.attack&&t<field.advance){c.scale(dir,1);civilian(u.i,u.j);return}
+   fieldSoldier(u.i,u.attack,t,u.j,u.walking,action<.86,u.attack?dir>0:dir<0,u.ranged,u.mounted,u.armour>0,action)
+  })
+ }
+ for(const shot of l.shots){
+  const [x,y]=atlasFoot(d,...shot.to);
+  if(shot.ranged&&t>shot.at+.26&&t<shot.hit){
+   const [a,b]=atlasFoot(d,...shot.from);
+   missile(a,b-17,x,y-15,(t-shot.at-.26)/(shot.hit-shot.at-.26),14,0)
+  }
+  if(shot.contact&&t>=shot.hit&&t-shot.hit<.16)local(x,y-15,.64,()=>path('M-8 -2L-3 0M-3 -8L0 -3M7 -6L3 -2M6 5L3 2',2))
+ }
+}
 function travelers(r){
+ if(r.war?.line)return atlasBattle(r.war);
  const {at}=itinerary(r),s=progressOn(r);
  const ahead=at(s+28),behind=at(s-28);
  const dx=ahead[0]-behind[0],dy=ahead[1]-behind[1];
  const dir=Math.abs(dx)>5?Math.sign(dx):Math.sign(towns[(r.war||r.trip).b][0]-towns[(r.war||r.trip).a][0])||1;
  const [x,y]=at(s);
  if(!r.war||(r.war.plan?.a==='ruse'&&clock()<(r.war.field?.advance??r.war.arrive)))return [{x,y,dir,s}];
- if(clock()>=(r.war.field?.advance??r.war.arrive))return [{x:x-18,y},{x:x+18,y}];
+
  // Stagger spearmen sideways on steep legs so the silhouettes remain distinct.
  const spread=dy/56*openLane(x,y);
  return [0,1,2].map(i=>{
   const offset=(1-i)*25,[u,v]=at(s+offset);
-  const branch=r.war.plan?.gate==='both'?(i===1?1:-1)*limit(s/100,0,1)*17*openLane(u,v):0;
-  return {x:u+(i===1?-11:9)*spread+branch*spread,y:v-(i===1?3:0)-branch*dx/56,dir,s,i};
+  return {x:u+(i===1?-11:9)*spread,y:v-(i===1?3:0),dir,s,i};
  }).sort((a,b)=>a.y-b.y);
 }
 function touchesJourney(r,u,v){
@@ -219,6 +276,7 @@ function drawTravelers(){
  for(const r of world.roads){
   if(!r.trip&&!r.war)continue;
   const units=travelers(r);
+  if(r.war?.line){drawAtlasBattle(r.war,units);continue}
   if(r.trip||units.length===1){
    if(r.trip?.horse)workInk.carriage({...units[0],held:r.trip.held});else drawCart(units[0]);
    if(r.trip?.herd)r.trip.herd.forEach((h,j)=>{
@@ -232,7 +290,7 @@ function drawTravelers(){
     const p=units[0];inkAgent({kind:'strike',id:2},p.x-p.dir*31,p.y+8,p.dir,1.08);
    }
   }
-  else if(clock()<(r.war.field?.advance??r.war.arrive)){
+  else{
    const f=r.war.field;
    if(f?.camp&&clock()>f.start+7){
     const p=units[1];local(p.x,p.y,.9,()=>inkTent(0,0,smooth(f.start+7,f.start+12,clock()+acc)));
@@ -241,9 +299,6 @@ function drawTravelers(){
    for(const {x,y,dir,s,i} of units)local(x,y,.88,()=>{
     c.scale(dir,1);troop(0,0,false,false,i,s*.27,armsOf(r.war.a));
    });
-  }else{
-   units.forEach(({x,y},i)=>troop(x,y,!!i,true,0,undefined,armsOf(i?r.war.a:r.war.b)));
-   sparks(units[0].x+18,units[0].y-36,clock()+acc,0);
   }
  }
 }

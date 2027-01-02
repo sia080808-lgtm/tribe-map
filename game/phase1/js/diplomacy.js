@@ -30,11 +30,12 @@ function advanceMonth(){
    }
    SIM.sync(st,v.i,villageInput(v))
   }
+  const previous=st.prov.map(p=>p.feast||0);
   SIM.step(st);
   politicsMonth();
   reckonWrongs();
   if(st.m===2)applyClimate(); // even normal years have a new local yield
-  readEvents();
+  readEvents();realmGrants(previous);
 }
 function liveWar(id){return st.wars.find(w=>w.id===id&&!w.over)}
 function blocked(r){
@@ -59,6 +60,10 @@ function readEvents(){
   const snapshot=refreshLimits(),changes=new Set();
   for(const e of SIM.feed(st,0,world.lastId)){
     applyFx(e);scheduleRaid(e);
+    if(e.kind==='succ'&&e.lords.length===1){
+     const l=st.lords[e.lords[0]];
+     if(l?.alive&&leader(l.seat)===l)callCourt(V(l.seat),l.regent?'섭정 취임식':e.text?.includes('어른이 되어')?'친정 선포식':'영주 취임식')
+    }
     world.lastId=e.id;
     if(e.shadow||e.quiet||!topics[e.kind])continue;
     if(e.kind==='war'&&liveWar(e.war))world.pending.push(e);
@@ -137,6 +142,19 @@ function decodeGame(raw){
      data.world.lastId>=engine.nextEv)return null;
   world=data.world;
   resetFortPlans(world.v);st=engine;st.plans=true;chosen=data.chosen;s=V(chosen);restoreEstates();adaptNames();refreshLimits();polityInit();setWatch();for(const v of world.v){readyHerd(v);initFamilies(v);if(v.damage&&!v.relief)reliefPlan(v,true)}
+  if(!world.clearings){
+   for(const v of world.v){
+    const d=estates[v.i],before=d.district?{...d,fields:outerFields[v.i]}:d;
+    for(const p of v.people){
+     if(d.district)relocateWork(d,before,p);else retargetWildlife(d,p);
+     if(p.rescue||p.mission||p.station)continue;
+     if(p.outwork?.kind==='mason'&&p.phase===0&&!p.outwork.collect&&v.build?.yard)
+      walkTo(p,blockSite(v,p.outwork.lot,p.outwork.action));
+     else if((d.district||v.i===2)&&p.phase===0&&p.aim)walkTo(p,p.aim)
+    }
+   }
+   world.clearings=1
+  }
   // Existing expeditions keep their price, strength and settlement date.
   for(const r of world.roads)if(r.war&&!r.war.field){
    const z=r.war,b=V(z.b).b,wall=z.plan?.walls===0?0:b.wall?2:b.fence?1:0;

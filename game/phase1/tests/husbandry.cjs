@@ -10,19 +10,19 @@ const hand=(i,id)=>V(i).people.find(p=>p.id===id);
 const base=()=>V(2).stud;
 go(4);assert.equal(hand(2,3).outwork.hit,false);
 go(8);assert.equal(base().game,0);assert(base().miss>0);
-assert.equal(hand(5,3).outwork.hit,true);
-go(12.4);assert.equal(hand(2,4).outwork.kind,'catch');assert.equal(hand(5,3).phase,2);assert(!V(5).stud.game);
-replay(16);assert.equal(hand(2,4).phase,2);assert.equal(base().trained,0);
+go(10.4);const hunter=V(5).people.find(p=>p.outwork?.kind==='hunt'&&p.outwork.hit);assert(hunter);
+go(13.5);assert.equal(hand(2,4).outwork.kind,'catch');assert.equal(hunter.phase,2);assert(!V(5).stud.game);
+replay(16.5);assert.equal(hand(2,4).phase,2);assert.equal(base().trained,0);
 replay(20);assert.equal(hand(2,4).phase,3);assert.equal(base().trained,0);
 assert(V(5).stud.game&&V(5).hides);
 replay(24.8);assert.equal(base().trained,1);assert(base().pair);
 go(30);assert(base().plough&&base().freight);
 go(41);const z=world.politics.agents.find(x=>x.horse);assert(z&&z.arrive-z.at===8);
 assert(V(z.a).stud.adults.some(h=>h.id===z.horse&&h.role==='post'));
-go(99);assert(world.roads.some(r=>r.trip?.horse));
+go(99);let cartHorse=world.roads.some(r=>r.trip?.horse);
 replay(113);assert.equal(base().born,1);const foal=base().young[0].id;
 assert(!base().adults.some(h=>h.id===foal));
-go(167.2);assert(!hand(2,2).outwork.hit);const old=base().trained;
+go(169.5);assert(!hand(2,2).outwork.hit);const old=base().trained;
 go(171);assert.equal(base().trained,old);
 go(216);assert.equal(hand(2,2).outwork.foal,foal);replay(222);
 assert(!base().young.some(h=>h.id===foal));assert(base().adults.some(h=>h.id===foal));
@@ -31,7 +31,7 @@ assert(!V(war.a).stud.adults.includes(war.charger));
 replay(clock()+25);
 for(let i=0;i<11000;i++){
  worldTick();
- const occupied=new Set();
+ cartHorse ||= world.roads.some(r=>r.trip?.horse);const occupied=new Set();
  for(const v of world.v){
   assert.equal(stock(v,2),v.stud.adults.length);
   assert(v.food>=0&&v.wood>=0&&v.stone>=0);
@@ -44,7 +44,7 @@ for(let i=0;i<11000;i++){
   assert(!occupied.has(h.id));occupied.add(h.id)
  }
 }
-assert(world.v.some(v=>v.stud.flour));assert(world.v.some(v=>v.stud.boards));
+assert(cartHorse);assert(world.v.some(v=>v.stud.flour));assert(world.v.some(v=>v.stud.boards));
 createWorld();atVillage(2,()=>{
  const n=stock(s,2);s.hunger=1;horseTurn(s);horseTurn(s);assert(!stock(s,2));assert.equal(s.stud.sick.length,n);
  s.t+=24;s.food=90;s.hunger=0;horseTurn(s);assert.equal(stock(s,2),n);

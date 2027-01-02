@@ -38,7 +38,7 @@ function drawFlight(p,t){
 // seen end-on shows its thickness, never an invented diagonal projection.
 function posternLeaf(g,k,stone){
  if(k<.025)return;
- const half=g.span/2,h=stone?30:22,vertical=Math.abs(g.ax)<.27;
+ const half=g.span/2,h=stone?30:22,vertical=Math.abs(g.ax)<.42;
  const pt=(u,v)=>[u*g.ax,u*g.ay-v];
  for(const sign of [-1,1]){
   const edge=half*sign,tip=edge*(1-k);
@@ -85,6 +85,9 @@ function gateClosure(g,actors,alarm,main,inner,t){
  }
  return k
 }
+function posternAt(g,k,stone){
+ local(g.x,g.y,1,()=>posternLeaf(g,k,stone))
+}
 function movingDoors(d,layer,visible,t){
  if(!(s.b.wall||s.b.fence))return;
  const shape=rampartShape(d),war=conflict(d.i)?.war;
@@ -92,9 +95,10 @@ function movingDoors(d,layer,visible,t){
  const entries=shape.doors.concat(s.gap?[]:[main],inner&&!(war?.b===s.i&&war.inner?.opened)?[inner]:[]);
  for(const g of entries){
   if(!visible(g.x,g.y,100,114))continue;
-  if(d.standing&&!d.standing.some(e=>dist(e,[g.x+g.ax*g.span/2,g.y+g.ay*g.span/2])<1))continue;
+  if(d.standing&&g===main&&(
+   !d.standing.some(e=>dist(e,d.walls[0][0])<1)||!d.standing.some(e=>dist(e.slice(2),d.walls.at(-1).at(-1))<1)))continue;
   const k=gateClosure(g,layer.actors,s.alarm,g===main,g===inner,t);
-  layer(g.y-.1,()=>local(g.x,g.y,1,()=>posternLeaf(g,k,s.b.wall)))
+  layer(g.y-.1,()=>posternAt(g,k,s.b.wall))
  }
 }
 function refugeArt(d,layer,visible){

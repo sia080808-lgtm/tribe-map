@@ -14,7 +14,7 @@ function broadcast(text,kind,a,b){
 function createWorld(seed=9243){
  resetFortPlans();
  chosen=0;
- world={version:4,topography:2,marches:1,estates:1,seed,v:[],roads:routes.map(([a,b],id)=>({a,b,id,trust:0,last:-100,ally:false,trip:null,war:null})),
+ world={version:4,clearings:1,topography:2,marches:1,estates:1,seed,v:[],roads:routes.map(([a,b],id)=>({a,b,id,trust:0,last:-100,ally:false,trip:null,war:null})),
    news:[],trades:0,fights:0,pacts:0,nextSale:4,lastId:0,pending:[],bonds:[]};
  const initial=startPolitics(seed);
  for(let i=0;i<7;i++){
@@ -151,7 +151,8 @@ function finish(r){
  loser.gold-=gold;winner.gold+=gold;loser.food-=grain;winner.food+=grain;
  loser.order=Math.max(0,loser.order-12);winner.order=Math.min(100,winner.order+6);
  if(held)v.def++;
- for(const p of winner.people)if(held?p.job===8:p.mission==='army'){
+ for(const p of winner.people)if(z.line?.units.some(q=>q.uid===p.uid&&q.enter<=clock())){
+  commend(winner,p,'wins');
   p.renown=Math.min(40,p.renown+8);p.coins+=2;noteLife(p,held?'마을을 지켜 믿음을 얻었다.':'원정에서 공을 세웠다.',winner.t)
  }
  for(const side of [u,v])side.council.drill=Math.max(0,side.council.drill-(side===loser?3:1));
@@ -180,7 +181,7 @@ function worldTick(){
    const z=s.rising||conflict(i)?.war;
    alarmTick(s,z?.b===i&&z.field?z:null)
   }
-  tick()
+  tick();if(s.festival||s.inauguration)courtTurn(s)
  }
  s=V(chosen);
  for(const r of world.roads){

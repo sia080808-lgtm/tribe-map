@@ -120,7 +120,7 @@ function mapSiege(t){
 // to a steward in a dependent manor.
 function hallCeremony(part){
  const b=part?.beat;if(!b||part.action||part.family||b.who!=='lord')return '';
- if(b.k==='crown')return '새 통치자의 취임식';
+ if(b.k==='crown')return ''; // The saved court order owns this ceremony.
  if(b.k==='yield')return '주민 대표 접견';
  if(b.k==='kneel')return '충성 서약';
  if(part.kind==='ally'&&['parley','oath'].includes(b.k))return '동맹 사절 접견';
@@ -154,6 +154,8 @@ function familyMoment(v,time){
 function visibleStories(){
  const base=(sceneBooks.get(world)?.spots||[]).filter(x=>x.k!=='sabotage'||!world.covert),extra=[];
  for(const v of world.v){
+  const event=courtEvent(v,clock()+acc);
+  if(event)base.push({at:v.i,k:'festival',pri:86,say:event.title});
   const action=publicScene(v,clock()+acc);
   if(action)base.push({at:v.i,k:'sabotage',pri:action.beat.k==='repair'?49:70,live:true,say:action.justice?action.beat.say:''})
  }

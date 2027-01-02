@@ -47,7 +47,18 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
      for(const dx of [-53,-35,33,53])check(cart.x+cart.dir*dx,cart.y,'team '+id);
     }
    }
-   acc=0;atlasRender();
+   acc=0;
+   for(let i=0;i<7;i++){
+    const unit=(x,face,hp=1,enter=0)=>({pt:[x,450],prev:[x,450],hp,face,enter});
+    const z={a:(i+1)%7,b:i,line:{units:[unit(300,1),unit(1250,-1),unit(600,1,0),unit(600,1,1,10000)]}};
+    const [cx]=mapCentres[i],a=atlasBattle(z);
+    if(a.length!==2||a[0].x>=cx||a[1].x<=cx||a[0].dir!==1)throw Error('split '+i);
+    z.line.units[0]=unit(1270,-1);
+    const next=atlasBattle(z);
+    if(next[0].x<=cx||next[0].dir!==-1)throw Error('reversal '+i);
+    for(let x=100;x<1600;x+=60)for(let y=60;y<900;y+=60)check(...atlasFoot(estates[i],x,y),'battle '+i,false);
+   }
+   atlasRender();
    if(before!==save())throw Error('visuals changed state');
    return {samples,legs,bridges:crossed.size}
   });

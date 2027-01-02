@@ -72,6 +72,13 @@ function councilScene(t){
  if(s.occupation)return result('alarm',s.occupation.lord?.released?'통치자가 풀려나 철수를 기다려요.':'적군이 대청으로 다가오고 있어요.');
  if(s.alarm?.inner&&!s.alarm.clear)return result('alarm','성 안의 두 번째 방어선에서 싸우고 있어요.');
  if(sealed(s)||s.raid||s.raidAt>=t&&s.raidAt-t<6)return result('alarm','성문을 지킬 사람을 정하고 있어요.');
+ const fest=courtEvent(s,t);
+ if(fest){
+  const q=limit((t-fest.start)/(fest.end-fest.start),0,1);
+  if(fest.kind==='knight')return result('ceremony',fest.title+' · '+(q<.35?'충성을 맹세해요.':q<.72?'영주가 검을 어깨에 대요.':'새 기사가 일어나요.'),{ceremony:fest.title,k:'knight',q,fest});
+  if(fest.kind==='oath')return result('ceremony',fest.title+' · '+(q<.32?'대표들이 서약서를 올려요.':q<.76?'새 통치자가 서약해요.':'대표들이 손을 들어 축하해요.'),{ceremony:fest.title,k:'crown',q,fest});
+  return result('banquet',fest.title+' · '+(q<.3?'식탁에 빵과 음식을 올려요.':q<.65?'이웃들과 음식을 나눠요.':'다 함께 잔을 들어요.'),{ceremony:fest.title,q,fest})
+ }
  const event=currentScene(t),ceremony=hallCeremony(event);
  if(ceremony)return result('ceremony',ceremony+' · 대청에 모였어요.',{ceremony,k:event.beat.k,q:event.q});
  const vote=s.relief?.vote;
@@ -109,6 +116,7 @@ function councilScene(t){
  return result('write','서기가 오늘의 일을 장부에 적어요.')
 }
 function roomLife(key,t){
+ if(key==='culture')return {key,group:[]};
  if(key==='inn')return tapLife(t);
  if(key==='salt'||key==='gaol')return justiceLife(key,t);
  if(trades[key])return workshopLife(key,t);
@@ -394,6 +402,11 @@ function delegate(x,party,t,stance,dir){
    line([5,-17,13,-25,14,-43],2.6);dot(14,-44,2.3);
    path('M11 -44L10 -48M14 -45L14 -50M16 -44L18 -48',1.6)
   }else if(stance==='no')path('M-10 -20L3 -13L11 -20M-10 -17L6 -20',2.3);
+  else if(stance==='toast'){
+   const h=12+4*sin(t*3+party);
+   line([5,-18,13,-15,16,-16-h],2.2);
+   local(16,-16-h,1,()=>path('M-5 -6H5L4 3H-4ZM5 -4Q12 -4 5 1',1.6,paper))
+  }
   else if(stance==='eat')supperHand(t,party);
   else if(stance==='write'){
    local(12+sin(t*7)*3,-17,1,()=>{
@@ -410,9 +423,15 @@ function courtTable(){diningTable(219,207,172)}
 function drawCourt(scene,t,arm){
  const {phase,age,ballot,present}=scene;
  const seated=present&&!leader(chosen).regent;
- const assembly=['gather','debate','vote','seal','hearing','alarm'].includes(phase);
+ const assembly=scene.fest||['gather','debate','vote','seal','hearing','alarm'].includes(phase);
  if(phase==='ruins'){
   path('M130 209L158 176L185 207M158 176L225 207M277 205L306 169',2.1);return
+ }
+ if(scene.fest){
+  for(let j=0;j<9;j++){
+   const x=136+20*j,y=118+8*sin(j*Math.PI/8);
+   local(x,y,1,()=>{c.rotate(.08*sin(t*2+j));path('M-8 0H8L0 13Z',1.35,j%2?paper:verm)})
+  }
  }
  courtChair();
  if(phase==='away'){
@@ -433,12 +452,22 @@ function drawCourt(scene,t,arm){
    local(16,-26+press*11,1,()=>path('M-3 0V-8H3V0L6 3H-6Z',1.6,ink))
   }
  });
- if(assembly){
+ if(phase==='ceremony'&&scene.k==='knight'){
+  const kneel=smooth(.08,.33,scene.q)-smooth(.72,.96,scene.q);
+  delegate(157,1,t,'listen',1);
+  local(269,204,.92,()=>{c.scale(-1,1-.21*kneel);civilianSample(chosen)});
+  local(230,174,1,()=>{
+   c.rotate(-1.24+1.21*(smooth(.29,.51,scene.q)-smooth(.66,.84,scene.q)));
+   path('M-4 0H6M5 -5V5',2);path('M6 -2L35 0L6 2Z',1.4,paper)
+  })
+ }else if(assembly){
   const pos=[146,178,284];
   for(let j=0;j<3;j++){
    const side=j===2?-1:1,x=pos[j];
    const entry=phase==='gather'?smooth(.35*j,2.3+j*.35,scene.arrive):1;
-   const stance=phase==='vote'&&age>=6.8+j*.33?(ballot.votes[j]?'yes':'no'):
+   const stance=phase==='banquet'?(scene.q>.65?'toast':scene.q>.28?'eat':'speak'):
+    phase==='ceremony'?(scene.q>.76?'yes':j===2?'speak':'listen'):
+    phase==='vote'&&age>=6.8+j*.33?(ballot.votes[j]?'yes':'no'):
     phase==='debate'&&age>=2&&scene.speaker===j||phase==='hearing'&&j===Math.floor(t/1.55)%3?'speak':
     phase==='alarm'&&j===2?'speak':'listen';
    local(0,0,1,()=>{c.globalAlpha*=entry;delegate(x-side*13*(1-entry),j,t,stance,side)})
@@ -451,6 +480,18 @@ function drawCourt(scene,t,arm){
   else if(present&&leader(chosen).heir)local(277,203,leader(chosen).heir.age<18?.71:.93,()=>{c.scale(-1,1);civilianSample(chosen)})
  }
  courtTable();
+ if(phase==='banquet'){
+  if(s.arts?.scores[2])courtHarp(116,207,1.02,t);
+  for(const [i,x] of [151,186,220,255,290].entries()){
+   const f=smooth(.02+i*.04,.11+i*.04,scene.q);
+   if(f)local(x,183-8*(1-f),f,()=>{
+    path('M-12 -2Q-9 -15 1 -13Q11 -14 12 -2ZM-6 -11L-3 -6M1 -12L4 -6',1.5,'#e6d1aa');
+    path('M-15 -3Q-12 5 12 1L15 -3Z',1.4,paper)
+   })
+  }
+  return
+ }
+ if(scene.fest)writ(263-24*smooth(.1,.52,scene.q),182,.82);
  if(phase==='meal'){
   for(const x of [172,225,266])local(x,185,1,()=>path('M-8 -5Q0 5 8 -5Z',1.6,paper))
  }else{
@@ -465,7 +506,7 @@ function roomText(el,value){if(el.textContent!==value)el.textContent=value}
 function flipRoom(dir){
  const key=activeRoom()?.dataset.key;
  if(!key)return;
- const keys=trades[key]&&!s.b[key]?shops:['hall',...homeKeys(s),...(ownPub(s)?['inn']:[]),'chapel',...shops.filter(k=>s.b[k]),'housing',...camps(s),'gaol',...(chosen===4?['salt']:[])];
+ const keys=trades[key]&&!s.b[key]?shops:['hall',...homeKeys(s),...(ownPub(s)?['inn']:[]),'chapel','culture',...shops.filter(k=>s.b[k]),'housing',...camps(s),'gaol',...(chosen===4?['salt']:[])];
  openPane('room',keys[(keys.indexOf(key)+dir+keys.length)%keys.length])
 }
 function roomMemberArt(){
@@ -503,7 +544,7 @@ function updateRoomList(el,life,t){
  if(life.court){
   if($('gaolCount'))roomText($('gaolCount'),'구금 '+cellCount(s)+'명　›');
   const q=s.council;
-  const msg=life.court.ballot?.rule?'피난 순서 정하기':life.court.phase==='alarm'?'긴급 회의':life.court.phase==='hearing'?'분쟁 중재':
+  const msg=life.court.fest?life.court.fest.title:life.court.ballot?.rule?'피난 순서 정하기':life.court.phase==='alarm'?'긴급 회의':life.court.phase==='hearing'?'분쟁 중재':
    life.court.phase==='gather'?'회의 준비':life.court.phase==='debate'?'의견 나누기':
    life.court.phase==='vote'?'표결 중':life.court.phase==='seal'?'결정 기록':
    life.court.phase==='ruins'?'휴회 중':'다음 회의까지 '+Math.max(1,q.next-st.t)+'개월';
@@ -523,6 +564,7 @@ function refreshRoom(el,force=false){
   $('roomPause').innerHTML=ic(paused?'play':'pause');
   $('roomPause').setAttribute('aria-label',paused?'계속하기':'일시 정지')
  }
+ if(key==='culture')return cultureRoom(el,t);
  if(key==='salt'||key==='gaol')return justiceRoom(el,life,t);
  const sheltered=refugeGuests(s,key).length;
  roomText($('roomLine'),sheltered&&s.occupation?(life.key==='chapel'&&s.alarm?.chapel?'주민들이 손을 들고 항복해요.':'적군이 떠날 때까지 몸을 낮춰요.'):sheltered?sheltered+'명이 이곳에 대피했어요. 식량 '+s.food:life.line);

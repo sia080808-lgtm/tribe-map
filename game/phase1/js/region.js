@@ -111,25 +111,19 @@ function wetlands(){
  }
  for(const [x,y] of [[streamX(252,634),634],[streamX(252,234),234],[streamX(1009,770),770],[streamX(638,376),376]])local(x,y,1,()=>path('M-35 -6Q-5 0 36 -7L24 3Q-14 9 -35 -6ZM-17 -17L12 10M9 6l8 7',1.8,paper))
 }
-function meadow(){
+function meadow(d){
  for(let k=0;k<128;k++){
   const x=45+fr()*1510,y=143+fr()*680;
   if(x<385||x>1200||y<212)tuft(x,y,.42+fr()*.45);
  }
- const ranch=[[74,462],[126,340],[300,320],[373,385],[368,442],[303,550],[130,539],[74,462]];
- for(let k=1;k<ranch.length;k++){
-  if(k===4)continue;
-  const [a,b]=ranch[k-1],[u,v]=ranch[k],n=Math.ceil(dist([a,b],[u,v])/39);
-  if(k===7){
-   for(const x of [143,246]){const y=539+(x-130)*11/173;line([x,y,x,y-31],3.8)}
-   for(const h of [6,16]){line([a,b-h,246,546-h],1.6);line([143,540-h,u,v-h],1.6)}
-   continue
+ for(const [x,y,u,v] of penFence(d)){
+  const n=Math.ceil(dist([x,y],[u,v])/37);
+  for(const h of [6,16])line([x,y-h,u,v-h],1.6);
+  for(let j=0;j<=n;j++){
+   const a=x+(u-x)*j/n,b=y+(v-y)*j/n;
+   line([a,b+1,a-1,b-(j===0||j===n?27:22)],2.2)
   }
-  for(const h of [6,16])line([a,b-h,u,v-h],1.6);
-  for(let j=0;j<=n;j++){const x=a+(u-a)*j/n,y=b+(v-b)*j/n;line([x,y+1,x-1,y-23],2.3)}
  }
-
- 
 }
 function mine(){
  ledge(285,328,1.09);ledge(242,393,.62);ledge(595,775,1.41);ledge(1308,435,.89);
@@ -158,16 +152,16 @@ function quarry(){
 function terrain(d){
  if(d.i===0)water();
  if(d.i===1)mine();
- if(d.i===2)meadow();
+ if(d.i===2)meadow(d);
  if(d.i===3){
-  for(const [x,y] of [[251,336],[294,381],[345,288],[1317,642],[1412,578]])logs(x,y,1.17);
+  for(const [x,y] of [[251,336],[294,381],[345,288],[1317,642],[1412,578]])if(clearProp(d,x,y,41,26,7))logs(x,y,1.17);
  }
  if(d.i===4)estuary(d);
  if(d.i===5)wetlands();
  if(d.i===6)quarry();
  for(let j=0;j<4;j++){
-  if(d.i===1)stones(217+j*17,458+fr()*9,.34+fr()*.18);
-  else if(d.i===6)stones(236+j*25,449+fr()*5,.4+fr()*.22);
+  if(d.i===1&&!d.district)stones(217+j*17,458+fr()*9,.34+fr()*.18);
+  else if(d.i===6&&!d.district)stones(236+j*25,449+fr()*5,.4+fr()*.22);
   else stones(d.ore[0]-49+j*31,d.ore[1]+fr()*21,.55+fr()*.28)
  }
 }

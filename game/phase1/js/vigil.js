@@ -1,5 +1,9 @@
 // The map draws each combatant once. This file reads the saved positions;
 // no random choices, attacks, extra deaths or payments happen in a frame.
+function battleFoot(d,u){
+ const dt=limit(10*acc,0,1),w=u.mounted?46:14;
+ return portalPose(d,tween(u.prev[0],u.pt[0],dt),tween(u.prev[1],u.pt[1],dt),w,w,u.mounted?58:15,6)
+}
 function onMapArmy(d,z,layer,visible){
  const t=clock()+acc,l=z.line,f=z.field,b=lineOfBattle(z,t);
  if(!l)return;
@@ -57,8 +61,7 @@ function onMapArmy(d,z,layer,visible){
  }
  for(const u of l.units){
   if(!u.hp||t<u.enter)continue;
-  const dt=limit(10*acc,0,1),w=u.mounted?46:14;
-  const [x,y,turn]=portalPose(d,tween(u.prev[0],u.pt[0],dt),tween(u.prev[1],u.pt[1],dt),w,w,u.mounted?58:15,6);
+  const [x,y,turn]=battleFoot(d,u);
   const action=t-u.swing,dodge=t-u.struck;
   onStreet(layer,u,x,y,()=>local(x,y,1,()=>{
    if(turn)c.scale(1-turn,1);

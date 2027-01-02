@@ -27,6 +27,9 @@ const outerFields=[
  [[412,828],[523,815],[784,828],[887,810]],
  [[299,810],[454,826],[618,825],[772,810]]
 ];
+// Forest clearings outside the full outer circuit, including the moat.
+// Move when the ground is staked out, before the first stone is delivered.
+const outerHunt=[[1400,340],[1390,450],[250,220],[680,140],[170,280],[130,210],[190,520]];
 function fortPlan(i,level){
  if(level<4)return oldPlans[i];
  const key=i*10+level;
@@ -34,7 +37,7 @@ function fortPlan(i,level){
  const base=oldPlans[i],walls=extensions[i],A=walls[0][0],B=walls.at(-1).at(-1);
  const gate=[(A[0]+B[0])/2,(A[1]+B[1])/2],out=base.out;
  const inner=level===5?base.walls:null;
- const d={...base,nav:null,level,fields:outerFields[i],gate,walls,inner,innerGate:base.gate,segments:[],ditches:[],sites:{...base.sites,wall:B,fence:A}};
+ const d={...base,nav:null,level,hunt:outerHunt[i],fields:outerFields[i],gate,walls,inner,innerGate:base.gate,segments:[],ditches:[],sites:{...base.sites,wall:B,fence:A}};
  for(const run of walls.concat(inner||[]))for(let j=1;j<run.length;j++){
   const a=run[j-1],b=run[j];
   d.segments.push([...a,...b]);
@@ -50,7 +53,7 @@ function fortPlan(i,level){
  d.tower=offset(A,-out[0]*14,-out[1]*14);d.sites.tower=d.tower;
  d.homes=base.homes.concat(wards[i]);
  wards[i].forEach((pt,j)=>d.sites['h'+(9+j)]=pt);
- outerPlans.set(key,d);return d
+ applyDistrict(d);outerPlans.set(key,d);return d
 }
 function moatAt(d,x,y){
  if(d.level!==5&&!d.excavated)return false;

@@ -17,8 +17,8 @@ function curtain([x,y,u,v],stone){
  const poly=(pts,stroke=1.8,fill=paper)=>path('M'+pts.map(pt=>pt.join(' ')).join('L')+'Z',stroke,fill);
  const H=height;
  poly([p(0,0,thick),p(1,0,thick),p(1,H,thick),p(0,H,thick)]);
- if(a<.22){
-  const side=b>0?1:0,front=1-side;
+ if(Math.abs(b)>.05){
+  const front=b>0?1:0;
   poly([p(front,0,thick),p(front,0,-thick),p(front,H,-thick),p(front,H,thick)]);
  }
  poly([p(0,H,thick),p(0,H,-thick),p(1,H,-thick),p(1,H,thick)],1.55,'#eee7d9');
@@ -73,7 +73,7 @@ function queueWalls(d,layer,visible){
  }
  if(stone)for(const [j,run] of d.walls.entries()){
   const A=run.at(-1),B=d.walls[(j+1)%d.walls.length][0];
-  if(d.yardLevel===4&&!d.standing.some(e=>dist(e.slice(2),A)<1))continue;
+  if(d.yardLevel===4&&(!d.standing.some(e=>dist(e.slice(2),A)<1)||!d.standing.some(e=>dist(e,B)<1)))continue;
   const mainGate=dist(A,d.gate)<57;
   if(mainGate&&s.gap||Math.abs(A[0]-B[0])<38||d.i===5)continue;
   const [[x,y],[u,v]]=A[0]<B[0]?[A,B]:[B,A],m=(x+u)/2,h=(y+v)/2;
@@ -97,6 +97,7 @@ function queueWalls(d,layer,visible){
   // The repair frame still stands upright. Sort it at its actual footing.
   if(s.gap.work>0)layer(pt[1],()=>local(...pt,1,()=>path('M-18 0V-36H17V0M-18 -4L17 -35M-18 -25H17',2)))
  }
+ for(const seg of d.ties||[])layer((seg[1]+seg[3])/2,()=>curtain(seg,false));
  const closest=watchPost(d);
  for(const run of d.walls)for(const [idx,pt] of run.entries()){
   if(d.yardLevel===4&&!d.standing.some(e=>dist(e,pt)<1||dist(e.slice(2),pt)<1))continue;

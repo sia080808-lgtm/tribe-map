@@ -20,7 +20,12 @@ function rampartShape(d){
   (p[0]===x&&p[1]===y)||(p[0]===u&&p[1]===v));
  const posterns=gates.slice(0,d.walls.length-1).filter((g,j)=>
   !waterAt(d.i,g.x,g.y)&&attached(d.walls[j].at(-1))&&attached(d.walls[j+1][0]));
- const doors=d.inner?posterns.concat(gaps(d.inner).slice(0,-1).filter(g=>!waterAt(d.i,g.x,g.y))):posterns;
+ const doors=d.inner?posterns.concat(gaps(d.inner).slice(0,-1).filter(g=>!waterAt(d.i,g.x,g.y))):posterns.slice();
+ // A replacement circuit can have working side doors before the main
+ // gate job. Keep the old main gate index stable for the siege controller.
+ if(d.workRuns)for(const [j,g] of gaps(d.workRuns).slice(0,-1).entries()){
+  if(!waterAt(d.i,g.x,g.y)&&attached(d.workRuns[j].at(-1))&&attached(d.workRuns[j+1][0]))doors.push(g)
+ }
  const shape={edges,outline,gates,posterns,doors,blocks:foundations(d)};
  rampartInfo.set(d,shape);return shape
 }
@@ -186,7 +191,7 @@ function townPose(d,p){
 function portalPose(d,x,y,l,r,h,b,litter=false){
  const span=Math.max(l,r);
  let turn=0;
- if(s.b.wall||s.b.fence){
+ if(V(d.i).b.wall||V(d.i).b.fence){
   let best=Infinity,crossing;
   for(const g of rampartShape(d).gates){
    const side=Math.abs(g.ax)<.55,along=(x-g.x)*g.ax+(y-g.y)*g.ay,depth=(x-g.x)*g.ay-(y-g.y)*g.ax;
@@ -231,4 +236,43 @@ function wallCrossing(d,x,y,u,v){
   if(a>0&&a<1&&b>=0&&b<=1)return true
  }
  return false
+}
+
+// World-space ink bounds, including the stack at full capacity. A wall's
+// visible face extends upward from its ground segment, as do its end towers.
+function clearProp(d,x,y,w,up,down,host=null){
+ const shape=rampartShape(d),l=x-w,r=x+w,t=y-up,b=y+down;
+ if(l<12||r>1588||t<8||b>890||touchesCurtain(d,x,y,w,w,up,down+39,5))return false;
+ for(const g of shape.gates.concat(shape.doors)){
+  if(Math.abs(g.x-x)<w+29&&Math.abs(g.y-y)<42)return false;
+  for(const f of [-g.span/2,g.span/2]){
+   const u=g.x+g.ax*f,v=g.y+g.ay*f;
+   if(u>=l-18&&u<=r+18&&v>=t-5&&v<=b+68)return false
+  }
+ }
+ if(shape.blocks.some(([a,c,e,f])=>!(host&&a+e===host[0]*2&&f===host[1]+8)&&l<=e&&r>=a&&t<=f&&b>=c-17))return false;
+ if(d.fields.some(([u,v])=>Math.abs(x-u)<w+84&&v>=t-44&&v<=b+46))return false;
+ for(const a of [l,x,r])for(const u of [t,y,b])if(waterAt(d.i,a,u)||moatAt(d,a,u)||cliffAt(d,a,y))return false;
+ return true
+}
+const supplySites=new WeakMap();
+function barnPiles(d){
+ const shape=rampartShape(d);
+ if(supplySites.has(shape))return supplySites.get(shape);
+ const [x,y]=d.barn,piles=[];
+ // Reserve the door on the left. If all stacks cannot fit, keep the
+ // excess indoors. Storage and production never depend on the picture.
+ for(const [key,w,up,down,places] of [
+  ['grain',16,22,2,[[16,6],[16,1],[51,3],[28,8],[-57,6],[55,-20],[-56,-15]]],
+  ['wood',12,16,4,[[46,1],[55,3],[12,2],[-54,2],[72,3],[53,-24],[-55,-23]]],
+  ['stone',14,9,1,[[74,5],[43,6],[13,6],[-54,5],[19,20],[82,-22],[-84,-22]]]
+ ]){
+  for(const [dx,dy] of places){
+   const u=x+dx,v=y+dy;
+   if(piles.some(p=>Math.abs(p.x-u)<p.w+w+2&&p.y+p.down>=v-up&&v+down>=p.y-p.up))continue;
+   if(!clearProp(d,u,v,w,up,down,d.barn))continue;
+   piles.push({key,x:u,y:v,w,up,down});break
+  }
+ }
+ supplySites.set(shape,piles);return piles
 }

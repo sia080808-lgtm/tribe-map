@@ -81,7 +81,8 @@ function spotMarks(){
 function drawSpotMarks(){
  for(const {spot,x,y,size} of spotMarks())local(x,y,size/13,()=>{
   dot(0,0,13,paper);
-  if(spot.k==='war')path('M-7 -8L-6 -4L6 8M1 6L6 2M7 -8L6 -4L-6 8M-6 2L-1 6',2);
+  if(spot.k==='festival')path('M-8 5L-10 -6L-4 -2L0 -9L5 -2L10 -6L8 5ZM-7 8H7',1.7,verm);
+  else if(spot.k==='war')path('M-7 -8L-6 -4L6 8M1 6L6 2M7 -8L6 -4L-6 8M-6 2L-1 6',2);
   else if(['sabotage','revolt','ruin'].includes(spot.k))path('M-3 7Q-10 4 -5 -4L-3 0Q1 -3 0 -10Q12 2 3 7L1 2Z',1.6,ink);
   else path('M-7 4Q-5 2 -5 -2Q-5 -7 0 -7Q5 -7 5 -2Q5 2 7 4ZM-1 7H1M0 -7V-9',1.9);
  })
@@ -123,6 +124,7 @@ function followRaid(i){
  if(part){[cx,cy]=part.pt;cy-=32;zoom=2.62;bound();render()}
 }
 function visitMark(spot){
+ if(spot.k==='festival'){setView(false,spot.at,false);return openPane('room','hall')}
  if(spot.live)return followRaid(spot.at);
  if(spot.k==='war'){const z=world.roads.find(r=>r.war?.id===spot.war)?.war;if(z)return watchAction(z)}
  setView(false,shotTown(spot));

@@ -204,7 +204,7 @@ function stalkGame(hit){
  for(let i=0;i<4;i++)if(T>.9+i*.16)line([10+10*i,1,13+10*i,-1],1,soil);
  if(T<3.73)local(x,0,1,()=>bow(T,draw,fire));
  else actor(x,1,.38+.47*pulse(4.51,4.98,5.55),2,T<4.8?T:0,[10,-10,15,-11]);
- const dx=65+run*93,dy=-10*down-12*S(5,5.6);
+ const dx=65+run*34,dy=-10*down-12*S(5,5.6);
  if(T<4.94||hit)quarryAnimal(dx,dy,T,run>0?1:0,down*1.37);
  if(fire>0&&flight<1){
   const ax=18+45*flight,ay=-18+(hit?4:-16)*flight-5*sin(pi*flight);
@@ -411,47 +411,51 @@ function traces(d,layer,visible,t){
    }
   })))
  }
- if(s.b.barn&&visible(...d.barn,100,90)){
-  const [x,y]=d.barn;
-  layer(y+5,()=>{
-   for(let j=0;j<Math.min(4,Math.ceil(s.food/24));j++)bundleSack(x-47+j*9,y+4,.39);
-   for(let j=0;j<Math.min(4,Math.ceil(s.wood/14));j++)local(x+44,y+1-4*j,.51,()=>logPiece(0,0));
-   for(let j=0;j<Math.min(3,Math.ceil(s.stone/16));j++)rag(x+19+8*j,y+6,.48)
+ if(s.b.barn&&!s.damage?.barn?.out&&visible(...d.barn,110,90)){
+  for(const {key,x,y} of barnPiles(d))layer(y+1,()=>{
+   if(key==='grain')for(let j=0;j<Math.min(4,Math.ceil(s.food/24));j++)
+    bundleSack(x-7+j%2*14+(j<2?2:-1),y+(j<2?-7:0),.32);
+   if(key==='wood')for(let j=0;j<Math.min(4,Math.ceil(s.wood/14));j++)local(x,y-4*j,.51,()=>logPiece(0,0));
+   if(key==='stone')for(let j=0;j<Math.min(3,Math.ceil(s.stone/16));j++)rag(x-8+8*j,y,.48)
   })
  }
  if(d.i===2&&!sealed(s)&&!s.people.some(p=>p.job===14&&p.outwork?.kind==='catch'&&p.phase===1)){
-  const [x,y]=wallPose(d,...wildPoint,101,170,55,32);
+  const [x,y]=wallPose(d,...wildPoint(d),101,170,55,32);
   if(t>=(b.next??0)-12||s.people.some(p=>p.job===14&&p.outwork?.kind==='catch'&&p.phase===0))
    onStreet(layer,"wildA",x-58,y,()=>youngHorse(x-58,y,.83,1,t,false,.39+.39*sin(t*1.6)),{left:41,right:41,priority:1});
   onStreet(layer,"wildB",x+126+sin(t)*8,y+28,()=>youngHorse(x+126+sin(t)*8,y+28,.67,1,t+2,true,.12),{left:33,right:33,priority:1})
  }
  if(!b.pair&&!b.young.length&&!b.sick.length)return;
- let [x,y]=pasture(d);
- x-=d.i===2?68:0;y+=d.i===2?9:29;
- [x,y]=wallPose(d,x,y,100,140,52,80);
- if(b.pair&&t-b.pair.at<5){
-  const q=smooth(0,3,t-b.pair.at);
-  onStreet(layer,b.pair,x,y,()=>{
-   inkBeast(x-58+29*q,y,.76,1,t,true,q<1,false,.4*q);
-   inkBeast(x+58-29*q,y+2,.76,-1,t+1,true,q<1,false,.42*q)
-  },{left:96,right:96,half:17,priority:0})
+ const {slots}=herdSlots(d,t);
+ if(b.pair&&slots.has(b.pair)){
+  for(const [j,id] of [b.pair,b.pair.dam].entries()){
+   const [x,y]=slots.get(id),dir=j?-1:1,u=x+10+dir*14*smooth(0,3,t-b.pair.at);
+   onStreet(layer,id,u,y,()=>inkBeast(u,y,.76,dir,t,true,t-b.pair.at<3,false,.4),{left:39,right:39,priority:0})
+  }
  }
  for(const [j,f] of b.young.entries()){
-  if(s.people.some(p=>p.job===14&&p.phase===1&&p.outwork?.foal===f.id))continue;
+  if(!slots.has(f))continue;
   const years=(t-f.birth)/96,z=.32+.34*limit(years,0,1),u=t+j*4,step=cos(u*.8);
-  const xx=x-37+j*31+22*sin(u*.8),yy=y+46+j*12;
+  const [x,yy]=slots.get(f),xx=x+10+9*sin(u*.8);
   const dam=b.adults.find(h=>h.id===f.mother&&!h.role);
-  if(dam&&years<.25)onStreet(layer,dam,x+10,yy-12,()=>youngHorse(x+10,yy-12,.73,-1,t,false,.48+.31*sin(t*1.8)),{left:35,right:35,priority:1});
+  if(dam&&slots.has(dam)){
+   const [a,b]=slots.get(dam);
+   onStreet(layer,dam,a+10,b,()=>youngHorse(a+10,b,.73,Math.sign(x-a)||1,t,false,.48+.31*sin(t*1.8)),{left:35,right:35,priority:0})
+  }
   onStreet(layer,f,xx,yy,()=>local(xx,yy,1,()=>{
    const stand=smooth(0,3,t-f.birth);
    c.rotate((1-stand)*-.84);youngHorse(0,0,z,step>0?1:-1,t,stand>.95&&Math.abs(step)>.28,.57*(1-Math.abs(step)))
-  }),{left:49*z,right:49*z,priority:1})
+  }),{left:49*z,right:49*z,priority:0})
  }
- b.sick.slice(0,2).forEach((f,i)=>onStreet(layer,f,x+43+i*51,y+72,()=>{
-  const a=x+43+i*51;youngHorse(a,y+72,.62,-1,t,false,.85);
-  line([a-5,y+54,a+5,y+60],4,paper);line([a-6,y+54,a+5,y+60],1.15,verm);
-  path('M'+(a-43)+' '+(y+65)+'h17l-2 7h-13Z',1.25,paper)
- },{left:42,right:31,priority:1}))
+ for(const f of b.sick){
+  if(!slots.has(f))continue;
+  const [x,y]=slots.get(f),a=x+10;
+  onStreet(layer,f,a,y,()=>{
+   youngHorse(a,y,.62,-1,t,false,.85);
+   line([a-5,y-18,a+5,y-12],4,paper);line([a-6,y-18,a+5,y-12],1.15,verm);
+   path('M'+(a-43)+' '+(y-7)+'h17l-2 7h-13Z',1.25,paper)
+  },{left:42,right:31,priority:0})
+ }
 }
 const titles={catch:'야생마 포획',train:'망아지 조련',salt:'소금 생산',timber:'벌목',stone:'채석',sow:'파종',wheat:'밀 수확',hunt:'사냥'};
 function duty(p){

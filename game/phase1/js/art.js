@@ -53,6 +53,7 @@ function makeGround(){
  const d=estate();
  c.globalAlpha=.77;drawSlopes(d);
  startGrove(d);
+ if(d.district)for(const dx of [-38,-13,12,35])plantTree(d.wood[0]+dx,d.wood[1]-13+dx%7,.72);
  for(const [x,y,rx,ry,n,z] of d.trees)grove(x,y,rx,ry,n,z,plantTree);
  for(let i=0;i<185;i++){
   const x=fr()*1580,y=fr()*700+104;
@@ -61,9 +62,11 @@ function makeGround(){
   if(fr()>.75)tuft(x,y,.46+fr()*.44);
   else for(let j=0;j<4;j++)dot(x+fr()*18,y+fr()*6,.7+fr()*.5)
  }
+ // Low cover behind the herd. Keep the foliage out of its walking strip.
+ for(const dx of [-66,-44,58,75])plantTree(d.hunt[0]+dx,d.hunt[1]-22-Math.abs(dx)%17,.52+fr()*.24);
  c.globalAlpha=1;terrain(d);gradedRoads(d);surface=a;c=ctx
 }
-function deer(x,y,size){local(x,y,size,()=>{let walk=sin(s.t*2.7+x)*2;
+function deer(x,y,size,dir){local(x,y,size,()=>{c.scale(dir,1);let walk=sin(s.t*2.7+x)*2;
  path('M-19 -17L-25 -24L-17 -21Q-4 -20 10 -23L16 -37L28 -34L23 -30L18 -29L15 -15Q-4 -10 -19 -17Z',1.85,paper)
  path('M17 -36L11 -41L10 -50M12 -41L6 -45M20 -36L21 -47L24 -51M21 -45L17 -49',1.7)
  for(let i of [-1,1]){line([-14,-16,-13+i*4+walk,0]);line([10,-16,10-i*4+walk,0])}
@@ -103,6 +106,7 @@ function localRender(factor){
    if(k==='mill'&&damage)local(x,y,1,fallenFrame);
    else if(k==='mill')blade(x,y);
    else build(k);
+   if(k==='book'&&!damage&&s.arts?.school>=2)schoolSign(x,y,s.arts.school);
    if(!damage&&k[0]==='h'&&!s.abandoned[k]&&occupants(s,k).length&&(season()===3||k==='h1'||k==='h3')){
     const h=homeProfile(s,k);smoke(x+(h.loft?12:-6)*h.scale,y-(h.cap+(h.loft?14:0))*h.scale)
    }
@@ -118,7 +122,10 @@ function localRender(factor){
   let {x,y,done,need}=s.build;layer(y,()=>local(x,y,1,()=>{path('M-32 -2L-32 -31M30 -4L30 -39M-31 -23L31 -26M-30 -2L30 -4M-20 -1L-18 -29M25 -4L-16 -21',1.7);for(let j=0;j<done/need*6;j++)line([-31,-3-j*4,29,-4-j*4],2)}))
  }
  workInk.traces(d,layer,visible,s.t+acc);
- if(visible(...d.hunt,130,80))for(let i=0;i<3;i++)if(!s.people.some(p=>p.job===3&&p.outwork&&(p.phase===1||p.outwork.slot===i&&p.phase>0)))layer(d.hunt[1],()=>deer(d.hunt[0]-55+i*50+sin(s.t*.32+i)*17,d.hunt[1]+i%2*24,.63+i*.08));
+ if(visible(...d.hunt,130,80))for(let i=0;i<3;i++)if(!s.people.some(p=>p.job===3&&p.outwork&&(p.phase===1||p.outwork.slot===i&&p.phase>0))){
+  const [x,y]=herdPoint(d,i,s.t+acc);
+  layer(y,()=>deer(x,y,.63+i*.08,cos((s.t+acc)*.32+i)<0?-1:1))
+ }
  if(!curfew(s.t))for(let i=0;i<4;i++){const x=(s.t*12+i*37+272)%1550,y=122+sin(s.t*.7+i)*13+i*4;if(visible(x,y,14,13))local(x,y,.85,()=>{let v=sin(s.t*3+i)*4;path('M-12 '+(v-3)+'Q-5 -7 0 0Q4 -6 12 '+(v-4),1.7)})}
  hoistArt(d,layer,visible,clock()+acc);frontierArt(d,layer,visible);refugeArt(d,layer,visible);insideArt(d,layer,visible);
  if(chosen===4)saltLayers(d,layer);
@@ -153,8 +160,22 @@ function localRender(factor){
  twilight(false,visible);
  if(focus>=0){let p=s.people.find(p=>p.id===focus);if(p&&!p.station&&!p.custody){p=atPost(p)?{...p,x:shopSite(s,postOf(p))[0],y:shopSite(s,postOf(p))[1]-25}:inChapel(p)?{...p,x:d.shrine[0],y:d.shrine[1]-25}:indoors(s,p)?{...p,x:doorOf(s,p)[0],y:doorOf(s,p)[1]-25}:shownResident(p);c.textAlign='center';c.font='21px Book';c.fillStyle=paper;const dy=p.outwork?-111:-85;c.fillRect(p.x-101,p.y+dy,202,32);c.fillStyle=ink;c.fillText(p.name+' · '+duty(p),p.x,p.y+dy+23,196)}}
 }
-function bound(){cx=limit(cx,W/(2*zoom),W-W/(2*zoom));cy=limit(cy,H/(2*zoom),H-H/(2*zoom))}
+// The margins belong to the HUD. Fit the playable sheet between them
+// even after a portrait rotation, independently of the atlas camera.
+function townScale(){return Math.min(w/W,h/H)*1.035}
+function townInset(){return bare?0:limit(h*.108,36,56)+12}
+function townFit(){return Math.min(1,(w-16)/W/townScale(),Math.max(1,h-2*townInset())/H/townScale())}
+function bound(){
+ const fit=townFit();
+ if(!view)zoom=Math.max(fit,zoom);
+ const scale=townScale()*zoom;
+ const pan=Math.min(1,Math.max(0,(zoom-fit)/Math.max(.01,1-fit)));
+ const halfW=Math.min(W/2-76*pan,Math.max(1,w-16)/(2*scale));
+ const halfH=Math.min(H/2,Math.max(1,h-2*townInset())/(2*scale));
+ cx=limit(cx,halfW,W-halfW);cy=limit(cy,halfH,H-halfH)
+}
 function resize(){
+ const fitted=ready&&!view&&zoom<=townFit()+.001;
  rot=innerWidth<innerHeight;w=rot?innerHeight:innerWidth;h=rot?innerWidth:innerHeight;sc=Math.min(w/W,h/H);dpr=Math.min(2.6,devicePixelRatio);
  main.classList.toggle('narrow',w<740);
  main.classList.toggle('tiny',w<620);
@@ -162,5 +183,5 @@ function resize(){
  main.style.setProperty('--fs',limit(Math.min(w/62,h/28),11,19)+'px');
  main.style.width=w+'px';main.style.height=h+'px';main.style.transform=rot?'translateX('+h+'px) rotate(90deg)':'none';
  main.style.setProperty('--u',Math.min(w/1600,h/900)*(h<580?1.32:1.04)+'px');
- canvas.width=w*dpr;canvas.height=h*dpr;canvas.style.width=w+'px';canvas.style.height=h+'px';bound();if(ready)render()
+ canvas.width=w*dpr;canvas.height=h*dpr;canvas.style.width=w+'px';canvas.style.height=h+'px';if(fitted)zoom=townFit();bound();if(ready)render()
 }

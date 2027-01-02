@@ -93,7 +93,22 @@ function returnCharger(z){
  }else stableHorse(v,h)
 }
 function youngReady(v){return v.stud?.young.find(h=>v.t-h.birth>=96)}
-const wildPoint=[190,577];
+function wildPoint(d){return westPaddock(d)?[150,640]:[190,577]}
+function herdPoint(d,i,t){
+ return offset(d.hunt,(i-1)*43+Math.sin(t*.32+i)*8,i%2*30)
+}
+function stalkPoint(d,slot){
+ return offset(d.hunt,[-50,50,-40,40,-50,50][slot]??-50,Math.floor(slot/2)*20)
+}
+// A returning hunter keeps the catch. Only outbound or displaced workers
+// approach the new clearing, without rerolling a shot already taken.
+function retargetWildlife(d,p){
+ const a=p.outwork;
+ if(!a||p.mission||p.rescue||p.station||p.phase>1||!['hunt','catch','train'].includes(a.kind))return false;
+ const site=a.kind==='hunt'?stalkPoint(d,a.slot):a.kind==='catch'?wildPoint(d):pasture(d);
+ if(p.aim&&dist(p.aim,paths(d).snap(site))<1)return false;
+ p.phase=0;walkTo(p,site);return true
+}
 function horseOpening(v){
  if(!v.stud||v.raid||v.raidAt-v.t<10||v.hunger||num(14)||v.food<pop()||curfew(v.t))return false;
  return youngReady(v)||v.i===2&&stock(v,2)<12&&v.t>=(v.stud.next??0)
@@ -106,11 +121,11 @@ function outdoors(v,p,j,pt){
  if(!kind)return pt;
  const a=p.outwork={job:j,kind};
  if(kind==='train'){a.foal=young.id;return pasture(estate())}
- if(kind==='catch'){ranch(v).next=v.t+32;return wildPoint}
+ if(kind==='catch'){ranch(v).next=v.t+32;return wildPoint(estate())}
  if(kind==='hunt'){
   const taken=v.people.map(q=>q.outwork?.slot);
   a.slot=[0,1,2,3,4,5].find(n=>!taken.includes(n))??0;
-  return offset(estate().hunt,-73+(a.slot%3)*48,Math.floor(a.slot/3)*39+8)
+  return stalkPoint(estate(),a.slot)
  }
  if(v.stud&&['sow','timber','stone'].includes(kind)){
   const role=kind==='sow'?'field':'load';
@@ -126,10 +141,10 @@ function startOutside(p){
  const a=p.outwork;if(!a||a.job!==p.job)return;
  a.at=s.t;a.dir=p.dir||1;
  if(a.kind==='hunt'){
-  const b=ranch(s);a.hit=random()<(season()===3?.60:.75);a.dir=a.slot===2?-1:1;
-  if(!a.hit)b.miss++
+  a.dir=a.slot%2?-1:1;
+  if(a.hit==null){a.hit=random()<(season()===3?.60:.75);if(!a.hit)ranch(s).miss++}
  }
- if(a.kind==='catch')a.hit=++ranch(s).casts%5!==0;
+ if(a.kind==='catch'&&a.hit==null)a.hit=++ranch(s).casts%5!==0;
  const time={catch:3.7,train:5.6,hunt:3.8,sow:2.85,timber:3.3,stone:3.05,salt:3.1,wheat:3.1}[a.kind];
  p.until=a.at+time;a.span=time
 }

@@ -40,7 +40,8 @@ function releaseCrew(v,p){
 function setFoot(p,pt){
  p.x=pt[0];p.y=pt[1];p.dir=pt[2]||p.dir;p.aim=[p.x,p.y]
 }
-function pasture(d){return d.i===2?[289,421]:paths(d).snap(offset(d.fields[0],0,-68))}
+function westPaddock(d){return d.i===2&&(d.level>=4||d.yardLevel===4)}
+function pasture(d){return d.i===2?paddock(d).feed:d.district?rangeCells(d)[0]:paths(d).snap(offset(d.fields[0],0,-68))}
 function beginRaid(spec){
  const {a,b,kind}=spec,v=V(b),d=estates[b],nav=paths(d);
  if(v.incident||ruins.has(v))return false;
@@ -53,9 +54,10 @@ function beginRaid(spec){
  const end=nav.snap(place);
  const grove=d.trees.map(([x,y])=>[x,y]).sort((x,y)=>dist(x,end)-dist(y,end))[0];
  const ranch=kind==='cattle'&&b===2;
- const path=footway(d,ranch?[370,412]:grove,end),out=footway(d,end,ranch?[370,412]:grove);
+ const entry=ranch?paddock(d).entry:grove;
+ const path=footway(d,entry,end),out=footway(d,end,entry);
  if(ranch){
-  const beyond=footway(d,[370,412],[355,205]);
+  const beyond=footway(d,entry,westPaddock(d)?[270,205]:[355,205]);
   for(let j=1;j<beyond.nodes.length;j++){
    out.nodes.push(beyond.nodes[j]);out.length.push(out.total+beyond.length[j])
   }

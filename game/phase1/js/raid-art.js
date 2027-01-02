@@ -32,9 +32,15 @@ const grazingGround=new WeakMap();
 function grazeSites(d){
  if(grazingGround.has(d))return grazingGround.get(d);
  const list=[],used=[],nav=paths(d),shape=rampartShape(d);
+ if(paddock(d)||d.district){
+  const cells=paddock(d)?Array.from({length:paddock(d).rows*2},(_,j)=>penSlot(d,j)):rangeCells(d);
+  for(const [x,y] of cells){
+   list.push(footway(d,[x-9,y],[x+9,y]))
+  }
+  grazingGround.set(d,list);return list
+ }
  for(let i=0;i<6;i++){
-  const anchor=d.i===2?[[172,393],[169,463],[296,393],[294,464],[232,380],[234,485]][i]:
-   offset(pasture(d),i%3*78-76,Math.floor(i/3)*54);
+  const anchor=offset(pasture(d),i%3*78-76,Math.floor(i/3)*54);
   const [a,b]=nav.snap(anchor);
   let best,score=Infinity;
   for(let r=0;r<420&&r<=score;r+=10){
@@ -61,11 +67,32 @@ function grazing(d,i,t){
  const [x,y,dir]=tread(cache[i],back?1-f:f);
  return {x,y,dir:back?-dir:dir,move,low:smooth(3.8,5,leg%9)-smooth(7.8,9,leg%9)}
 }
+// Reserve adjoining stalls for the dam and foal, a pair, and injured
+// horses before filling the remaining lanes with grazing adults.
+function herdSlots(d,t){
+ const b=s.stud,slots=new Map(),taken=new Set();
+ const order=paddock(d)?.rows===4?[6,7,2,3,0,1,4,5]:[2,3,0,1,4,5];
+ function book(h){
+  const j=order.find(n=>!taken.has(n));if(j==null)return;
+  taken.add(j);slots.set(h,grazeSites(d)[j].nodes[0])
+ }
+ if(b?.pair&&t-b.pair.at<5){book(b.pair);book(b.pair.dam)}
+ for(const f of b?.young||[]){
+  if(s.people.some(p=>p.job===14&&p.phase===1&&p.outwork?.foal===f.id))continue;
+  book(f);
+  const dam=b.adults.find(h=>h.id===f.mother&&!h.role);
+  if(dam&&t-f.birth<24)book(dam)
+ }
+ for(const f of b?.sick.slice(0,2)||[])book(f);
+ return {slots,taken}
+}
 function graze(d,layer,visible,t){
+ const {taken}=herdSlots(d,t);
  const z=s.incident,panic=z&&z.kind==='cattle'&&t>z.contact-.9;
- const horses=Math.min(4,(s.stud?.adults||[]).filter(h=>!h.role&&!s.stud.young.some(f=>f.mother===h.id&&t-f.birth<24)||h.role==="dam"&&t-(s.stud.pair?.at??0)>=5).length),cows=Math.min(2,s.cows??2);
+ const horses=Math.min(paddock(d)?.rows===4?6:4,(s.stud?.adults||[]).filter(h=>!h.role&&!s.stud.young.some(f=>f.mother===h.id&&t-f.birth<24)||h.role==="dam"&&t-(s.stud.pair?.at??0)>=5).length),cows=Math.min(2,s.cows??2);
  for(let j=0;j<horses+cows;j++){
-  const slot=j<horses?j:4+j-horses;
+  const slot=j<horses?(j<4?j:j+2):4+j-horses;
+  if(taken.has(slot))continue;
   const a=grazing(d,slot,t);
 
   const startled=panic?sin(Math.min(Math.PI,(t-z.contact+.9)*.4)):0;

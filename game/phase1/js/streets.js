@@ -14,6 +14,10 @@ function plantTree(x,y,z){
  c.save();c.translate(u+44,v+154);c.scale(1.6,1.6);pine(0,0,z);c.restore();c=old;
  // Leave bridge approaches, thresholds and the actual gate free of trunks.
  const shape=rampartShape(d);
+ if(d.district&&d.i!==2&&rangeCells(d).some(([a,b])=>Math.abs(x-a)<59&&Math.abs(y-b)<52))return;
+ if((d.i===2&&x<=(westPaddock(d)?275:378)&&y>=274&&y<=600)||(d.yardLevel===4||d.level>=4)&&insideRing(d,[x,y])||
+    (Math.abs(x-d.hunt[0])<88&&y>d.hunt[1]-18&&y<d.hunt[1]+101)||
+    !clearProp(d,x,y,Math.max(5,z*13),z*54,3))return;
  if(d.i===1&&x<200&&y>354&&y<548&&x>27||cliffAt(d,x,y)||waterAt(d.i,x,y)||moatAt(d,x,y)||shape.gates.some(g=>Math.hypot(x-g.x,y-g.y)<49)||
     shape.blocks.some(([l,t,r,b])=>x>l-6&&x<r+6&&y>t-6&&y<b+8)||
     touchesCurtain(d,x,y,4,4,4,3,4))return;
@@ -38,6 +42,9 @@ function streetBlocks(d){
   if(k==='fence'||k==='wall'||k==='tower'&&s.b.wall||!s.b[k]&&s.build?.key!==k)continue;
   if(k[0]==='h')put(p,capacities[k]===8?54:capacities[k]===6?46:capacities[k]===2?26:d.i===3?41:36,capacities[k]>=6?37:d.i===5?37:28,d.i===6?12:4);
   else put(p,k==='tower'?19:k==='mill'?24:k==='market'?36:k==='barn'&&d.i===3?51:42,33)
+ }
+ if(s.b.barn&&!s.damage?.barn?.out)for(const p of barnPiles(d)){
+  if(p.key==='grain'?s.food:p.key==='wood'?s.wood:s.stone)put([p.x,p.y],p.w,6,p.down)
  }
  for(const k of camps(s))put(tentSite(s,k),33,23);
  return blocks

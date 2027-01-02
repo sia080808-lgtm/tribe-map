@@ -12,7 +12,7 @@ function kinRow(label,id){
 function roomShelf(key){
  const left='<canvas id="roomPlate" width="880" height="448" data-key="'+key+'"></canvas>'+
   '<nav><button data-do="previousRoom" aria-label="이전 집">‹</button><span id="roomLine"></span><button data-do="nextRoom" aria-label="다음 집">›</button></nav>';
- return [key===publicRoom(s)?pubName(s):key==='gaol'?villages[chosen]+' · 구금과 재판':key==='salt'?villages[chosen]+' · 소금 창고':roomNames[key]?villages[chosen]+' · '+roomNames[key]:key==='hall'?villages[chosen]+' · '+estate().name:key==='chapel'?villages[chosen]+' · 예배당':placeName(key),bookSpread(left,'<div id="roomList"></div>')]
+ return [key==='culture'?villages[chosen]+' · 문화와 배움':key===publicRoom(s)?pubName(s):key==='gaol'?villages[chosen]+' · 구금과 재판':key==='salt'?villages[chosen]+' · 소금 창고':roomNames[key]?villages[chosen]+' · '+roomNames[key]:key==='hall'?villages[chosen]+' · '+estate().name:key==='chapel'?villages[chosen]+' · 예배당':placeName(key),bookSpread(left,'<div id="roomList"></div>')]
 }
 function roomRoster(key,life){
  if(key==='inn')return tapRoster(life);
@@ -81,6 +81,13 @@ function personalPage(p){
   s.people.filter(q=>q.crush===p.uid&&p.crush!==q.uid).map(q=>kinRow('나를 좋아해요',q.uid)).join('');
  let right=(staying(s,p)!==p.house?row('오늘 잘 곳',placeName(staying(s,p))+'　›','room'+staying(s,p)):'')+'<h3>가족</h3>'+(family||'<small>아직 마을에 가족이 없어요.</small>')+(relations?'<h3>마음이 가는 이웃</h3>'+relations:'');
  if(age>=18)right+=row('생활 방식',wayOfLife(p)+(p.stall?' · 좌판 주인':'')+(p.soldTool?' · 연장 없음':'')+(hotHead(p)?' · 다혈질':''))+debtLine(p)+tabRow(p);
+ const a=p.deeds,band=serviceBand(s,p);
+ if(age>=18||a){
+  right+='<h3>명성과 공적</h3>'+row(a?.hero?'마을의 영웅':'이웃의 평판','명성 '+p.renown)+row('출신과 신분',(rankOf(p)===2?'귀족 가문':'평민 가문')+(a?.knight?' · 기사':a?.squire?' · 무장 종사':''));
+  if(a)right+=row('전공','적 제압 '+a.arms+'회 · 승전 '+a.wins+'회')+row('마을에 기여한 일','간호 '+a.care+'회 · 작품과 연구 '+a.works+'건')+kinRow('공적을 지켜본 이',a.witness);
+  if(a?.knight)right+=row('서임한 영주',esc(a.patron));
+  if(band)right+='<h3>'+esc(kin(s,band.head).name)+' 기사 수행단</h3>'+kinRow('기사',band.head)+band.ids.filter(id=>kin(s,id)).map(id=>kinRow('수행원',id)).join('')
+ }
  const profession=medicalRole(s,p),condition=impairment(p);
  if(profession)right+=row('치료 담당',careRoles[profession]+' · 실습과 진료 '+(p.practice||0)+'회　›','clinic');
  if(condition)right+=row('몸 상태',condition+'　›','clinic')+'<small>군역과 무거운 일을 쉬고 장터와 기록관에서 일해요.</small>';

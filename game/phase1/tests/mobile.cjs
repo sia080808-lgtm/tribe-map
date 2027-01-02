@@ -30,7 +30,9 @@ async function pinch(x,y,start,end){
  await cd.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await p.waitForTimeout(490)
 }
 await pinch(...(await town(3)),28,79);assert.equal(await ev('chosen'),3);assert.equal(await ev('view'),0)
-await pinch(430,200,85,26);assert.equal(await ev('view'),1)
+await pinch(430,200,85,26);assert(await ev('!view&&zoom===townFit()&&Math.abs(cy-450)<.001'))
+await pinch(430,200,80,69);assert.equal(await ev('view'),0)
+await pinch(430,200,80,40);assert.equal(await ev('view'),1)
 await tap('#atlasList');await tap('labels');assert.equal(await ev('atlasMode'),1)
 await tap('#network');assert((await p.locator('#content').innerText()).includes('동맹과 통치'));
 const ties=p.locator('#content details').first();
@@ -38,7 +40,13 @@ await ties.locator('summary').tap();assert(await ties.locator('.row').count()>0)
 assert(!/undefined|NaN/.test(await ties.innerText()));
 await ties.locator('summary').tap();
 const stopped=await ev('st.t');await p.waitForTimeout(180);assert.equal(await ev('st.t'),stopped);await tap('#close')
-await tap('#plus');await tap('#plus');assert(await ev('zoom>1'));await tap('#minus');await tap('#minus');assert.equal(await ev('view'),1)
+await tap('#plus');await tap('#plus');assert(await ev('zoom>1'));await tap('#minus');
+for(const [type,x,y] of [['touchStart',420,185],['touchMove',350,120],['touchEnd',0,0]]){
+ await cd.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y,id:1}]})
+}
+assert(await ev('cx>800&&cy>450&&!view'))
+await tap('#minus');assert(await ev('!view&&zoom===townFit()&&sc*H*zoom<=h-townInset()*2+.01'))
+await tap('#minus');assert.equal(await ev('view'),1)
 await tap('#speed');await tap('#speed');await tap('#pause');await p.waitForFunction('s.t>=25',null,{timeout:7500});await tap('#prayer');await tap('hear4');await p.locator('[data-do^=favor]').tap();assert(await ev('s.i===4&&s.pray===null'))
 await tap('#continent')
 await ev('paused=true;while(!world.roads.some(r=>r.war&&V(r.war.b).raid)&&clock()<2000)worldTick();save();hud();render()');

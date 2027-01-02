@@ -89,15 +89,31 @@ function masonryPlan(v){
   if(past('base')||y.level===3&&past('foot'))added.push(...p.edges);
   if(y.level===5&&past('dig'))cuts.push(...p.ditch)
  }
- return {...from,nav:null,graded:y.lots.map(q=>!!q.graded),standing,segments:standing.concat(added),fields:m.to.fields,
+ // At Brynwell both lot boundaries cut through a continuous section of
+ // curtain. Tie the surviving course to its replacement until its neighbour
+ // catches up. Never span a road opening or a channel.
+ const ties=[];
+ if(v.i===2&&y.level===4)for(let j=1;j<3;j++){
+  const left=m.layout[j-1],right=m.layout[j];
+  const a=left.removed.at(-1),b=right.removed[0],u=left.edges.at(-1),w=right.edges[0];
+  if(dist(a.slice(2),b)||dist(u.slice(2),w))continue;
+  if(standing.includes(a)!==standing.includes(b)&&added.includes(u)!==added.includes(w))
+   ties.push([...b.slice(0,2),...w.slice(0,2)])
+ }
+ const workRuns=y.level===4?m.to.walls:y.level===5?m.to.inner:null;
+ return {...from,nav:null,graded:y.lots.map(q=>!!q.graded),standing,added,workRuns,ties,
+  segments:standing.concat(added,ties),fields:m.to.fields,hunt:m.to.hunt,
+  district:m.to.district,mill:m.to.mill,sites:{...from.sites,mill:m.to.mill},wood:m.to.wood,ore:m.to.ore,
   yardLevel:y.level,ditches:cuts,excavated:cuts.length>0}
 }
 function refreshYard(v){
  const before=estates[v.i],d=estates[v.i]=masonryPlan(v),nav=paths(d);
+ if(before.district!==d.district&&v.stud)v.stud.marks=[];
  for(const p of v.people){
   if(p.rescue||p.mission||p.station)continue;
   const here=[p.x,p.y],goal=p.aim||here;
   if(dist(nav.snap(here),here)>8)[p.x,p.y]=nav.snap(here);
+  if(before.district!==d.district)relocateWork(d,before,p);
   if(p.outwork?.kind==='salt'&&dist(saltYard(before),saltYard(d))){
    if(p.phase===1){p.phase=0;delete p.outwork.at}
    if(p.phase===3)[p.x,p.y]=nav.snap(offset(saltYard(d),-18,15));
@@ -105,8 +121,8 @@ function refreshYard(v){
    continue
   }
   if(p.phase!==0&&p.phase!==2)continue;
-  let dest=goal;
-  if(before.fields!==d.fields&&p.job===0&&p.phase===0){
+  let dest=p.aim||goal;
+  if(before.fields!==d.fields&&p.job===0&&p.phase===0&&dest===goal){
    const old=before.fields.reduce((a,b)=>dist(a,goal)<dist(b,goal)?a:b);
    dest=offset(d.fields[before.fields.indexOf(old)],goal[0]-old[0],goal[1]-old[1])
   }
@@ -116,9 +132,9 @@ function refreshYard(v){
 }
 function blockSite(v,j,k){
  const m=wallLayout(v.i,v.build.yard.level),r=m.layout[j],nav=paths(estates[v.i]);
- if(j===3)return nav.snap(front(m.to,k==='gate'?-22:28,12));
+ if(j===3)return nav.snap(front(k==='gate'&&m.to.inner?oldPlans[v.i]:m.to,k==='gate'?-22:28,12));
  if(k==='grade')return nav.snap(slopeLots(v.i)[j].site);
- if(['quarry','dress','load'].includes(k))return freightRoad(estates[v.i]).snap(offset(m.from.ore,(j-1)*67,v.i===1?12:j===1?-19:25));
+ if(['quarry','dress','load'].includes(k))return freightRoad(estates[v.i]).snap(offset(m.to.ore,(j-1)*67,v.i===1?12:j===1?-19:25));
  const pt=k==='salvage'?r.spoil:k==='dig'?r.trench:k==='tower'||k==='reuse'?r.post:r.site;
  // Put the worker at the foot of the visible wall, not in its masonry.
  let best=nav.snap(offset(pt,-18,25)),cost=Infinity;
@@ -193,6 +209,6 @@ function masonDone(p){
   if(v.marchland)v.marchland.patrol=footway(estates[v.i],front(estates[v.i],-42),estates[v.i].square);
   assign(p);return
  }
- if(wallJob(v,j)&&!curfew(v.t)&&v.food>=count(v)*.6)startMason(v,p,j);
+ if(k==='haul'||wallJob(v,j)&&!curfew(v.t)&&v.food>=count(v)*.6)startMason(v,p,j);
  else assign(p)
 }

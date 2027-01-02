@@ -157,6 +157,7 @@ function tickLine(r){
   const cover=Number(!u.attack&&f.wall&&!V(z.b).gap&&shot.ranged);
   u.hp=Math.max(0,u.hp-Math.max(1,shot.harm-u.armour-cover));u.struck=t;shot.contact=true;
   if(!u.hp){
+   if(a&&!a.special&&a.hp>0)commend(V(a.i),kin(V(a.i),a.uid),"arms");
    if(!u.special)casualty(z,u,t);
    else{
     u.down=t;
@@ -327,7 +328,7 @@ function aidTick(){
   const nurse=kin(v,e.helper);
   if(nurse&&!e.walkHome)setFoot(nurse,tread(e.approach,(t-(e.nurseStart??e.start))/(e.nurseAt-(e.nurseStart??e.start)||1)));
   if(!e.dead&&!e.walkHome&&t>=e.recovered&&!sealed(v)){
-   if(nurse)releaseCrew(v,nurse);
+   if(nurse){commend(v,nurse,"care",p);releaseCrew(v,nurse)}
    e.walkHome=footway(estates[v.i],e.bed,doorOf(v,p));
    e.recovered=t;e.end=t+Math.max(1,e.walkHome.total/(51*paceOf(p)))
   }
