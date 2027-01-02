@@ -84,4 +84,17 @@ const hands=workingHands(v);v.people.at(-1).disability={arm:true};assert.equal(w
 v.exodusAfter=v.t+72;
 const save=encodeGame(3,0,0);createWorld(17);assert(decodeGame(save));assert.equal(V(3).exodusAfter,v.exodusAfter);
 console.log('PASS short-handed villages recover and the pause survives a save');
+
+// 사람이 줄어든 마을: 한 사람 앞의 땅이 넓어 텃밭 몫이 늘고, 다툼에 일손을 뺏기지 않는다.
+createWorld(9243);v=V(2);v.t=400;v.alarm=null;delete v.raid;v.factor=1;
+const full=spareLandYield(v),room=landLimit(v);
+while(count(v)>6)leaveResident(v,v.people.findLast(p=>rankOf(p)<2&&!p.mission),'추방');
+assert(room>count(v),'the land still feeds more than six');assert(spareLand(v)>0&&spareLand(v)<=2);
+assert(spareLandYield(v)>full,'fewer people on the same land gather more each');
+v.food=0;v.harvest=0;atVillage(2,()=>farmReserve(v,1));
+assert(v.food>=spareLandYield(v)&&v.food>0);
+v.hunger=0;assert(tooFewToFeud(v),'six people do not leave the fields to feud');
+createWorld(9243);v=V(4);v.hunger=0;assert(count(v)>8&&!tooFewToFeud(v));v.hunger=2;assert(tooFewToFeud(v));
+v.order=80;assert(!restless(v));
+console.log('PASS a thinned village gleans more land and does not feud');
 `)(assert)

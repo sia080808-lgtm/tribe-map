@@ -123,7 +123,7 @@ function assign(p){
  else if(canEnlist(s,p)&&s.raid&&num(8)<Math.min(8,Math.ceil(n*.35))){j=8;pt=front(d,-9-Math.floor(num(8)/3)*30,(num(8)%3-1)*26)}
  else if(canEnlist(s,p)&&s.council&&num(8)<s.council.guards&&!risk){j=8;pt=front(d,-25,num(8)*25-24)}
  else if(s.ritual>s.t&&!p.soul?.sect&&num(7)<Math.min(6,Math.floor(n*.45))){j=7;pt=offset(d.shrine,-53+num(7)*23,27+num(7)%2*18)}
- else if(s.feud>s.t&&num(10)<2){j=10;pt=offset(d.square,-18+num(10)*36,20)}
+ else if(s.feud>s.t&&num(10)<2&&!tooFewToFeud(s)){j=10;pt=offset(d.square,-18+num(10)*36,20)}
  else if((s.damage||s.gap)&&constructionNeed(s)[0]>s.wood&&!num(1)){j=1;pt=around(d.wood,93,49)}
  else if((s.damage||s.gap)&&constructionNeed(s)[1]>s.stone&&!num(2)){j=2;pt=around(d.ore,88,43)}
  else if(horseOpening(s)){j=14;pt=d.work.slice()}
@@ -242,7 +242,7 @@ function turn(){
  if((f===0||f===2)&&!ruins.has(s)&&n>cap())s.order-=6;
  if(courtSafe(s)&&!s.festival&&!s.inauguration&&!s.hunger&&f===3&&s.food>n*2&&s.order<75){s.food-=n;s.order+=10;startFestival(s,'마을 겨울 잔치','supper',n)}
  if(f===3)for(let p of s.people)if(p.job===0&&p.phase!==2&&!p.mission)assign(p);
- if((year()>=2&&random()<.26||s.order<45)&&s.feud<=s.t&&s.t-s.miss>78){
+ if((year()>=2&&random()<.26||restless(s))&&s.feud<=s.t&&s.t-s.miss>78){
  s.feud=s.t+18;s.miss=s.t;s.order-=14;add(s.food<n?'남은 곡식을 두고 두 집안이 다툰다.':b.market?'장터 수익을 나누다가 두 집안이 다툰다.':'밭의 경계를 두고 두 집안이 다툰다.','갈등');
  for(let p of s.people.slice(-6))if(p.child<=s.t&&num(10)<2)assign(p);
  }

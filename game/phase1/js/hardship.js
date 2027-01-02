@@ -85,3 +85,22 @@ function refillVillage(v){
  if(!freeHome(v))return;
  const helper=person();add(helper.name+' · 빈 일자리를 찾아 이사 왔다.','이주')
 }
+
+// ── 사람이 줄어든 마을이 다시 일어서는 규칙 ──
+// 마을의 땅은 그대로인데 사람만 줄었으면, 남은 사람은 좋은 밭과 가까운 개울, 넓은 숲을 골라 쓴다.
+// 그래서 한 사람 앞에 돌아가는 텃밭·이삭·고기잡이 몫이 는다. 마을이 다시 차면 이 덤은 저절로 사라진다.
+function spareLand(v){
+ const n=count(v),room=landLimit(v);
+ return n&&isFinite(room)?limit(room/n-1,0,2):0
+}
+function spareLandYield(v){
+ const spare=spareLand(v);if(!spare)return 0;
+ // 심부름이나 병구완으로 잠시 자리를 비운 사람도 제 텃밭은 돌본다. 먼 길을 떠난 사람은 세지 않는다.
+ const folk=v.people.filter(p=>p.child<=v.t&&!p.mission).length;
+ return Math.floor(folk*.4*spare*limit(v.factor,.6,1.24))
+}
+// 굶는 마을과 주민이 8명 이하인 마을에서는 다툼이 나도 밭을 비우고 광장에 나와 맞서지 않는다.
+const tooFewToFeud=v=>!!v.hunger||count(v)<=8;
+// 평온이 낮다고 다툼이 계속 이어지지는 않는다. 다툼이 날 때가 돌아와도 두 번에 한 번은 그냥 넘어간다.
+// (전에는 평온이 45 아래면 어김없이 다투어 평온이 14씩 더 깎였고, 굶는 마을은 거기서 헤어나지 못했다.)
+const restless=v=>v.order<45&&random()<.5;

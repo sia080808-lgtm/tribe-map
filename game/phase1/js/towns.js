@@ -22,7 +22,7 @@ function farmReserve(v,f){
  const yieldPer=(crop+fish+.035*m.land)*limit(v.factor,.6,1.24);
  const garden=Math.floor(labor*yieldPer);
  const extra=v.food<n*1.35&&n<14?Math.ceil(labor*.38):0;
- const qty=Math.min(garden+extra,Math.max(0,(working(v,'barn')?155:Math.max(62,n*3))-v.food));
+ const qty=Math.min(garden+extra+spareLandYield(v),Math.max(0,(working(v,'barn')?155:Math.max(62,n*3))-v.food));
  v.food+=qty;v.harvest+=qty;
  // Larger towns pay to maintain roads and the supply of food.
  if(n>24){

@@ -8495,7 +8495,7 @@ function assign(p){
  else if(canEnlist(s,p)&&s.raid&&num(8)<Math.min(8,Math.ceil(n*.35))){j=8;pt=front(d,-9-Math.floor(num(8)/3)*30,(num(8)%3-1)*26)}
  else if(canEnlist(s,p)&&s.council&&num(8)<s.council.guards&&!risk){j=8;pt=front(d,-25,num(8)*25-24)}
  else if(s.ritual>s.t&&!p.soul?.sect&&num(7)<Math.min(6,Math.floor(n*.45))){j=7;pt=offset(d.shrine,-53+num(7)*23,27+num(7)%2*18)}
- else if(s.feud>s.t&&num(10)<2){j=10;pt=offset(d.square,-18+num(10)*36,20)}
+ else if(s.feud>s.t&&num(10)<2&&!tooFewToFeud(s)){j=10;pt=offset(d.square,-18+num(10)*36,20)}
  else if((s.damage||s.gap)&&constructionNeed(s)[0]>s.wood&&!num(1)){j=1;pt=around(d.wood,93,49)}
  else if((s.damage||s.gap)&&constructionNeed(s)[1]>s.stone&&!num(2)){j=2;pt=around(d.ore,88,43)}
  else if(horseOpening(s)){j=14;pt=d.work.slice()}
@@ -8614,7 +8614,7 @@ function turn(){
  if((f===0||f===2)&&!ruins.has(s)&&n>cap())s.order-=6;
  if(courtSafe(s)&&!s.festival&&!s.inauguration&&!s.hunger&&f===3&&s.food>n*2&&s.order<75){s.food-=n;s.order+=10;startFestival(s,'마을 겨울 잔치','supper',n)}
  if(f===3)for(let p of s.people)if(p.job===0&&p.phase!==2&&!p.mission)assign(p);
- if((year()>=2&&random()<.26||s.order<45)&&s.feud<=s.t&&s.t-s.miss>78){
+ if((year()>=2&&random()<.26||restless(s))&&s.feud<=s.t&&s.t-s.miss>78){
  s.feud=s.t+18;s.miss=s.t;s.order-=14;add(s.food<n?'남은 곡식을 두고 두 집안이 다툰다.':b.market?'장터 수익을 나누다가 두 집안이 다툰다.':'밭의 경계를 두고 두 집안이 다툰다.','갈등');
  for(let p of s.people.slice(-6))if(p.child<=s.t&&num(10)<2)assign(p);
  }
@@ -8690,7 +8690,7 @@ function farmReserve(v,f){
  const yieldPer=(crop+fish+.035*m.land)*limit(v.factor,.6,1.24);
  const garden=Math.floor(labor*yieldPer);
  const extra=v.food<n*1.35&&n<14?Math.ceil(labor*.38):0;
- const qty=Math.min(garden+extra,Math.max(0,(working(v,'barn')?155:Math.max(62,n*3))-v.food));
+ const qty=Math.min(garden+extra+spareLandYield(v),Math.max(0,(working(v,'barn')?155:Math.max(62,n*3))-v.food));
  v.food+=qty;v.harvest+=qty;
  // Larger towns pay to maintain roads and the supply of food.
  if(n>24){
@@ -11521,6 +11521,25 @@ function refillVillage(v){
  if(!freeHome(v))return;
  const helper=person();add(helper.name+' · 빈 일자리를 찾아 이사 왔다.','이주')
 }
+
+// ── 사람이 줄어든 마을이 다시 일어서는 규칙 ──
+// 마을의 땅은 그대로인데 사람만 줄었으면, 남은 사람은 좋은 밭과 가까운 개울, 넓은 숲을 골라 쓴다.
+// 그래서 한 사람 앞에 돌아가는 텃밭·이삭·고기잡이 몫이 는다. 마을이 다시 차면 이 덤은 저절로 사라진다.
+function spareLand(v){
+ const n=count(v),room=landLimit(v);
+ return n&&isFinite(room)?limit(room/n-1,0,2):0
+}
+function spareLandYield(v){
+ const spare=spareLand(v);if(!spare)return 0;
+ // 심부름이나 병구완으로 잠시 자리를 비운 사람도 제 텃밭은 돌본다. 먼 길을 떠난 사람은 세지 않는다.
+ const folk=v.people.filter(p=>p.child<=v.t&&!p.mission).length;
+ return Math.floor(folk*.4*spare*limit(v.factor,.6,1.24))
+}
+// 굶는 마을과 주민이 8명 이하인 마을에서는 다툼이 나도 밭을 비우고 광장에 나와 맞서지 않는다.
+const tooFewToFeud=v=>!!v.hunger||count(v)<=8;
+// 평온이 낮다고 다툼이 계속 이어지지는 않는다. 다툼이 날 때가 돌아와도 두 번에 한 번은 그냥 넘어간다.
+// (전에는 평온이 45 아래면 어김없이 다투어 평온이 14씩 더 깎였고, 굶는 마을은 거기서 헤어나지 못했다.)
+const restless=v=>v.order<45&&random()<.5;
 
 ;
 // Visual milestones are saved on the estate. No second charges for completed
