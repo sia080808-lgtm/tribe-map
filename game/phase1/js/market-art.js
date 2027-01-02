@@ -191,6 +191,14 @@ function marketBook55(v,bar){
  const m=v.fair55;if(!m||!v.b.market)return '';
  const stage=workshopStage54(v,'market'),h=m.guest;
  let out='';
+ const guild=v.guild57;
+ if(guild){
+  const active=guild.until>v.t?guild.guards.map(id=>kin(v,id)).filter(Boolean):[];
+  out+=stockStrip('중계 교역',guild.traffic+'회','중계 통행세',guild.tolls+'닢')+
+   stockStrip('상단 기금',guild.fund+'닢','고용 용병',active.length+'명')+
+   '<small>'+(shunned57(v)?'잦은 징세로 외지 상인이 다른 장터로 가요.':active.length?
+    active.map(p=>esc(p.name)).join(' · ')+' / 수레 호위와 마을 수비를 맡아요.':'교역 대금 일부를 모아 상단이 반년 단위로 용병을 고용해요.')+'</small>'
+ }
  if(h){
   const p=kin(V(h.from),h.uid);
   if(p)out+='<div class="guest55">'+row(villages[h.from]+' · '+esc(p.name),goodsName55(h)+' '+h.ask+'닢　›','relative'+h.from+'-'+p.id)+

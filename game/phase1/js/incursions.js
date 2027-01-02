@@ -222,7 +222,8 @@ function raidTick(v,z){
   if(z.kind==='convoy'){
    const trip=world.roads[z.road].trip;
    if(trip?.ambush===z.id){
-    z.loot=Math.ceil(trip.n/2);trip.n-=z.loot;trip.stolen=z.loot;
+    const protectedLoad=trip.escort&&kin(V(trip.a),trip.escort)?.mission==='escort57';
+    z.loot=Math.ceil(trip.n/(protectedLoad?4:2));trip.n-=z.loot;trip.stolen=z.loot;
     z.cargo=trip.g
    }
   }

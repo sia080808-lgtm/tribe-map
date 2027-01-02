@@ -12,9 +12,10 @@ function warHazards(d,z,t){
  return danger
 }
 function guardRoster(v,z,t){
- const d=estates[v.i],rank=p=>(serviceBand(v,p)?-1500:p.job===8?0:1200)+dist([p.x,p.y],d.gate);
+ const hired=guildWatch57(v);
+ const d=estates[v.i],rank=p=>(hired.includes(p)?-3000:serviceBand(v,p)?-1500:p.job===8?0:1200)+dist([p.x,p.y],d.gate);
  return v.people.filter(p=>able(p)&&canEnlist(v,p)&&ageOf(p,t)>=18&&p.job!==7)
-  .sort((a,b)=>rank(a)-rank(b)).slice(0,Math.min(nArmy(v),Math.max(2,Math.ceil(z.n*.87))))
+  .sort((a,b)=>rank(a)-rank(b)).slice(0,Math.min(nArmy(v),Math.max(2,Math.ceil(z.n*.87)))+hired.length)
 }
 function beginAlarm(v,z){
  cancelWater(v);
@@ -33,7 +34,11 @@ function beginAlarm(v,z){
   const driver=V(trip.a).people.find(p=>p.id===trip.worker&&p.mission==='cart');
   if(trip.a===v.i&&driver&&!driver.station){
    // The wagon has not left. Return both sides of the sale exactly once.
-   if(trip.herd)trip.herd.forEach(h=>stableHorse(v,h));else change(v,trip.g,trip.n);V(trip.b).gold+=trip.fee;
+   if(trip.herd)trip.herd.forEach(h=>stableHorse(v,h));else change(v,trip.g,trip.n);V(trip.b).gold+=trip.fee+(trip.toll||0);
+   if(trip.escort)release(v,'escort57',r.id);
+   if(trip.via!=null&&trip.passUntil>v.t&&!guild57(v).relay[trip.g])
+    v.guild57.relay[trip.g]={from:trip.via,until:trip.passUntil};
+   const horse=v.stud?.adults.find(h=>h.id===trip.horse);if(horse)unbridle(horse);
    driver.mission='';driver.job=9;driver.phase=0;driver.path=[];r.trip=null
   }
  }

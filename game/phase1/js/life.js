@@ -213,9 +213,9 @@ function answer(k){
 }
 function defense(raid=s.raid){
  const b=s.b,plan=raid?.plan;
- const walls=plan?.walls===0||s.gap?0:(b.fence?2:0)+(b.wall?5:0)+(b.tower?2:0)+masonryCover(s);
+ const walls=plan?.walls===0||s.gap?wallReserve57(s):(b.fence?2:0)+(b.wall?5:0)+(b.tower?2:0)+masonryCover(s);
  const guards=s.people.filter(p=>p.job===8&&dist([p.x,p.y],estate().gate)<108).length;
- return Math.max(0,drillBonus(s)+(raid?.extra||0)+guards+walls+(plan?.def||0)+(working(s,'forge')?3:0)+(s.wardUntil>s.t||s.until>s.t&&s.bless==='shield'?9:0));
+ return Math.max(0,drillBonus(s)+(raid?.extra||0)+guards+walls+guildWatch57(s).length+(plan?.def||0)+(working(s,'forge')?3:0)+(s.wardUntil>s.t||s.until>s.t&&s.bless==='shield'?9:0));
 }
 function foodCapacity(v){return Math.max(count(v)*3,working(v,'barn')?155:62)}
 function rationCost(n,spring,salt){return Math.max(1,Math.ceil(n*(spring?1.45:1))-(salt?3:0))}

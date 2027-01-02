@@ -12,7 +12,8 @@ function supportPartner(x,z){
  if(a===c||SIM.hostile(st,c.id,b.id))return false;
  // Even a sympathetic neutral can quietly supply provisions. It cannot
  // dispatch regular troops unless bound to the defender.
- return x.ally||x.liking>=8&&x.liking>(c.op[a.id]||0)&&!SIM.atWar(st,c)&&!SIM.allied(st,c.id,a.id)
+ const interest=commonInterest57(x.i,z.a,z.b);
+ return x.ally||x.liking+interest>=8&&x.liking+interest>(c.op[a.id]||0)&&!SIM.atWar(st,c)&&!SIM.allied(st,c.id,a.id)
 }
 function chooseCargo(h,z,r){
  const i=h.host,m=sovereign(i),a=sovereign(h.enemy),v=V(i),home=V(h.home),war=liveWar(z.id);
@@ -40,6 +41,7 @@ function postAid(h,z,r,t){
   h.carrier=volunteers(v,1,'supply',h.home)[0];
   if(!h.carrier)return closeAppeal(h,'보급품을 옮길 주민이 없어 지원을 중단했다.');
   h.amount=r.amount;v[h.kind]-=h.amount;
+  if(r.interest)guild57(V(h.home)).aid++;
   h.trip=oppositeRoad(h.trip,t,5);h.stage='cargo';h.due=h.trip.end;
   h.inspect=t+(h.due-t)*.58;
   h.reason=supportTitle[h.kind]+' '+h.amount+(h.kind==='gold'?'닢':'포대')+' · 깃발을 내리고 우회로로 출발했어요.';
@@ -54,6 +56,7 @@ function postAid(h,z,r,t){
  h.troops=h.roster.length;
  const grain=big?9:5,gold=big?4:2;
  v.food-=grain;v.gold-=gold;
+ if(r.interest)guild57(V(h.home)).aid++;
  h.trip=oppositeRoad(h.trip,t,3.2);h.due=h.trip.end+(h.leak?3:0);
  if(h.leak){h.trip.ambush=h.trip.end-1.5;h.trip.end=h.due}
  h.stage='march';h.reason='정규군 '+h.troops+'명 파병 · '+villages[z.a]+' 측과 교전'+(h.leak?' · 진군로 유출':'');

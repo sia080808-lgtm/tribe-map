@@ -38,6 +38,12 @@ function expedition(z,kit,deadline){
   const n=kit.engine==='stone'?4:5;
   for(let j=0;j<n;j++)strikes.push(kit.engine==='stone'?start+duration*(camp?.35:.27)+j*(duration*(camp?.36:.34)/(n-1)):Math.max(start+7,end-22)+1.65*j)
  }
+ // Extra courses delay the breach without scheduling impacts after the deadline.
+ const rings=Math.max(0,fortLevel(V(z.b))-3);
+ if(rings&&strikes.length){
+  const slack=Math.max(0,end-10-strikes.at(-1));
+  for(let i=0;i<strikes.length;i++)strikes[i]+=Math.min(slack,rings*2)*i/(strikes.length-1)
+ }
  return {...kit,start,end,camp,advance,sortie,strikes,hits:0,breach:0,supplied:false}
 }
 function pressure(z){

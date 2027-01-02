@@ -93,7 +93,8 @@ function weighRequest(h,z){
  const {host:i,home,enemy}=h,v=V(i),m=leader(i),friend=leader(home),foe=leader(enemy),q=v.council;
  const power=SIM.force(st,m),threat=SIM.est(st,m,foe);
  const risk=Math.min(36,Math.round(13*threat/Math.max(1,power)))+Math.max(0,Math.round((m.op[foe.id]||0)/5));
- const trust=Math.round((m.op[friend.id]||0)*.38)+m.v.sin*2;
+ const interest=commonInterest57(i,enemy,home);
+ const trust=Math.round((m.op[friend.id]||0)*.38)+m.v.sin*2+interest;
  const stores=v.food-count(v),burden=stores<5?12:stores<12?5:0;
  const w=liveWar(z.id),side=w?SIM.warSide(st,w,sovereign(i)):0;
  const cost=side===1?'공격군에 참전 중':h.neutral?'비밀 지원만 검토':!freeSupport(v)||!side&&SIM.atWar(st,sovereign(i))?'자국 방어 중':v.food<5||v.gold<2?'군량이나 군비 부족':
@@ -101,12 +102,12 @@ function weighRequest(h,z){
   z.end-clock()<h.trip.roads.length*3.2+2?'제때 도착할 수 없음':'';
  const base=trust+h.offer*2-risk-burden;
  const ballot=decision(q,[base+3-q.anger[0]/7,base+h.offer-6-q.anger[1]/6,base+q.drill+4-q.anger[2]/6]);
- const reply={i,risk,trust,stores,offer:h.offer,ballot,cost,t:clock()};
+ const reply={i,risk,trust,interest,stores,offer:h.offer,ballot,cost,t:clock()};
  chooseCargo(h,z,reply);
  meddle(i,enemy,reply.ballot,reply);
  const yes=reply.ballot.yes>=5&&!reply.cost;
  reply.result=yes?'수락':reply.cost||reply.kind||h.counter||base< -13||reply.leak?'거절':'증액 요구';
- reply.detail=reply.cost||(reply.motive?reply.motive+' · ':'')+'보복 위험 '+risk+' · 신뢰 '+trust+' · 여유 식량 '+stores+' · '+reply.ballot.yes+'/9석';
+ reply.detail=reply.cost||(interest?'세력 견제 +'+interest+' · ':'')+(reply.motive?reply.motive+' · ':'')+'보복 위험 '+risk+' · 신뢰 '+trust+' · 여유 식량 '+stores+' · '+reply.ballot.yes+'/9석';
  return reply
 }
 function hiredUnit(i,uid,attack,j,pt,kind,t,health=16){

@@ -1932,6 +1932,12 @@ SIM.sabotage = st => { if (!SIM.plansOn(st)) return;
 const D = SIM.D, { rnd, clamp, log, pop, tr, nm } = SIM;
 const avg = (a, f) => a.length ? a.reduce((s, x) => s + f(x), 0) / a.length : 0;
 
+// The local simulation records the month of a real battle, never a declaration or draw.
+SIM.targetWeight57 = (st,l,n,p) => {
+  if (p.lastBattle57 == null || l.claims[n.id] || (l.grudge[n.id] || 0) >= 60) return 1;
+  const age = st.t - p.lastBattle57;
+  return age < 12 ? .1 : age < 24 ? .4 : age < 36 ? .7 : 1;
+};
 SIM.think = (st, l) => {
   const own = SIM.own(st, l); if (!own.length) return;
   if ((st.t + l.id) % 3 == 0) domestic(st, l, own);
@@ -2054,7 +2060,11 @@ const council = (st, l, own) => {
       const last = n.seat == p.id && SIM.own(st, n).length == 1;                                                                            // 마지막 남은 땅은 빼앗지 않고 무릎을 꿇린다
       if ((!C.nomad || p.ter == 'steppe') && !last) opts.push(['conquer', tc.pWin * gain - cost - pen - other + glory, debt ? '떼인 빚을 받는다' : empty ? '집을 비운 이웃' : heg ? '너무 커진 이웃' : l.claims[n.id] ? '빼앗긴 땅을 되찾는다' : l.grudge[n.id] > 30 ? '묵은 원한' : p.cul == l.cul ? '같은 모자를 쓴 사람들의 땅' : '땅 욕심']);
       if (tc.ratio > (last ? 1.3 : 1.8) && SIM.realmProv(st, n).length <= 3 && n.seat == p.id) opts.push(['subjugate', tc.pWin * (gain * 1.3) - cost - pen - other + glory, '힘이 곧 법']);
-      for (const [goal, u, cb] of opts) if (!best || u > best.u) best = { u, goal, n, p, cb, tc }; } }
+      const weight = SIM.targetWeight57(st,l,n,p);
+      for (const [goal, score, cb] of opts) {
+        const u = score > 0 ? score * weight : score;
+        if (!best || u > best.u) best = { u, goal, n, p, cb, tc };
+      } } }
   l.eye = best ? { n: best.n.id, p: best.p.id, goal: best.goal, u: Math.round(best.u / Math.max(.05, .24 - l.amb * .08) * 100) / 100, t: st.t } : null;
   if (!best || best.u < .24 - l.amb * .08) return;
   const { n, p, goal, tc } = best; l.cd.war = st.t + (goal == 'raid' ? 20 : 30);
@@ -5276,6 +5286,12 @@ function expedition(z,kit,deadline){
   const n=kit.engine==='stone'?4:5;
   for(let j=0;j<n;j++)strikes.push(kit.engine==='stone'?start+duration*(camp?.35:.27)+j*(duration*(camp?.36:.34)/(n-1)):Math.max(start+7,end-22)+1.65*j)
  }
+ // Extra courses delay the breach without scheduling impacts after the deadline.
+ const rings=Math.max(0,fortLevel(V(z.b))-3);
+ if(rings&&strikes.length){
+  const slack=Math.max(0,end-10-strikes.at(-1));
+  for(let i=0;i<strikes.length;i++)strikes[i]+=Math.min(slack,rings*2)*i/(strikes.length-1)
+ }
  return {...kit,start,end,camp,advance,sortie,strikes,hits:0,breach:0,supplied:false}
 }
 function pressure(z){
@@ -5880,7 +5896,8 @@ function tickLine(r){
   shot.done=true;
   const u=l.units.find(p=>p.uid===shot.uid),a=l.units.find(p=>p.uid===shot.source);
   if(!u||u.hp<=0||!shot.ranged&&(!a?.hp||dist(a.pt,u.pt)>57)||shot.ranged&&dist(u.pt,shot.to)>36)continue;
-  const cover=Number(!u.attack&&f.wall&&!V(z.b).gap&&shot.ranged);
+  const cover=Number(!u.attack&&f.wall&&!V(z.b).gap&&shot.ranged)+
+   Number(!u.attack&&fortLevel(V(z.b))>=4&&(shot.ranged||!!z.inner)&&!z.civil);
   u.hp=Math.max(0,u.hp-Math.max(1,shot.harm-u.armour-cover));u.struck=t;shot.contact=true;
   if(!u.hp){
    if(a&&a.hp>0)commend(V(a.i),kin(V(a.i),a.uid),"arms",null,z.b);
@@ -6172,7 +6189,7 @@ function completeTapWorks(v,p){
 // One night is paid out of that shipment's proceeds on arrival at the door.
 function offerBed(r,guest=null){
  const trip=r.trip,u=V(guest?guest.h.from:trip.a),v=V(guest?guest.to:trip.b),a=v.ale,t=v.t;
- if(!ownPub(v)||!pubUsable(v)||v.alarm||v.occupation||v.hunger||tapPolicy(v)==='shut')return;
+ if(shunned57(v)||!ownPub(v)||!pubUsable(v)||v.alarm||v.occupation||v.hunger||tapPolicy(v)==='shut')return;
  a.calls=(a.calls||0)+1;
  if(pubStage(v)<4||v.food<=count(v)||u.gold<1||v.build?.yard||a.project)return;
  const p=guest?.p||u.people.find(q=>q.id===trip.worker&&q.mission==='cart'&&q.route===r.id);
@@ -6183,7 +6200,7 @@ function offerBed(r,guest=null){
  if(route.nodes.length<2||dist(route.nodes.at(-1),tapDoor(v))>46)return;
  const at=t+Math.max(1,route.total/81),leave=at+(dayTime(at)>32?75:35)-dayTime(at);
  u.gold--;p.mission='lodging';p.station=true;p.route=v.i;p.path=[];
- visitors.push({uid:p.uid,from:u.i,slot,start:t,route,at,leave,extra:!!guest&&p.custom55[v.i]>=2});return true
+ visitors.push({uid:p.uid,from:u.i,slot,start:t,route,at,leave,extra:!!guest&&p.custom55?.[v.i]>=2});return true
 }
 function lodgingTick(v){
  const a=v.ale;if(!a?.visitors?.length)return;
@@ -6791,9 +6808,10 @@ function warHazards(d,z,t){
  return danger
 }
 function guardRoster(v,z,t){
- const d=estates[v.i],rank=p=>(serviceBand(v,p)?-1500:p.job===8?0:1200)+dist([p.x,p.y],d.gate);
+ const hired=guildWatch57(v);
+ const d=estates[v.i],rank=p=>(hired.includes(p)?-3000:serviceBand(v,p)?-1500:p.job===8?0:1200)+dist([p.x,p.y],d.gate);
  return v.people.filter(p=>able(p)&&canEnlist(v,p)&&ageOf(p,t)>=18&&p.job!==7)
-  .sort((a,b)=>rank(a)-rank(b)).slice(0,Math.min(nArmy(v),Math.max(2,Math.ceil(z.n*.87))))
+  .sort((a,b)=>rank(a)-rank(b)).slice(0,Math.min(nArmy(v),Math.max(2,Math.ceil(z.n*.87)))+hired.length)
 }
 function beginAlarm(v,z){
  cancelWater(v);
@@ -6812,7 +6830,11 @@ function beginAlarm(v,z){
   const driver=V(trip.a).people.find(p=>p.id===trip.worker&&p.mission==='cart');
   if(trip.a===v.i&&driver&&!driver.station){
    // The wagon has not left. Return both sides of the sale exactly once.
-   if(trip.herd)trip.herd.forEach(h=>stableHorse(v,h));else change(v,trip.g,trip.n);V(trip.b).gold+=trip.fee;
+   if(trip.herd)trip.herd.forEach(h=>stableHorse(v,h));else change(v,trip.g,trip.n);V(trip.b).gold+=trip.fee+(trip.toll||0);
+   if(trip.escort)release(v,'escort57',r.id);
+   if(trip.via!=null&&trip.passUntil>v.t&&!guild57(v).relay[trip.g])
+    v.guild57.relay[trip.g]={from:trip.via,until:trip.passUntil};
+   const horse=v.stud?.adults.find(h=>h.id===trip.horse);if(horse)unbridle(horse);
    driver.mission='';driver.job=9;driver.phase=0;driver.path=[];r.trip=null
   }
  }
@@ -7039,7 +7061,7 @@ function innerHolds(z){
  const enemy=live.filter(u=>u.attack&&!u.through&&dist(u.pt,z.inner.rally)<165);
  if(!enemy.length)return !z.inner.entered||!!def.length||!live.length;
  if(!def.length)return false;
- return force(def)+(z.inner.second?.35:0)+.09*V(z.b).council.drill>=force(enemy)+Math.min(.48,z.size*.025)
+ return force(def)+wallReserve57(V(z.b))*.18+(z.inner.second?.35:0)+.09*V(z.b).council.drill>=force(enemy)+Math.min(.48,z.size*.025)
 }
 function wardMessage(z){
  if(!z.line.units.some(u=>u.hp&&u.attack))return '수비대가 성 안으로 들어온 적을 막아냈어요.';
@@ -7591,7 +7613,8 @@ function weighRequest(h,z){
  const {host:i,home,enemy}=h,v=V(i),m=leader(i),friend=leader(home),foe=leader(enemy),q=v.council;
  const power=SIM.force(st,m),threat=SIM.est(st,m,foe);
  const risk=Math.min(36,Math.round(13*threat/Math.max(1,power)))+Math.max(0,Math.round((m.op[foe.id]||0)/5));
- const trust=Math.round((m.op[friend.id]||0)*.38)+m.v.sin*2;
+ const interest=commonInterest57(i,enemy,home);
+ const trust=Math.round((m.op[friend.id]||0)*.38)+m.v.sin*2+interest;
  const stores=v.food-count(v),burden=stores<5?12:stores<12?5:0;
  const w=liveWar(z.id),side=w?SIM.warSide(st,w,sovereign(i)):0;
  const cost=side===1?'공격군에 참전 중':h.neutral?'비밀 지원만 검토':!freeSupport(v)||!side&&SIM.atWar(st,sovereign(i))?'자국 방어 중':v.food<5||v.gold<2?'군량이나 군비 부족':
@@ -7599,12 +7622,12 @@ function weighRequest(h,z){
   z.end-clock()<h.trip.roads.length*3.2+2?'제때 도착할 수 없음':'';
  const base=trust+h.offer*2-risk-burden;
  const ballot=decision(q,[base+3-q.anger[0]/7,base+h.offer-6-q.anger[1]/6,base+q.drill+4-q.anger[2]/6]);
- const reply={i,risk,trust,stores,offer:h.offer,ballot,cost,t:clock()};
+ const reply={i,risk,trust,interest,stores,offer:h.offer,ballot,cost,t:clock()};
  chooseCargo(h,z,reply);
  meddle(i,enemy,reply.ballot,reply);
  const yes=reply.ballot.yes>=5&&!reply.cost;
  reply.result=yes?'수락':reply.cost||reply.kind||h.counter||base< -13||reply.leak?'거절':'증액 요구';
- reply.detail=reply.cost||(reply.motive?reply.motive+' · ':'')+'보복 위험 '+risk+' · 신뢰 '+trust+' · 여유 식량 '+stores+' · '+reply.ballot.yes+'/9석';
+ reply.detail=reply.cost||(interest?'세력 견제 +'+interest+' · ':'')+(reply.motive?reply.motive+' · ':'')+'보복 위험 '+risk+' · 신뢰 '+trust+' · 여유 식량 '+stores+' · '+reply.ballot.yes+'/9석';
  return reply
 }
 function hiredUnit(i,uid,attack,j,pt,kind,t,health=16){
@@ -7722,7 +7745,8 @@ function supportPartner(x,z){
  if(a===c||SIM.hostile(st,c.id,b.id))return false;
  // Even a sympathetic neutral can quietly supply provisions. It cannot
  // dispatch regular troops unless bound to the defender.
- return x.ally||x.liking>=8&&x.liking>(c.op[a.id]||0)&&!SIM.atWar(st,c)&&!SIM.allied(st,c.id,a.id)
+ const interest=commonInterest57(x.i,z.a,z.b);
+ return x.ally||x.liking+interest>=8&&x.liking+interest>(c.op[a.id]||0)&&!SIM.atWar(st,c)&&!SIM.allied(st,c.id,a.id)
 }
 function chooseCargo(h,z,r){
  const i=h.host,m=sovereign(i),a=sovereign(h.enemy),v=V(i),home=V(h.home),war=liveWar(z.id);
@@ -7750,6 +7774,7 @@ function postAid(h,z,r,t){
   h.carrier=volunteers(v,1,'supply',h.home)[0];
   if(!h.carrier)return closeAppeal(h,'보급품을 옮길 주민이 없어 지원을 중단했다.');
   h.amount=r.amount;v[h.kind]-=h.amount;
+  if(r.interest)guild57(V(h.home)).aid++;
   h.trip=oppositeRoad(h.trip,t,5);h.stage='cargo';h.due=h.trip.end;
   h.inspect=t+(h.due-t)*.58;
   h.reason=supportTitle[h.kind]+' '+h.amount+(h.kind==='gold'?'닢':'포대')+' · 깃발을 내리고 우회로로 출발했어요.';
@@ -7764,6 +7789,7 @@ function postAid(h,z,r,t){
  h.troops=h.roster.length;
  const grain=big?9:5,gold=big?4:2;
  v.food-=grain;v.gold-=gold;
+ if(r.interest)guild57(V(h.home)).aid++;
  h.trip=oppositeRoad(h.trip,t,3.2);h.due=h.trip.end+(h.leak?3:0);
  if(h.leak){h.trip.ambush=h.trip.end-1.5;h.trip.end=h.due}
  h.stage='march';h.reason='정규군 '+h.troops+'명 파병 · '+villages[z.a]+' 측과 교전'+(h.leak?' · 진군로 유출':'');
@@ -8017,7 +8043,7 @@ function courtVerdict(v,e,t){
  sendHome(e.reception);delete e.reception;
  const g=v.marchland,i=e.here,h=V(i),l=leader(i),foe=leader(g.seat),pick=e.candidate;
  const risk=Math.min(45,Math.round(14*SIM.est(st,l,foe)/Math.max(1,SIM.force(st,l))))+Number(bonded(treaty(l.id,foe.id)||{}))*23;
- const tie=(pick.ally?24:0)+Math.round(pick.liking*.45)+l.v.in*2;
+ const tie=(pick.ally?24:0)+Math.round(pick.liking*.45)+l.v.in*2+commonInterest57(i,g.seat,v.i);
  const shortage=h.food-count(h);
  const hard=!legalHost(g,e,i)||l.house!==pick.house?'통치 가문 교체':sealed(h)||conflict(i)?'전쟁 중':h.food<6||h.gold<2?'식량·금화 부족':'';
  const b=decision(h.council,[tie-risk+Math.min(8,shortage),tie-risk+Math.min(6,h.gold-12),tie-risk+h.council.drill*2-8]);
@@ -8082,7 +8108,7 @@ function prepareReturn(v,g,e,t){
  const host=e.host>=0?V(e.host):null;
  if(host&&(busyTown(host)||host.food<5||host.gold<3))return false;
  if(e.here!==v.i&&!borderRoad(e.here,v.i,g.seat))return false;
- if(!equipReturn(v,e,2+(host?2:0)+Number(g.anger>72)))return false;
+ if(!equipReturn(v,e,2+(host?2:0)+Number(g.anger>72)+Number(!!host&&commonInterest57(host.i,g.seat,v.i)>0&&SIM.realmProv(st,sovereign(g.seat)).length>=3)))return false;
  if(host){host.food-=5;host.gold-=3;SIM.grudge(st,leader(g.seat),leader(e.host).id,18,'탈환군을 지원했다')}
  e.stage='muster';
  const d=estates[e.here];
@@ -8600,9 +8626,9 @@ function answer(k){
 }
 function defense(raid=s.raid){
  const b=s.b,plan=raid?.plan;
- const walls=plan?.walls===0||s.gap?0:(b.fence?2:0)+(b.wall?5:0)+(b.tower?2:0)+masonryCover(s);
+ const walls=plan?.walls===0||s.gap?wallReserve57(s):(b.fence?2:0)+(b.wall?5:0)+(b.tower?2:0)+masonryCover(s);
  const guards=s.people.filter(p=>p.job===8&&dist([p.x,p.y],estate().gate)<108).length;
- return Math.max(0,drillBonus(s)+(raid?.extra||0)+guards+walls+(plan?.def||0)+(working(s,'forge')?3:0)+(s.wardUntil>s.t||s.until>s.t&&s.bless==='shield'?9:0));
+ return Math.max(0,drillBonus(s)+(raid?.extra||0)+guards+walls+guildWatch57(s).length+(plan?.def||0)+(working(s,'forge')?3:0)+(s.wardUntil>s.t||s.until>s.t&&s.bless==='shield'?9:0));
 }
 function foodCapacity(v){return Math.max(count(v)*3,working(v,'barn')?155:62)}
 function rationCost(n,spring,salt){return Math.max(1,Math.ceil(n*(spring?1.45:1))-(salt?3:0))}
@@ -8995,11 +9021,15 @@ function dispatch(r,a,b,g){
  const regular=v.wards54?.stage?.market>=2&&pool.find(q=>q.custom55?.[b]&&!postOf(q)&&!q.outwork);
  const p=regular||pool.find(p=>p.job===9)||pool[0];
  if(!p||sealed(u)||sealed(v)||blocked(r)||r.trip||!surplus(u,g)||v.gold<fee+2)return false;
+ const pass=relay57(u,b,g),toll=Number(!!pass&&!r.ally&&!activeLaw(u,'fair'));
+ const escort=guildWatch57(u).find(q=>q!==p&&!q.errand&&!q.outwork&&!q.flight);
  let n=bundle[g],herd=g===2?freeHerd(u).slice(-n).map(h=>takeHorse(u,h)):null;if(!herd)change(u,g,-n);v.gold-=fee;
  let duration=(working(u,'market')?13:17)+(r.id>5?2:0)-(activeLaw(u,"fair")?3:0)-(a===4&&g===4?2:0);
  const horse=freeHerd(u).length?reserveHorse(u,'trade',Infinity):null;
  if(horse)duration-=3;
- r.trip={a,b,g,n,fee,herd,horse,at:clock(),end:clock()+duration,worker:p.id};send(u,p,'cart',r.id);
+ if(pass){v.gold-=toll;delete u.guild57.relay[g]}
+ if(escort){duration-=2;u.guild57.convoys++;send(u,escort,'escort57',r.id)}
+ r.trip={a,b,g,n,fee,herd,horse,via:pass?.from,passUntil:pass?.until,toll,escort:escort?.uid,at:clock(),end:clock()+duration,worker:p.id};send(u,p,'cart',r.id);
  return true
 }
 function arrive(r){
@@ -9012,6 +9042,8 @@ function arrive(r){
  carry46(u,v,u.people.find(p=>p.id===r.trip.worker));
  countFair55(u);countFair55(v);
  if(!visitFair55(r))offerBed(r);
+ guildArrival57(r);
+ if(r.trip.escort)release(u,'escort57',r.id);
  release(u,'cart',r.id);
  r.trip=null;r.last=clock();world.trades++;
  broadcast(villages[a]+' → '+villages[b]+' · '+items[g]+' '+n+' / 금화 '+proceeds,'교역',a,b);
@@ -9024,10 +9056,14 @@ function exchange(){
  let b=partner(r,a),u=V(a),v=V(b);
  if(sealed(u)||sealed(v)||u.raid||v.raid||u.people.filter(p=>p.mission==='cart').length>=(working(u,'market')?2:1))continue;
  const orders=[3,6].filter(g=>missingMaterial(v,g)>0);
- for(let g of new Set([a,0,7,...orders])){
+ const relay=u.guild57?Object.keys(u.guild57.relay).map(Number).filter(k=>relay57(u,b,k)):[];
+ for(let g of new Set([a,0,7,...orders,...relay])){
+ if(shunned57(v)&&g!==0&&!orders.includes(g))continue;
  if((g===3||g===6)&&world.roads.some(o=>o.trip?.b===b&&o.trip.g===g))continue;
  if(g===7&&!working(u,'market')||!surplus(u,g)||v.gold<price[g]+2||!demand(v,g))continue;
  let score=demand(v,g)+(g===a?3:0)+r.trust*.28+(clock()-r.last>40?2:0)+chance()*5;
+ if(relay.includes(g))score+=4;
+ if(v.guild57?.traffic&&fairSafe55(v))score+=1+Number(pubStage(v)>=4);
  choices.push({r,a,b,g,score})
  }
  }}
@@ -9080,6 +9116,7 @@ function finish(r){
   const fee=SIM.feed(st,0,world.lastId).find(e=>e.kind==='ransom'&&e.lords[0]===owner?.id)?.fx?.find(f=>f.k==='gold'&&f.from===b);
   seizedTown(z,owner,fee?Math.min(v.gold,fee.n):0)
  }else if(z.inner&&v.alarm)v.alarm.fate='held';
+ st.prov[b].lastBattle57=st.t;
  for(const unit of z.line?.units||[])if(unit.special==='post')creditDuty(z,unit,held);
  if(old)prepareProvince(z,old);
  let winner=held?v:u,loser=held?u:v;
@@ -9513,6 +9550,7 @@ function advanceMonth(){
   }
   const previous=st.prov.map(p=>p.feast||0);
   SIM.step(st);
+  for(const v of world.v)guildMonth57(v);
   politicsMonth();
   reckonWrongs();
   if(st.t%3===0)holyWar46();
@@ -9720,7 +9758,7 @@ function activeLaw(v,k){return v.council?.law===k&&v.council.until>st.t}
 function watchmen(v){return v.people.filter(p=>p.job===8&&p.phase===1).length}
 function watchStrength(v){
  const q=v.council;
- return Math.min(8,watchmen(v)+Number(v.commons?.watch>v.t)*2+Number(!!v.b.tower)+Number(!!v.b.wall)+
+ return Math.min(8,watchmen(v)+guildWatch57(v).length+Number(v.commons?.watch>v.t)*2+Number(!!v.b.tower)+Number(!!v.b.wall)+
   Number(q.alarm>st.t)+Number(activeLaw(v,'watch'))+(v.i===6&&v.stone>=6?1:0))
 }
 function drillBonus(v){return Math.floor(v.council.drill/3)}
@@ -9792,7 +9830,7 @@ function councilVote(v){
  if(outcome==='시행'){
   q.law=key;q.until=st.t+6;q.budget=law[1];v.gold-=q.budget;tally('enacted');
   q.clerk=law[0]+' · '+(key==='tax'?'금화 5 징수':'금화 '+q.budget+' 집행');
-  if(key==='tax'){v.gold+=5;calm(v,-6);q.anger[0]=Math.min(95,q.anger[0]+20)}
+  if(key==='tax'){taxShock57(v);v.gold+=5;calm(v,-6);q.anger[0]=Math.min(95,q.anger[0]+20)}
   if(key==='bread'){v.food+=i===0?14:9;calm(v,6)}
   if(key==='court'){calm(v,8);v.feud=0;for(let k=0;k<3;k++)q.anger[k]=Math.max(0,q.anger[k]-12)}
   if(key==='watch')q.alarm=st.t+6;
@@ -11165,7 +11203,8 @@ function raidTick(v,z){
   if(z.kind==='convoy'){
    const trip=world.roads[z.road].trip;
    if(trip?.ambush===z.id){
-    z.loot=Math.ceil(trip.n/2);trip.n-=z.loot;trip.stolen=z.loot;
+    const protectedLoad=trip.escort&&kin(V(trip.a),trip.escort)?.mission==='escort57';
+    z.loot=Math.ceil(trip.n/(protectedLoad?4:2));trip.n-=z.loot;trip.stolen=z.loot;
     z.cargo=trip.g
    }
   }
@@ -11698,6 +11737,80 @@ const parishExtent54=[[[71,56],[88,63],[133,68],[170,94]],[[70,51],[95,59],[129,
 function unmilled(v){return Math.max(0,Math.min(v.food,v.stud?.grain||0))}
 
 ;
+// The accounts belong to the town. A contract always names an existing resident.
+function guild57(v){
+ return v.guild57??={fund:0,traffic:0,hire:0,convoys:0,aid:0,flights:0,tolls:0,
+  relay:{},guards:[],dues:0,until:0,avoid:0}
+}
+const shunned57=v=>(v.guild57?.avoid||0)>v.t;
+function taxShock57(v){
+ const g=v.guild57;if(!g)return;
+ if(g.taxAt!=null&&v.t-g.taxAt<=192){
+  g.avoid=v.t+96;g.flights++;
+  broadcast(villages[v.i]+'의 거듭된 징세로 상인들이 다른 장터를 찾는다.','교역',v.i,v.i)
+ }
+ g.taxAt=v.t
+}
+function guildWatch57(v){
+ const g=v.guild57;
+ if(!g||!g.guards.length||g.until<=v.t||v.gold<2||ruins.has(v))return [];
+ return g.guards.map(uid=>kin(v,uid)).filter(p=>p&&able(p)&&!p.custody&&!p.call&&canEnlist(v,p))
+}
+function guildMonth57(v){
+ const g=v.guild57;if(!g)return;
+ const closed=v.gold<2||ruins.has(v)||!working(v,'market')||shunned57(v);
+ if(closed||g.until<=v.t){
+  const old=g.guards.length;g.guards=[];
+  if(!closed&&g.fund&&v.t-g.last<=96){
+   const pool=servicePool(v,'relief').filter(p=>p.uid!==v.ale?.owner);
+   for(const p of pool.slice(0,Math.min(g.fund,2,Math.max(0,Math.floor((count(v)-4)/4))))){
+    g.fund--;p.coins++;g.guards.push(p.uid);g.hire++;
+    noteLife(p,'상단에서 금화 한 닢을 받고 반년 동안 호위와 수비를 맡았다.',v.t)
+   }
+   g.until=v.t+48
+  }
+  if(old!==g.guards.length)atVillage(v.i,()=>add(g.guards.length?'상단이 용병 '+g.guards.length+'명을 고용했다.':'상단의 용병 계약이 끝났다.','교역'))
+ }
+}
+// A forwarding order must have an actual arrival and spare stock. One incoming
+// load allows one resale to another town. Only the second buyer pays the toll.
+function relay57(u,b,k){
+ const q=u.guild57?.relay[k];
+ return q&&q.from!==b&&q.until>u.t&&fairSafe55(u)&&!shunned57(u)?q:null
+}
+function guildArrival57(r){
+ const h=r.trip,u=V(h.a),v=V(h.b);
+ if(h.toll){u.gold+=h.toll;guild57(u).tolls+=h.toll}
+ if(h.via!=null){
+  guild57(u).traffic++;
+  broadcast(villages[h.via]+' → '+villages[h.a]+' → '+villages[h.b]+' · '+items[h.g]+' 중계, 통행세 '+h.toll+'닢','교역',h.a,h.b)
+ }
+ if(v.t>=192&&working(v,'market')&&!shunned57(v)&&h.via==null&&h.g!==2&&h.n===bundle[h.g]){
+  guild57(v).relay[h.g]={from:u.i,until:v.t+48}
+ }
+ if(u.t<192||!working(u,'market')||shunned57(u))return;
+ const g=guild57(u);g.last=u.t;
+ // Earmark one coin out of every second completed sale, after the market fee.
+ if(++g.dues%2===0&&u.gold>2&&g.fund<6){u.gold--;g.fund++}
+}
+function strongNeighbor57(a,b){
+ const lord=sovereign(a);
+ return st.hegemon===lord.id||SIM.realmProv(st,lord).length>=2||count(V(a))>=count(V(b))*1.3
+}
+function commonInterest57(i,a,b){
+ if(i===a||i===b||!strongNeighbor57(a,b))return 0;
+ const m=sovereign(i),foe=sovereign(a);
+ if(m===foe||SIM.allied(st,m.id,foe.id)||SIM.atWar(st,m))return 0;
+ if(!world.roads.some(r=>involved(r,b)&&partner(r,b)===i&&!r.closed&&!r.embargo))return 0;
+ const exposed=world.roads.filter(r=>involved(r,b)&&!r.closed).length;
+ return Math.min(20,6+Math.max(0,exposed-2)*3+Number(st.hegemon===foe.id)*3)
+}
+function wallReserve57(v){
+ const level=fortLevel(v);
+ return [0,0,0,2,5,8][level]||0
+}
+
+;
 // Local market time and sales start on completion. Whole-estate totals still
 // feed politics and the annual ledgers. A visit is owned by the host only.
 function openFair55(v,legacy=false){
@@ -11761,7 +11874,7 @@ function guestPosition55(h,t){
 }
 function visitFair55(r){
  const {a,b,worker,g,herd}=r.trip,u=V(a),v=V(b),m=v.fair55;
- if(!m||m.guest||workshopStage54(v,'market')<2||!fairSafe55(v)||blocked(r)||count(u)<=7)return false;
+ if(!m||m.guest||shunned57(v)||workshopStage54(v,'market')<2||!fairSafe55(v)||blocked(r)||count(u)<=7)return false;
  const p=u.people.find(q=>q.id===worker&&q.mission==='cart'&&q.route===r.id);
  if(!p||ageOf(p,u.t)<18||p.uid===u.ale?.owner)return false;
  const d=estates[b],target=offset(d.market,16,24),route=footway(d,d.exit,target);
@@ -11803,7 +11916,7 @@ function sellFair55(v,buyer,errand){
 }
 function settleTrader55(v,h,p){
  const u=V(h.from);
- if(!h.sold||!p.custom55||p.custom55[v.i]<3||v.wards54.stage.market!==3||p.spouse||p.noble||p.debt||p.tab||p.coins<3||
+ if(shunned57(v)||!h.sold||!p.custom55||p.custom55[v.i]<(v.guild57?.traffic?2:3)||v.wards54.stage.market!==3||p.spouse||p.noble||p.debt||p.tab||p.coins<3||
     u.ale?.owner===p.uid||u.people.some(x=>x.parents.includes(p.uid)&&ageOf(x,u.t)<18)||count(u)<=10||
     !fairSafe55(v)||sealed(u)||u.raid||blocked(world.roads[h.road])||v.order<55||v.food<count(v)*1.6||count(v)>=capacity(v)||!freeHome(v))return false;
  p.mission='';p.station=false;
@@ -11820,7 +11933,7 @@ function closeFair55(v,h,p){
  if(!p){delete m.guest;return}
  const d=estates[v.i],pos=guestPosition55(h,v.t).slice(0,2);
  if(settleTrader55(v,h,p)){delete m.guest;return}
- if(h.sold&&fairSafe55(v)&&!blocked(world.roads[h.road])&&offerBed(world.roads[h.road],{p,h,pos,to:v.i})){
+ if((h.sold||v.guild57?.traffic)&&fairSafe55(v)&&!blocked(world.roads[h.road])&&offerBed(world.roads[h.road],{p,h,pos,to:v.i})){
   delete m.guest;return
  }
  h.back=footway(d,pos,d.exit);h.depart=v.t;
@@ -13669,6 +13782,14 @@ function marketBook55(v,bar){
  const m=v.fair55;if(!m||!v.b.market)return '';
  const stage=workshopStage54(v,'market'),h=m.guest;
  let out='';
+ const guild=v.guild57;
+ if(guild){
+  const active=guild.until>v.t?guild.guards.map(id=>kin(v,id)).filter(Boolean):[];
+  out+=stockStrip('중계 교역',guild.traffic+'회','중계 통행세',guild.tolls+'닢')+
+   stockStrip('상단 기금',guild.fund+'닢','고용 용병',active.length+'명')+
+   '<small>'+(shunned57(v)?'잦은 징세로 외지 상인이 다른 장터로 가요.':active.length?
+    active.map(p=>esc(p.name)).join(' · ')+' / 수레 호위와 마을 수비를 맡아요.':'교역 대금 일부를 모아 상단이 반년 단위로 용병을 고용해요.')+'</small>'
+ }
  if(h){
   const p=kin(V(h.from),h.uid);
   if(p)out+='<div class="guest55">'+row(villages[h.from]+' · '+esc(p.name),goodsName55(h)+' '+h.ask+'닢　›','relative'+h.from+'-'+p.id)+
@@ -16027,6 +16148,14 @@ function drawTravelers(){
   if(r.trip||units.length===1){
    markTransit(r,units[0]);
    if(r.trip?.horse)workInk.carriage({...units[0],held:r.trip.held});else drawCart(units[0]);
+   if(r.trip?.escort){
+    const m=units[0],p=kin(V(r.trip.a),r.trip.escort),path=itinerary(r);
+    if(p?.mission==='escort57'&&m.s>33){
+     const [x,y]=path.at(m.s-32);
+     tagFace({person:p,trip:r.trip,r,i:r.trip.a,role:'상단 호위병',military:true},x,y);
+     local(x,y,.84,()=>dutyFigure50(p,clock()+acc,!r.trip.held,m.dir))
+    }
+   }
    if(r.trip?.herd)r.trip.herd.forEach((h,j)=>{
     // Follow the bends in single file. Lateral offsets put trailing horses in the river.
     const path=itinerary(r),m=units[0],u=m.s-48-j*39;
@@ -22256,7 +22385,7 @@ function faceStatus(a){
  }
  if(a.act)return a.act;
  if(z)return campaignLabel(z);
- if(trip)return trip.held?'수레 대기 중':'교역품 운반 중';
+ if(trip)return trip.held?'수레 대기 중':p?.uid===trip.escort?'상단 호위 중':'교역품 운반 중';
  if(p)return atVillage(a.i,()=>p.call?'성문 방어 준비':duty(p));
  return a.role
 }
@@ -22443,7 +22572,7 @@ const ear40='<path d="M7 0Q23 6 53 -3Q71 -8 87 0M20 1Q25 -7 35 -8Q24 -2 20 1M29 
 const flourish40='<svg class="flourish40" viewBox="-96 -13 192 26" aria-hidden="true">'+ear40+'<g transform="scale(-1 1)">'+ear40+'</g><path d="M0 -6L5 0L0 6L-5 0Z" fill="var(--red)"/></svg>';
 
 ;
-const installed41='0.56.9';
+const installed41='0.57.0';
 let updateView41='idle',latest41='';
 function updateEntry(){
  return row('업데이트 확인','v'+installed41+'　›','updates')

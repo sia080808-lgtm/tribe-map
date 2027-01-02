@@ -67,11 +67,15 @@ function dispatch(r,a,b,g){
  const regular=v.wards54?.stage?.market>=2&&pool.find(q=>q.custom55?.[b]&&!postOf(q)&&!q.outwork);
  const p=regular||pool.find(p=>p.job===9)||pool[0];
  if(!p||sealed(u)||sealed(v)||blocked(r)||r.trip||!surplus(u,g)||v.gold<fee+2)return false;
+ const pass=relay57(u,b,g),toll=Number(!!pass&&!r.ally&&!activeLaw(u,'fair'));
+ const escort=guildWatch57(u).find(q=>q!==p&&!q.errand&&!q.outwork&&!q.flight);
  let n=bundle[g],herd=g===2?freeHerd(u).slice(-n).map(h=>takeHorse(u,h)):null;if(!herd)change(u,g,-n);v.gold-=fee;
  let duration=(working(u,'market')?13:17)+(r.id>5?2:0)-(activeLaw(u,"fair")?3:0)-(a===4&&g===4?2:0);
  const horse=freeHerd(u).length?reserveHorse(u,'trade',Infinity):null;
  if(horse)duration-=3;
- r.trip={a,b,g,n,fee,herd,horse,at:clock(),end:clock()+duration,worker:p.id};send(u,p,'cart',r.id);
+ if(pass){v.gold-=toll;delete u.guild57.relay[g]}
+ if(escort){duration-=2;u.guild57.convoys++;send(u,escort,'escort57',r.id)}
+ r.trip={a,b,g,n,fee,herd,horse,via:pass?.from,passUntil:pass?.until,toll,escort:escort?.uid,at:clock(),end:clock()+duration,worker:p.id};send(u,p,'cart',r.id);
  return true
 }
 function arrive(r){
@@ -84,6 +88,8 @@ function arrive(r){
  carry46(u,v,u.people.find(p=>p.id===r.trip.worker));
  countFair55(u);countFair55(v);
  if(!visitFair55(r))offerBed(r);
+ guildArrival57(r);
+ if(r.trip.escort)release(u,'escort57',r.id);
  release(u,'cart',r.id);
  r.trip=null;r.last=clock();world.trades++;
  broadcast(villages[a]+' → '+villages[b]+' · '+items[g]+' '+n+' / 금화 '+proceeds,'교역',a,b);
@@ -96,10 +102,14 @@ function exchange(){
  let b=partner(r,a),u=V(a),v=V(b);
  if(sealed(u)||sealed(v)||u.raid||v.raid||u.people.filter(p=>p.mission==='cart').length>=(working(u,'market')?2:1))continue;
  const orders=[3,6].filter(g=>missingMaterial(v,g)>0);
- for(let g of new Set([a,0,7,...orders])){
+ const relay=u.guild57?Object.keys(u.guild57.relay).map(Number).filter(k=>relay57(u,b,k)):[];
+ for(let g of new Set([a,0,7,...orders,...relay])){
+ if(shunned57(v)&&g!==0&&!orders.includes(g))continue;
  if((g===3||g===6)&&world.roads.some(o=>o.trip?.b===b&&o.trip.g===g))continue;
  if(g===7&&!working(u,'market')||!surplus(u,g)||v.gold<price[g]+2||!demand(v,g))continue;
  let score=demand(v,g)+(g===a?3:0)+r.trust*.28+(clock()-r.last>40?2:0)+chance()*5;
+ if(relay.includes(g))score+=4;
+ if(v.guild57?.traffic&&fairSafe55(v))score+=1+Number(pubStage(v)>=4);
  choices.push({r,a,b,g,score})
  }
  }}
@@ -152,6 +162,7 @@ function finish(r){
   const fee=SIM.feed(st,0,world.lastId).find(e=>e.kind==='ransom'&&e.lords[0]===owner?.id)?.fx?.find(f=>f.k==='gold'&&f.from===b);
   seizedTown(z,owner,fee?Math.min(v.gold,fee.n):0)
  }else if(z.inner&&v.alarm)v.alarm.fate='held';
+ st.prov[b].lastBattle57=st.t;
  for(const unit of z.line?.units||[])if(unit.special==='post')creditDuty(z,unit,held);
  if(old)prepareProvince(z,old);
  let winner=held?v:u,loser=held?u:v;

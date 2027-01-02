@@ -80,7 +80,7 @@ for(const options of [{},{att:3},{a:'night',d:'watch',when:'night'},{a:'ruse',wh
  assert.deepEqual(V(4).raid.plan,plan);
  assert(decodeGame(encodeGame(4,0,0,true)).paused);
  Object.assign(s.b,{fence:1,wall:1,tower:1});
- assert.equal(defense(),Math.max(0,defense(null)+s.raid.extra+plan.def-(plan.walls?0:9)));
+ assert.equal(defense(),Math.max(0,defense(null)+s.raid.extra+plan.def-(plan.walls?0:7)));
  while(clock()<z.end)worldTick();
  assert(!liveWar(w.id));assert.equal(world.fights,1);
 }

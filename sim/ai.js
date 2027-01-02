@@ -3,6 +3,12 @@
 const D = SIM.D, { rnd, clamp, log, pop, tr, nm } = SIM;
 const avg = (a, f) => a.length ? a.reduce((s, x) => s + f(x), 0) / a.length : 0;
 
+// The local simulation records the month of a real battle, never a declaration or draw.
+SIM.targetWeight57 = (st,l,n,p) => {
+  if (p.lastBattle57 == null || l.claims[n.id] || (l.grudge[n.id] || 0) >= 60) return 1;
+  const age = st.t - p.lastBattle57;
+  return age < 12 ? .1 : age < 24 ? .4 : age < 36 ? .7 : 1;
+};
 SIM.think = (st, l) => {
   const own = SIM.own(st, l); if (!own.length) return;
   if ((st.t + l.id) % 3 == 0) domestic(st, l, own);
@@ -125,7 +131,11 @@ const council = (st, l, own) => {
       const last = n.seat == p.id && SIM.own(st, n).length == 1;                                                                            // 마지막 남은 땅은 빼앗지 않고 무릎을 꿇린다
       if ((!C.nomad || p.ter == 'steppe') && !last) opts.push(['conquer', tc.pWin * gain - cost - pen - other + glory, debt ? '떼인 빚을 받는다' : empty ? '집을 비운 이웃' : heg ? '너무 커진 이웃' : l.claims[n.id] ? '빼앗긴 땅을 되찾는다' : l.grudge[n.id] > 30 ? '묵은 원한' : p.cul == l.cul ? '같은 모자를 쓴 사람들의 땅' : '땅 욕심']);
       if (tc.ratio > (last ? 1.3 : 1.8) && SIM.realmProv(st, n).length <= 3 && n.seat == p.id) opts.push(['subjugate', tc.pWin * (gain * 1.3) - cost - pen - other + glory, '힘이 곧 법']);
-      for (const [goal, u, cb] of opts) if (!best || u > best.u) best = { u, goal, n, p, cb, tc }; } }
+      const weight = SIM.targetWeight57(st,l,n,p);
+      for (const [goal, score, cb] of opts) {
+        const u = score > 0 ? score * weight : score;
+        if (!best || u > best.u) best = { u, goal, n, p, cb, tc };
+      } } }
   l.eye = best ? { n: best.n.id, p: best.p.id, goal: best.goal, u: Math.round(best.u / Math.max(.05, .24 - l.amb * .08) * 100) / 100, t: st.t } : null;
   if (!best || best.u < .24 - l.amb * .08) return;
   const { n, p, goal, tc } = best; l.cd.war = st.t + (goal == 'raid' ? 20 : 30);

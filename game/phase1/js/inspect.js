@@ -146,7 +146,7 @@ function faceStatus(a){
  }
  if(a.act)return a.act;
  if(z)return campaignLabel(z);
- if(trip)return trip.held?'수레 대기 중':'교역품 운반 중';
+ if(trip)return trip.held?'수레 대기 중':p?.uid===trip.escort?'상단 호위 중':'교역품 운반 중';
  if(p)return atVillage(a.i,()=>p.call?'성문 방어 준비':duty(p));
  return a.role
 }

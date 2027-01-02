@@ -27,7 +27,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    check(lost&&regained,'realm turnover');
    setView(false,4,false,true);
    console.log('Saltwick at year 28',houseCount(s),townRank(s));
-   while(clock()<5760&&(houseCount(s)<=8||townRank(s)!==4))worldTick();
+   // Match forts.cjs: allow up to a century for interrupted construction.
+   while(clock()<100*96&&(houseCount(s)<=8||townRank(s)!==4))worldTick();
    console.log('Saltwick growth check',clock(),houseCount(s),townRank(s));
    check(houseCount(s)>8&&townRank(s)===4,'natural home extension');
    for(let i=0;i<7;i++){

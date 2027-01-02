@@ -52,7 +52,7 @@ function activeLaw(v,k){return v.council?.law===k&&v.council.until>st.t}
 function watchmen(v){return v.people.filter(p=>p.job===8&&p.phase===1).length}
 function watchStrength(v){
  const q=v.council;
- return Math.min(8,watchmen(v)+Number(v.commons?.watch>v.t)*2+Number(!!v.b.tower)+Number(!!v.b.wall)+
+ return Math.min(8,watchmen(v)+guildWatch57(v).length+Number(v.commons?.watch>v.t)*2+Number(!!v.b.tower)+Number(!!v.b.wall)+
   Number(q.alarm>st.t)+Number(activeLaw(v,'watch'))+(v.i===6&&v.stone>=6?1:0))
 }
 function drillBonus(v){return Math.floor(v.council.drill/3)}
@@ -124,7 +124,7 @@ function councilVote(v){
  if(outcome==='시행'){
   q.law=key;q.until=st.t+6;q.budget=law[1];v.gold-=q.budget;tally('enacted');
   q.clerk=law[0]+' · '+(key==='tax'?'금화 5 징수':'금화 '+q.budget+' 집행');
-  if(key==='tax'){v.gold+=5;calm(v,-6);q.anger[0]=Math.min(95,q.anger[0]+20)}
+  if(key==='tax'){taxShock57(v);v.gold+=5;calm(v,-6);q.anger[0]=Math.min(95,q.anger[0]+20)}
   if(key==='bread'){v.food+=i===0?14:9;calm(v,6)}
   if(key==='court'){calm(v,8);v.feud=0;for(let k=0;k<3;k++)q.anger[k]=Math.max(0,q.anger[k]-12)}
   if(key==='watch')q.alarm=st.t+6;

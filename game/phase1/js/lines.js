@@ -163,7 +163,8 @@ function tickLine(r){
   shot.done=true;
   const u=l.units.find(p=>p.uid===shot.uid),a=l.units.find(p=>p.uid===shot.source);
   if(!u||u.hp<=0||!shot.ranged&&(!a?.hp||dist(a.pt,u.pt)>57)||shot.ranged&&dist(u.pt,shot.to)>36)continue;
-  const cover=Number(!u.attack&&f.wall&&!V(z.b).gap&&shot.ranged);
+  const cover=Number(!u.attack&&f.wall&&!V(z.b).gap&&shot.ranged)+
+   Number(!u.attack&&fortLevel(V(z.b))>=4&&(shot.ranged||!!z.inner)&&!z.civil);
   u.hp=Math.max(0,u.hp-Math.max(1,shot.harm-u.armour-cover));u.struck=t;shot.contact=true;
   if(!u.hp){
    if(a&&a.hp>0)commend(V(a.i),kin(V(a.i),a.uid),"arms",null,z.b);

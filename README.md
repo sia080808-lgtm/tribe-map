@@ -48,6 +48,7 @@
 - 굶어 떠나는 규칙 고침(갓난아이가 혼자 떠나던 것을 한 집이 함께, 이웃 마을로): [docs/FIX_0.56.4_HUNGER.md](docs/FIX_0.56.4_HUNGER.md), 규칙은 `game/phase1/js/hardship.js`
 - 여섯 명에 묶인 마을 고침(남는 땅의 덤, 작은 마을은 다툼에 일손을 내지 않음): [docs/FIX_0.56.6_SIXFOLK.md](docs/FIX_0.56.6_SIXFOLK.md)
 - 임무에 묶여 늙지 않는 사람 고침(수비대도 늙고, 잠시 묶였던 사람은 다음 철에): [docs/FIX_0.56.7_AGEING.md](docs/FIX_0.56.7_AGEING.md)
+- 전쟁 균형 다시 재기(공격 승률, 마을별 치우침, 성의 값): [docs/WAR_BALANCE_0.56.8.md](docs/WAR_BALANCE_0.56.8.md)
 - 방치형 재미 설계: [docs/IDLE_DESIGN.md](docs/IDLE_DESIGN.md)
 - 필요한 그림 목록: [docs/GRAPHICS_REQUEST.md](docs/GRAPHICS_REQUEST.md)
 - 함께 일하는 규칙: [HANDOFF.md](HANDOFF.md)

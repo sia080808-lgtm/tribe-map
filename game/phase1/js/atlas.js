@@ -297,6 +297,14 @@ function drawTravelers(){
   if(r.trip||units.length===1){
    markTransit(r,units[0]);
    if(r.trip?.horse)workInk.carriage({...units[0],held:r.trip.held});else drawCart(units[0]);
+   if(r.trip?.escort){
+    const m=units[0],p=kin(V(r.trip.a),r.trip.escort),path=itinerary(r);
+    if(p?.mission==='escort57'&&m.s>33){
+     const [x,y]=path.at(m.s-32);
+     tagFace({person:p,trip:r.trip,r,i:r.trip.a,role:'상단 호위병',military:true},x,y);
+     local(x,y,.84,()=>dutyFigure50(p,clock()+acc,!r.trip.held,m.dir))
+    }
+   }
    if(r.trip?.herd)r.trip.herd.forEach((h,j)=>{
     // Follow the bends in single file. Lateral offsets put trailing horses in the river.
     const path=itinerary(r),m=units[0],u=m.s-48-j*39;

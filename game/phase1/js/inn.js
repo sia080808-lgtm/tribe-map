@@ -88,7 +88,7 @@ function completeTapWorks(v,p){
 // One night is paid out of that shipment's proceeds on arrival at the door.
 function offerBed(r,guest=null){
  const trip=r.trip,u=V(guest?guest.h.from:trip.a),v=V(guest?guest.to:trip.b),a=v.ale,t=v.t;
- if(!ownPub(v)||!pubUsable(v)||v.alarm||v.occupation||v.hunger||tapPolicy(v)==='shut')return;
+ if(shunned57(v)||!ownPub(v)||!pubUsable(v)||v.alarm||v.occupation||v.hunger||tapPolicy(v)==='shut')return;
  a.calls=(a.calls||0)+1;
  if(pubStage(v)<4||v.food<=count(v)||u.gold<1||v.build?.yard||a.project)return;
  const p=guest?.p||u.people.find(q=>q.id===trip.worker&&q.mission==='cart'&&q.route===r.id);
@@ -99,7 +99,7 @@ function offerBed(r,guest=null){
  if(route.nodes.length<2||dist(route.nodes.at(-1),tapDoor(v))>46)return;
  const at=t+Math.max(1,route.total/81),leave=at+(dayTime(at)>32?75:35)-dayTime(at);
  u.gold--;p.mission='lodging';p.station=true;p.route=v.i;p.path=[];
- visitors.push({uid:p.uid,from:u.i,slot,start:t,route,at,leave,extra:!!guest&&p.custom55[v.i]>=2});return true
+ visitors.push({uid:p.uid,from:u.i,slot,start:t,route,at,leave,extra:!!guest&&p.custom55?.[v.i]>=2});return true
 }
 function lodgingTick(v){
  const a=v.ale;if(!a?.visitors?.length)return;

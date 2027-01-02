@@ -70,7 +70,7 @@ function courtVerdict(v,e,t){
  sendHome(e.reception);delete e.reception;
  const g=v.marchland,i=e.here,h=V(i),l=leader(i),foe=leader(g.seat),pick=e.candidate;
  const risk=Math.min(45,Math.round(14*SIM.est(st,l,foe)/Math.max(1,SIM.force(st,l))))+Number(bonded(treaty(l.id,foe.id)||{}))*23;
- const tie=(pick.ally?24:0)+Math.round(pick.liking*.45)+l.v.in*2;
+ const tie=(pick.ally?24:0)+Math.round(pick.liking*.45)+l.v.in*2+commonInterest57(i,g.seat,v.i);
  const shortage=h.food-count(h);
  const hard=!legalHost(g,e,i)||l.house!==pick.house?'통치 가문 교체':sealed(h)||conflict(i)?'전쟁 중':h.food<6||h.gold<2?'식량·금화 부족':'';
  const b=decision(h.council,[tie-risk+Math.min(8,shortage),tie-risk+Math.min(6,h.gold-12),tie-risk+h.council.drill*2-8]);
@@ -135,7 +135,7 @@ function prepareReturn(v,g,e,t){
  const host=e.host>=0?V(e.host):null;
  if(host&&(busyTown(host)||host.food<5||host.gold<3))return false;
  if(e.here!==v.i&&!borderRoad(e.here,v.i,g.seat))return false;
- if(!equipReturn(v,e,2+(host?2:0)+Number(g.anger>72)))return false;
+ if(!equipReturn(v,e,2+(host?2:0)+Number(g.anger>72)+Number(!!host&&commonInterest57(host.i,g.seat,v.i)>0&&SIM.realmProv(st,sovereign(g.seat)).length>=3)))return false;
  if(host){host.food-=5;host.gold-=3;SIM.grudge(st,leader(g.seat),leader(e.host).id,18,'탈환군을 지원했다')}
  e.stage='muster';
  const d=estates[e.here];

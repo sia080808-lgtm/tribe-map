@@ -70,7 +70,7 @@ function innerHolds(z){
  const enemy=live.filter(u=>u.attack&&!u.through&&dist(u.pt,z.inner.rally)<165);
  if(!enemy.length)return !z.inner.entered||!!def.length||!live.length;
  if(!def.length)return false;
- return force(def)+(z.inner.second?.35:0)+.09*V(z.b).council.drill>=force(enemy)+Math.min(.48,z.size*.025)
+ return force(def)+wallReserve57(V(z.b))*.18+(z.inner.second?.35:0)+.09*V(z.b).council.drill>=force(enemy)+Math.min(.48,z.size*.025)
 }
 function wardMessage(z){
  if(!z.line.units.some(u=>u.hp&&u.attack))return '수비대가 성 안으로 들어온 적을 막아냈어요.';

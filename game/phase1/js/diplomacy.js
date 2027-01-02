@@ -33,6 +33,7 @@ function advanceMonth(){
   }
   const previous=st.prov.map(p=>p.feast||0);
   SIM.step(st);
+  for(const v of world.v)guildMonth57(v);
   politicsMonth();
   reckonWrongs();
   if(st.t%3===0)holyWar46();

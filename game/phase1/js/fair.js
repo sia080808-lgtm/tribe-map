@@ -61,7 +61,7 @@ function guestPosition55(h,t){
 }
 function visitFair55(r){
  const {a,b,worker,g,herd}=r.trip,u=V(a),v=V(b),m=v.fair55;
- if(!m||m.guest||workshopStage54(v,'market')<2||!fairSafe55(v)||blocked(r)||count(u)<=7)return false;
+ if(!m||m.guest||shunned57(v)||workshopStage54(v,'market')<2||!fairSafe55(v)||blocked(r)||count(u)<=7)return false;
  const p=u.people.find(q=>q.id===worker&&q.mission==='cart'&&q.route===r.id);
  if(!p||ageOf(p,u.t)<18||p.uid===u.ale?.owner)return false;
  const d=estates[b],target=offset(d.market,16,24),route=footway(d,d.exit,target);
@@ -103,7 +103,7 @@ function sellFair55(v,buyer,errand){
 }
 function settleTrader55(v,h,p){
  const u=V(h.from);
- if(!h.sold||!p.custom55||p.custom55[v.i]<3||v.wards54.stage.market!==3||p.spouse||p.noble||p.debt||p.tab||p.coins<3||
+ if(shunned57(v)||!h.sold||!p.custom55||p.custom55[v.i]<(v.guild57?.traffic?2:3)||v.wards54.stage.market!==3||p.spouse||p.noble||p.debt||p.tab||p.coins<3||
     u.ale?.owner===p.uid||u.people.some(x=>x.parents.includes(p.uid)&&ageOf(x,u.t)<18)||count(u)<=10||
     !fairSafe55(v)||sealed(u)||u.raid||blocked(world.roads[h.road])||v.order<55||v.food<count(v)*1.6||count(v)>=capacity(v)||!freeHome(v))return false;
  p.mission='';p.station=false;
@@ -120,7 +120,7 @@ function closeFair55(v,h,p){
  if(!p){delete m.guest;return}
  const d=estates[v.i],pos=guestPosition55(h,v.t).slice(0,2);
  if(settleTrader55(v,h,p)){delete m.guest;return}
- if(h.sold&&fairSafe55(v)&&!blocked(world.roads[h.road])&&offerBed(world.roads[h.road],{p,h,pos,to:v.i})){
+ if((h.sold||v.guild57?.traffic)&&fairSafe55(v)&&!blocked(world.roads[h.road])&&offerBed(world.roads[h.road],{p,h,pos,to:v.i})){
   delete m.guest;return
  }
  h.back=footway(d,pos,d.exit);h.depart=v.t;
