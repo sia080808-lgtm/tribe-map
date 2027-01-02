@@ -1,21 +1,28 @@
-// Atlas in pen and wash. Only terrain and buildings are cached, at twice map scale.
-let atlasPaper,atlasSeason=-1,groundSeason=-1;
+// A single seasonal plate covers the complete viewport. All road, hit and
+// settlement coordinates remain in the original atlas coordinate system.
+let atlasPaper,atlasSeason=-1,groundSeason=-1,atlasPadX=0,atlasPadY=0;
 function drawLand(){
- if(!atlasPaper||atlasSeason!==season()){
-  atlasSeason=season();
-  atlasPaper=document.createElement('canvas');
-  atlasPaper.width=aw*2;atlasPaper.height=ah*2;
+ const scale=.96*Math.min(w/W,h/H);
+ const padX=Math.max(128,Math.ceil((w*aw/(scale*W)-aw)/128+1)*64);
+ const padY=Math.max(128,Math.ceil((h*ah/(scale*H)-ah)/128+1)*64);
+ if(!atlasPaper||atlasSeason!==season()||padX>atlasPadX||padY>atlasPadY){
+  atlasSeason=season();atlasPadX=padX;atlasPadY=padY;
+  const span=aw+padX*2,rise=ah+padY*2;
+  // Keep the long side texture-safe on phones, and bound the cache on tablets.
+  const dpi=Math.min(2,4096/span,4096/rise,Math.sqrt(6600000/(span*rise)));
+  if(!atlasPaper)atlasPaper=document.createElement('canvas');
+  atlasPaper.width=Math.floor(span*dpi);atlasPaper.height=Math.floor(rise*dpi);
   const pen=c,oldSeed=seed;
   try{
    seed=251;
-   c=atlasPaper.getContext('2d');c.scale(2,2);c.lineCap=c.lineJoin='round';
-   c.fillStyle=paper;c.fillRect(0,0,aw,ah);
+   c=atlasPaper.getContext('2d');c.scale(atlasPaper.width/span,atlasPaper.height/rise);c.translate(padX,padY);c.lineCap=c.lineJoin='round';
+   c.fillStyle=paper;c.fillRect(-padX,-padY,span,rise);
    c.globalAlpha=.8;landscape();c.globalAlpha=1;
    settlements();
    for(let j=0;j<5100;j++)dot(fr()*aw,fr()*ah,.25+fr()*.55,'#73552c12');
   }finally{c=pen;seed=oldSeed}
  }
- c.drawImage(atlasPaper,0,0,aw,ah);
+ c.drawImage(atlasPaper,-atlasPadX,-atlasPadY,aw+2*atlasPadX,ah+2*atlasPadY);
  currents(true);atlasDistricts()
 }
 function grove(x,y,rx,ry,n,z=1,stamp=pine){
@@ -63,7 +70,12 @@ function landscape(){
   else for(let k=0;k<4;k++)dot(x+fr()*21,y+fr()*8,.55+fr()*.78,'#786951');
  }
 
- path(atlasShore+'H1700Z',0,'#edf1eb');path(atlasShore,2);
+ // Carry the shoreline beyond both ends of the central district.
+ const east=Math.max(2250,aw+atlasPadX+50),south=Math.max(1380,ah+atlasPadY+50);
+ const coast='M'+east+' 265 L2190 265 Q2090 288 2032 346 T1894 371 Q1832 357 1782 388 T1692 421'+
+  atlasShore.slice('M1692 421'.length)+' C1460 1038 1295 1052 1223 1132 S1186 1220 1138 '+south;
+ path(coast+'H'+east+'Z',0,'#edf1eb');path(coast,2);
+ atlasBeyond();
  for(let i=0;i<72;i++){
   const x=1250+fr()*408,y=460+fr()*450;
   if(x+(y-500)*.6>1475&&x>1304)local(x,y,.6+fr()*.5,()=>path('M-12 1q4 1 8 -2q5 3 13 0',1.45,'','#706e63'));
@@ -85,7 +97,7 @@ function landscape(){
  [1203,366,40,12,6,.63],[1115,451,43,16,6,.72],[388,491,70,20,7,.61],
  [74,736,71,60,23,1.03],[144,765,29,50,10,.86],[484,592,47,23,8,.73],[661,840,54,31,8,.79],
  [866,816,31,25,4,.71],[1011,353,29,28,5,.71]])grove(...p.slice(0,6),mapFir);
- waterline(atlasStream,11);
+ waterline('M434 '+(-atlasPadY-32)+' C436 -55 554 -103 572 -37 S638 37 602 112'+atlasStream.slice('M602 112'.length),11);
  path('M1223 802Q1245 803 1261 792L1252 805L1234 810Z',0,'#dae2dc');
  path('M1200 801q25 4 45 -10M1227 807q16 -1 27 -7',1.4,'','#7d9189')
 }
@@ -132,4 +144,43 @@ function settlements(){
   path('M-55 -18L-41 -40H-21V-61L12 -66L20 -49H39V-31L56 -22M-21 -40L10 -42V-59M10 -42L28 -31V-20M-44 -22L-7 -26V-39',1.9,'','#796d5a');
   for(const [x,y] of [[-26,0],[11,3],[0,-17],[45,1]])block(x,y,.44)
  })
+}
+
+// Distant woods, outcrops and tide marks overlap the old plate edge. Use a
+// separate deterministic brush sequence to leave all established terrain intact.
+function atlasBeyond(){
+ const saved=seed;seed=7459;
+ const trees=(x,y,z)=>{if(atlasFree(x,y,z*17,z*58))pine(x,y,z)};
+ for(const a of [[-190,204,.89],[-88,202,.61],[-21,218,.65],[-166,380,.59],[-60,357,.51],[-86,488,.61],[-145,668,.46],
+ [1684,413,.57],[1760,370,.72],[1858,347,.54],[1955,316,.7],
+ [44,104,.54],[357,55,.84],[838,72,.66],[977,106,.54],[1373,45,.82],
+ [340,995,.78],[586,945,.62],[1073,980,.76],[1193,1022,.47]])hill(...a);
+ for(const a of [[-99,244,125,57,24,.9],[-28,311,56,43,8,.79],[-148,441,74,58,16,.9],[-98,567,88,62,21,.98],[-18,698,63,66,13,.82],[-86,780,92,64,23,1.07],
+ [1686,212,94,70,18,.92],[1741,292,76,37,12,.78],[1857,174,102,42,15,.87],[1852,328,54,21,8,.64],
+ [247,68,126,35,19,.8],[719,75,66,40,12,.95],[1294,45,107,45,18,.92],
+ [132,932,88,55,17,.86],[925,983,90,48,15,.96],[1095,924,59,33,9,.76]])grove(...a,trees);
+ for(let d=225;d<atlasPadX+150;d+=160){
+  hill(-d,307+fr()*158,.77);grove(-d,646+fr()*60,80,62,19,.9,trees);
+  if(d>360)grove(aw+d,176,84,92,18,1,trees)
+ }
+ for(let d=80;d<atlasPadY+60;d+=144){
+  for(const x of [158,800,1180,1630])hill(x+fr()*100,-d,.6+fr()*.45);
+  for(const x of [75,610,900])grove(x,ah+d,102,68,20,.9,trees)
+ }
+ // Continue the shallow sea to the right, without overlaying the port.
+ for(let j=0;j<280;j++){
+  const x=1661+fr()*660,y=422+fr()*866;
+  local(x,y,.58+fr()*.58,()=>path('M-12 1q4 1 8 -2q5 3 13 0',1.45,'','#706e63'))
+ }
+ for(let i=0;i<52;i++){
+  const x=1458+fr()*210,y=916+fr()*332;
+  local(x,y,.76,()=>path('M-12 1q4 1 8 -2q5 3 13 0',1.5,'','#706e63'))
+ }
+ path('M1711 541q10 -11 17 0q5 -12 14 -9M1748 512q6 -6 11 0q5 -6 10 -5',1.65);
+ path('M1798 717l16 -6 11 -12 10 4 6 8 28 7Q1834 723 1798 717ZM1820 711l5 -10',1.7,paper);
+ for(let i=0;i<340;i++){
+  const x=-fr()*720,y=fr()*1350-180;
+  if(i%6===0)tuft(x,y,.8);else dot(x,y,fr()+.38,'#786951')
+ }
+ seed=saved
 }

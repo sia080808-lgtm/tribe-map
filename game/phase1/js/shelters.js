@@ -1,7 +1,7 @@
 // The register distinguishes residents from guests even while they are out.
 const placeName=k=>k==='housing'?'집과 살림':refugeKey(k)?'피난 천막 '+k.slice(4)+'호':homeName(k);
 const projectName=k=>/^h\d+$/.test(k)?homeName(k):buildings[k][0];
-const rankName=p=>['주민','유공자','귀족'][rankOf(p)];
+const rankName=p=>p.mission==='sovereign'?houses[p.home].title:p.mission==='claimant'?'영주 후보':['주민','유공자','귀족'][rankOf(p)];
 function costLine([a,b,c]){
  return [a?'나무 '+a:'',b?'돌 '+b:'',c?'금화 '+c:''].filter(Boolean).join(' · ')
 }
@@ -55,6 +55,10 @@ function buildingRows(){
   if(z.settler&&kin(s,z.settler))html+=row('분가 예정',kin(s,z.settler).name);
   if(p)html+=row(p.name,duty(p)+'　›','trail'+p.id)
  }else if(k&&!ruins.has(s))html+=row(projectName(k),s.build?'짓는 중　'+s.build.done+' / '+s.build.need:'지을 준비 중')+'<small>'+(s.build?'쓴 비용　':'필요한 비용　')+costLine(buildings[k].slice(3))+'</small>';
+ if(!k&&!ruins.has(s)){
+  const wait=Math.ceil((Math.max(s.worksAfter56||0,24)-s.t)/8);
+  html+='<small>'+(s.gap||Object.keys(s.damage||{}).length?'파손된 곳을 먼저 수리해요.':s.hunger?'식량 확보를 우선해요.':wait>0?'생업을 돌보고 있어요. '+wait+'개월 뒤 다음 공사를 검토해요.':'빈집과 남은 자리를 먼저 살펴요.')+'</small>'
+ }
  html+='<h3>지금 가진 것</h3>'+row('마을 창고','나무 '+s.wood+' · 돌 '+s.stone+' · 금화 '+s.gold)+
   row('숲과 채석장','벌목 '+num(1)+'명 · 채석 '+num(2)+'명');
  for(const {trip:z} of world.roads)if(z?.b===s.i&&[3,6].includes(z.g))
@@ -99,10 +103,11 @@ function housingPlate(t,{f,k,wagon}){
  for(const [x,y,z] of [[55,179,1.9],[98,171,1.18],[23,191,.92]])pine(x,y,z);
  seed=oldSeed;
  const logger=s.people.find(p=>p.job===1&&p.phase===1&&!p.mission);
+ if(logger)tagFace({person:logger},94,190);
  if(logger)local(94,190,1.14,()=>villager({...logger,x:0,y:0,dir:-1}));
  if(wagon){
   const x=121+124*limit((t-wagon.at)/(wagon.end-wagon.at),0,1);
-  local(x,190,1.36,()=>{handCart(x*.19);carter(1,x)})
+  local(x,190,1.36,()=>{tagFace({person:V(wagon.a).people.find(p=>p.id===wagon.worker),role:"수레꾼",act:"자재 운송 중"});handCart(x*.19);carter(1,x)})
  }else{
   for(let i=0;i<Math.min(5,Math.ceil(s.wood/4));i++)local(176,187-i*10,1,()=>{
    path('M-32 0L-31 -9L28 -10L32 -1ZM-23 -8L-21 0',1.75,paper);line([-13,-4,24,-6],1.15)
@@ -113,7 +118,7 @@ function housingPlate(t,{f,k,wagon}){
  if(!f&&dwellingKey(s.build?.key)){
   raisingFrame(s,x,y,1.27,t);
   const hand=homeBuildProgress(s,t).p;
-  if(hand&&(hand.phase===3||hand.phase===1&&!s.build.steps))workInk.builder({...hand,x:x-29,y})
+  if(hand&&(hand.phase===3||hand.phase===1&&!s.build.steps)){tagFace({person:hand},x-29,y);workInk.builder({...hand,x:x-29,y})}
  }else if(f||s.build){
   const u=f?f.work:s.build.done/s.build.need;
   local(x,y,1.38,()=>{
@@ -123,6 +128,7 @@ function housingPlate(t,{f,k,wagon}){
    }else{house(0,0,1,f.key);for(let j=-1;j<=1;j++)smallFlame(j*17,-35,1.35,t+j)}
   });
   const p=f?kin(s,f.builder):s.people.find(p=>p.job===4&&p.phase===1&&p.task===k);
+  if(p)tagFace({person:p},281,y);
   if(p)emergencyFigure({...p,x:281,y},t,f&&t<f.ready?'boards':'hammer',t*1.27%1,1)
  }else croft(x,y,1.55);
  for(const x of [17,119,219,402])tuft(x,192,1.28);
@@ -131,6 +137,7 @@ function housingPlate(t,{f,k,wagon}){
 function tentMark(x,y,t){
  local(x,y,1,()=>{
   path('M-32 0L-10 -40H13L32 1ZM-31 0L-7 -39L12 0M-6 -29L-16 0H4Z',2,paper);
+  path('M-7 -39L13 -42L35 -4L12 0Z',1.8,'#e5d8c2');line([3,-40,24,-2],1.3,reed52[chosen]);
   path('M-5 -28L3 -1H-15Z',1.5,ink);
   line([-12,-44,-5,-37,-2,-45],2);line([-39,2,-21,-21],1.6);
   if(darkAt(t))dot(-6,-6,2.5,paper)
@@ -140,9 +147,10 @@ function tentInterior(t,f){
  line([8,197,200,199,433,196],2.45);
  path('M12 196L144 34L300 34L427 196ZM11 196L153 34L215 196M215 196L299 34L426 196M153 35L298 35',2.6,paper);
  path('M150 24L153 38V196M298 24L299 193M140 33L162 33M285 32H307',2.1);
+ path('M153 35L300 34L311 51L164 52Z',1.5,reed52[chosen]);
  for(let j=0;j<f.group.length;j++){
   const x=79+j*56,a=f.people.find(p=>p.slot===j);
-  restingBed(x,196,.76,t,a?.act==='sleep');
+  restingBed(x,196,.76,t,a?.act==='sleep'&&a.p);
   if(a&&a.act!=='sleep')atSupper(a,t,x,192,.9,j<3?1:-1,f.voice===a)
  }
  if(f.awake.length)roomCandle(218,197,t);

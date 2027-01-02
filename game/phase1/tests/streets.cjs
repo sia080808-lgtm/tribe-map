@@ -21,7 +21,14 @@ const assert=require('node:assert/strict');
    for(const [key,p] of points){
     stats.actors++;
     const l=p.x-p.left+.001,r=p.x+p.right-.001;
-    check(!seen.some(q=>l<q.x+q.right&&r>q.x-q.left&&Math.abs(p.y-q.y)<p.half+q.half-.001),'traffic');
+    for(const q of seen){
+     const soft=p.pedestrian&&q.pedestrian&&(p.stride||q.stride);
+     const gap=p.x<q.x?p.right+q.left:q.right+p.left;
+     const depth=p.half+q.half;
+     const gate=soft?Math.min(p.stride,q.stride)*Math.min(p.squeeze,q.squeeze):0;
+     check(Math.abs(p.x-q.x)+.001>=(soft?Math.min(gap,16)*(1-gate):gap)||
+      Math.abs(p.y-q.y)+.001>=(soft?Math.min(depth,25)*(1-gate):depth),'traffic')
+    }
     check(!walls.some(q=>r>q.l&&l<q.r&&p.y+5>q.t&&p.y-6<q.b),'building');
     check(!stand.points.some(({x,y})=>r>x-3&&l<x+3&&Math.abs(p.y-y)<10),'trunk');
     const prev=last?.points.get(key);

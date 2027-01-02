@@ -187,7 +187,7 @@ function masonDone(p){
  if(!z?.yard||!masonryOpen(v)||wallJob(v,j)!==k){assign(p);return}
  const y=z.yard,q=y.lots[j];
  if(k==='grade'){
-  q.graded=true;p.work++;cancelTask(v,p);delete q.saved;
+  q.graded=true;p.work++;trainCraft(p,3,1.6,s.t);cancelTask(v,p);delete q.saved;
   refreshYard(v);
   add(sectionName(j)+' 비탈을 깎아 석재 운반로와 성벽 터를 마련했다.','건축');
   if(curfew(v.t))assign(p);else startMason(v,p,j);
@@ -200,12 +200,12 @@ function masonDone(p){
  if(k==='unload')y.delivered+=q.units;
  if(k==='reuse')y.reused++;
  if(k==='haul'||k==='reuse'){delete a.cargo;delete q.park;if(mountFor(v,p))v.stud.freight=(v.stud.freight||0)+1}
- q.n++;delete q.saved;z.done++;p.work++;cancelTask(v,p);
+ q.n++;delete q.saved;z.done++;p.work++;trainCraft(p,3,1.6,s.t);cancelTask(v,p);
  if(k==='base'||k==='salvage'||k==='dig'||k==='foot'&&y.level===3)refreshYard(v);
  if(k==='strike')add(sectionName(j)+' 석벽 완공 · 비계를 걷었다.','건축');
  if(z.done===z.need){
   if(z.upgrade)completeFort(v,z);
-  else{v.b.wall=1;v.build=null;v.order=Math.min(100,v.order+4);estates[v.i]=oldPlans[v.i];add('석조 성벽과 성문 완공 · 돌벽이 침입을 막는다.','건축')}
+  else{restWorks56(v);v.b.wall=1;v.build=null;v.order=Math.min(100,v.order+4);estates[v.i]=oldPlans[v.i];add('석조 성벽과 성문 완공 · 돌벽이 침입을 막는다.','건축')}
   if(v.marchland)v.marchland.patrol=footway(estates[v.i],front(estates[v.i],-42),estates[v.i].square);
   assign(p);return
  }

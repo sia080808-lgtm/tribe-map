@@ -29,7 +29,7 @@ const {pathToFileURL}=require('node:url');
      if(j%10===0){
       const before=saveState();
       refreshRoom(el,true);
-      if($('priestState').textContent!==life.priest||$('wardenState').textContent!==life.warden)throw Error('staff');
+      if($('priestState').textContent!==(office(s,'priest')?life.priest:'근무자 없음')||$('wardenState').textContent!==(office(s,'warden')?life.warden:'근무자 없음'))throw Error('staff');
       if(before!==saveState())throw Error('observation changed state');
      }
      if(t===26&&!(s.serviceAt===38&&s.ritual===0))throw Error('night petition');

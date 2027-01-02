@@ -85,7 +85,7 @@ function seizedTown(z,owner,ransom){
  const v=V(z.b),d=estates[z.b],nav=paths(d),t=clock(),a=v.alarm;
  const live=z.line.units.filter(u=>u.attack&&u.hp);
  if(!live.length||!a)return;
- const squad=live.map(u=>({uid:u.uid,i:u.i,j:u.j,pt:u.pt,at:t,legs:[]}));
+ const squad=live.map(u=>({uid:u.uid,i:u.i,j:u.j,pt:u.pt,at:t,legs:[],ranged:u.ranged,armour:u.armour,attack:u.attack}));
  const o=v.occupation={war:z.id,from:z.a,at:t,squad};
  a.fell=t;a.gold=0;a.grain=0;a.ransom=0;
  const door=k=>nav.snap(offset(k==='hall'?d.hall:k==='chapel'?d.shrine:d.sites[k],0,24));
@@ -117,7 +117,7 @@ function seizedTown(z,owner,ransom){
   const route=footway(d,hall,hide),start=t+(warned?.25:Math.max(.5,2.1-v.council.drill*.12));
   const caught=ransom||chase.arrive<=start+1.3||live.length>=4&&v.council.drill<4;
   const fate=ransom?'captive':caught?(v.gold>=3?'captive':'yield'):'escape';
-  o.lord={id:owner.id,name:owner.name,arm:owner.arm,fate,route,start,
+  o.lord={record:owner.record,id:owner.id,name:owner.name,arm:owner.arm,fate,route,start,
    arrival:start+route.total/104,contact:chase.arrive,paid:ransom};
   a.ruler=owner.name;
  }else a.fate='steward';
@@ -176,11 +176,11 @@ function occupationTick(v){
  if(t<o.clear)return;
  for(const m of o.squad){
   const p=kin(w,m.uid);if(p)p.rescue='귀환 중';
-  (world.returning??=[]).push({uid:m.uid,i:m.i,b:v.i,j:m.j,path:m.exit,t:m.at,end:m.end,cargo:m.cargo})
+  (world.returning??=[]).push({uid:m.uid,i:m.i,b:v.i,j:m.j,path:m.exit,t:m.at,end:m.end,cargo:m.cargo,ranged:m.ranged,armour:m.armour,attack:m.attack})
  }
  if(lord?.fate==='escape'&&leader(v.i).id===lord.id&&!v.marchland?.exile){
   const path=footway(d,lord.route.nodes.at(-1),lord.route.nodes[0]);
-  v.lordReturn={id:lord.id,arm:lord.arm,path,t,end:t+Math.max(1,path.total/72)}
+  v.lordReturn={record:lord.record,name:lord.name,id:lord.id,arm:lord.arm,path,t,end:t+Math.max(1,path.total/72)}
  }
  delete v.occupation;liftAlarm(v)
 }

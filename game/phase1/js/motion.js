@@ -20,7 +20,7 @@ function interpolate(p){
 function figures(){
  const list=[];
  for(const person of s.people){
-  if(packingSalt(person)||person.flight||person.call||person.rescue||person.station||atPost(person)||inChapel(person)||indoors(s,person))continue;
+  if(civicOf(s,person)||packingSalt(person)||person.flight||person.call||person.rescue||person.station||atPost(person)||inChapel(person)||indoors(s,person))continue;
   const p=townPose(estate(),interpolate(person));
   list.push(p)
  }
@@ -100,6 +100,7 @@ function handCart(t){
  })
 }
 function villager(p){
+ if(p.uid&&(p.job===8||p.job===13||p.job===20))return guardFigure(p,p.phase===1,p.dir||1,(s.t+acc)*11);
  if(limitedWork(p)&&(p.phase!==1||p.job===9))return survivorInk(p,p.x,p.y,s.t+acc,p.phase!==1,p.dir||1);
  if(p.job===4&&dwellingKey(p.task)&&s.build?.key===p.task)return workInk.builder(p);
  if(p.outwork?.kind==='mason'&&p.job===4)return workInk.mason(p);
@@ -108,10 +109,11 @@ function villager(p){
  const j=p.job,t=s.t+acc,f=p.phase===1,work=(t*(.70+.043*(p.id%4))+p.id*.376)%1;
  const pr=f&&j===7,child=p.child>s.t,dir=j===3&&f?(p.x<estate().hunt[0]?1:-1):p.dir||1;
  const phase=t*(10.4+p.id%5*.55)+p.id*3.71,step=f?0:sin(phase);
- if(j===13||j===8)return guardFigure(p,f,dir,phase);
+
  const chop=f&&(j===1||j===2||j===4||j===12||j===14&&[1,2,5].includes(p.home));
  workDetail(p,t,work);
  const harvest=j===0&&season()===2,swipe=smooth(.24,.5,work)-smooth(.57,.94,work);
+ if(f&&[7,9,10,11].includes(j)&&wonder48(p,t))return;
  const bow=pr?(.5-.5*cos(t*3+p.id*.23)):0;
  local(p.x,p.y,child?.74:1,()=>{
   c.scale(dir,1);
@@ -128,6 +130,7 @@ function villager(p){
    c.rotate((p.uid&&ageOf(p)>=60?.17:0)+(chop?-.13+.54*swipe:f&&j===0?.16+.4*swipe:j===5?.13:step*.025))
   }
   dressResident(p,true);
+  if(whisper48(p,t))return;
   if(pr){line([-6,-20,4,-14,12,-23,7,-20,11,-16],2.1);return}
   line([-6,-22,-12,-14+step*3],1.95);
   if(p.phase===2&&j!==5){

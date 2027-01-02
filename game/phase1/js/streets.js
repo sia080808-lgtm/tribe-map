@@ -21,6 +21,7 @@ function plantTree(x,y,z){
  if(d.i===1&&x<200&&y>354&&y<548&&x>27||cliffAt(d,x,y)||waterAt(d.i,x,y)||moatAt(d,x,y)||shape.gates.some(g=>Math.hypot(x-g.x,y-g.y)<49)||
     shape.blocks.some(([l,t,r,b])=>x>l-6&&x<r+6&&y>t-6&&y<b+8)||
     touchesCurtain(d,x,y,4,4,4,3,4))return;
+ if(dist([x,y],waterSite(d))<68)return;
  points.push({x,y,z,u,v})
 }
 function drawGrove(layer,visible){
@@ -36,7 +37,7 @@ function streetBlocks(d){
  put(d.hall,[85,114,74,84,40,74,89][d.i],48,5);
  if(d.i===4)put(offset(d.hall,-56,0),34,28);
  if(d.i===4){put(saltYard(d),48,43,4);for(const b of saltCasks(d))put(b,13,26,3)}
- put(d.shrine,38,33);
+ put(d.shrine,38,33);put(waterSite(d),22,16,3);
  if(innSiteUsed(d))put(innLots[d.i],45,42,6);
  for(const [k,p] of Object.entries(d.sites)){
   if(k==='fence'||k==='wall'||k==='tower'&&s.b.wall||!s.b[k]&&s.build?.key!==k)continue;
@@ -63,6 +64,13 @@ function shownResident(p){
  const [x,y]=streetPoint(p,q.x,q.y);
  return {...q,x,y}
 }
+// Positive opt-in. Actors registered directly (cavalry, carriers, carts,
+// siege formations, animals) always retain the full street footprint.
+function civilian562(p){
+ return !p.call&&!p.flight&&!p.mission&&!p.mounted&&!p.horse&&!p.custody&&
+  !p.disability?.cane&&p.job!==5&&p.job!==8&&p.job!==13&&p.job!==20&&p.job!==10&&
+  !p.outwork?.cargo&&!mountFor(s,p)
+}
 function walkingSpace(p){
  const a=p.outwork,role=a&&mountFor(s,p)?.role,k=a?.kind,work=p.phase===1;
  let l=15,r=15;
@@ -80,7 +88,8 @@ function walkingSpace(p){
  if(k==='mason'){l=a.cargo?56:16;r=a.cargo?52:work?(a.action==='quarry'?66:39):15}
  if((work&&a?a.dir:p.dir)<0)[l,r]=[r,l];
  const z=1-(p.turn||0);
- return {left:l*z,right:r*z,half:p.call||p.job===8?12:p.flight?16:21,priority:work||p.phase===3?1:2}
+ const pedestrian=civilian562(p)&&!p.rescue&&Math.max(l,r)<=19&&p.phase!==3;
+ return {pedestrian,striding:pedestrian&&!work,left:l*z,right:r*z,half:p.call||p.job===8?12:p.flight?16:21,priority:work||p.phase===3?1:2}
 }
 function walkOnStreet(layer,p,paint){
  const person=s.people.find(q=>q.id===p.id);
@@ -132,11 +141,61 @@ function aroundBlock(old,x,y,obstacles,count,d,walled,wide){
  }
  return null
 }
-function resolveStreet(d,layer,visible){
+// The route remains authoritative. Ease the personal space back out when
+// walkers arrive, independently of camera zoom and redraws while paused.
+function stride562(a,old,dt,gates){
+ if(!old||!old.pedestrian)a.stride=a.striding?1:0;
+ else if(dt===0){a.stride=old.stride;a.squeeze=old.squeeze;return}
+ else{
+  const speed=a.striding?Math.hypot(a.x-old.ax,a.y-old.ay)/dt:0;
+  const target=smooth(2,12,speed);
+  a.stride=limit(target,Math.max(0,old.stride-dt*2.25),old.stride+dt*6)
+ }
+ a.squeeze=0;
+ if(!a.stride)return;
+ // Only the throat of an opening allows people to line up in projection.
+ // Gate posts, closed spans, door clearance and moat tests are unchanged.
+ if(gates)for(const g of gates){
+  const x=a.x-g.x,y=a.y-g.y;
+  if(Math.abs(x)>85||Math.abs(y)>85)continue;
+  const across=Math.abs(g.ax*x+g.ay*y),along=Math.abs(g.ay*x-g.ax*y);
+  if(across>g.span*.5+8)continue;
+  a.squeeze=Math.max(a.squeeze,1-smooth(12,44,along))
+ }
+ // In a jam at a narrow bend, reduce the extra gap only while catching up.
+ if(old&&old.pedestrian&&dt>0&&gates){
+  const lag=Math.hypot(old.x-old.ax,old.y-old.ay);
+  a.squeeze=Math.max(a.squeeze,Math.min(1,(old.squeeze||0)+dt*(lag>18&&a.stride===1&&a.striding?3:-3)))
+ }
+}
+// Pairwise only. Never resize a resident's footprint against walls or
+// against other types of traffic. The same envelope is used for intent,
+// placed walkers, and the previous frame's reserved steps.
+function passing562(a,b){
+ if(!a.pedestrian||!b.pedestrian)return 0;
+ const stride=Math.max(a.stride,b.stride);
+ return stride+Math.min(a.stride,b.stride)*Math.min(a.squeeze,b.squeeze)
+}
+function span562(size,pass,normal){
+ if(!pass)return size;
+ const narrow=Math.min(size,normal);
+ return pass<=1?tween(size,narrow,pass):narrow*(2-pass)
+}
+function trafficBox562(a,q,b=q){
+ const pass=passing562(a,b),h=span562(a.half+q.half,pass,25);
+ return [q.x-span562(q.left+a.right,pass,16),q.y-h,q.x+span562(q.right+a.left,pass,16),q.y+h]
+}
+function resolveStreet(d,layer,visible,fighting=false){
  const t=s.t+acc,previous=streetFrames.get(s),dt=t-(previous?.t??-1),recent=previous?.d===d&&dt>=0&&dt<.32;
  const points=new Map(),blocks=streetBlocks(d),trees=stand.points;
  const walled=s.b.wall||s.b.fence;
  const actors=layer.actors;
+ const civil=!(fighting||s.alarm||s.raid||s.rising||s.occupation);
+ const gates=civil&&walled?rampartShape(d).gates:null;
+ for(const a of actors)if(a.pedestrian){
+  if(!civil)a.pedestrian=false;
+  else stride562(a,recent&&previous.points.get(a.key),dt,gates)
+ }
  actors.sort((a,b)=>a.priority-b.priority||(a.stretcher&&b.stretcher?a.key.t-b.key.t:b.left+b.right-a.left-a.right));
  // Anticipate oncoming traffic before two ground contacts meet. Each
  // pedestrian keeps to their own right; a stopped worker keeps their place.
@@ -152,15 +211,17 @@ function resolveStreet(d,layer,visible){
    const past=previous.points.get(b.key);if(!past)continue;
    const ax=b.x-a.x,ay=b.y-a.y,along=ax*vx+ay*vy,side=ay*vx-ax*vy;
    if(Math.abs(ax)<54&&Math.abs(ay)<54)near++;
-   const width=Math.abs(vx)*(a.half+b.half)+Math.abs(vy)*(a.right+b.left);
-   const reach=Math.abs(vx)*(a.right+b.left)+Math.abs(vy)*(a.half+b.half);
+   const pass=passing562(a,b);
+   const horizontal=span562(a.right+b.left,pass,16),vertical=span562(a.half+b.half,pass,25);
+   const width=Math.abs(vx)*vertical+Math.abs(vy)*horizontal;
+   const reach=Math.abs(vx)*horizontal+Math.abs(vy)*vertical;
    if(along>reach+34||along<-reach-16||Math.abs(side)>width)continue;
    const closing=(b.x-past.ax)*vx+(b.y-past.ay)*vy;
    if(closing>speed*.35)continue;
    const fraction=closing<-speed*.3?.56:1;
-   const pass=Math.min(42,(width+3-Math.abs(side))*fraction)*(side>3?-1:1);
+   const shift=Math.min(42,(width+(pass?1:3)-Math.abs(side))*fraction)*(side>3?-1:1);
    const strength=smooth(-reach-16,-reach+5,along)*(1-smooth(reach,reach+34,along));
-   if(Math.abs(pass*strength)>Math.abs(bias))bias=pass*strength
+   if(Math.abs(shift*strength)>Math.abs(bias))bias=shift*strength
   }
   if(near>1)bias=0;
   if(bias){a.dodgeX=-vy*bias;a.dodgeY=vx*bias}
@@ -191,7 +252,7 @@ function resolveStreet(d,layer,visible){
    obstacles.push([q.x-r-R,q.y-12,q.x+r+L,q.y+15])
   }
   const staticN=obstacles.length;
-  for(const q of placed)obstacles.push([q.x-q.left-R,q.y-q.half-H,q.x+q.right+L,q.y+q.half+H]);
+  for(const q of placed)obstacles.push(trafficBox562(a,q));
   // Do not push an oncoming walker out of their last safe step. Let a
   // queue advance as a group when enough space opens ahead.
   const occupied=obstacles.length;
@@ -200,7 +261,9 @@ function resolveStreet(d,layer,visible){
    const q=previous.points.get(b.key);
    if(!q||Math.abs(q.x-x)>95||Math.abs(q.y-y)>95)continue;
    if((b.x-q.ax)*dx+(b.y-q.ay)*dy>0&&Math.hypot(old.x-q.x,old.y-q.y)>64)continue;
-   obstacles.push([q.x-q.left-R,q.y-q.half-H,q.x+q.right+L,q.y+q.half+H])
+   // Do not reserve a neighbour's *future* settling space at its old point.
+   // It will choose a position against our actual, fully expanded box.
+   obstacles.push(trafficBox562(a,q,b.pedestrian&&q.pedestrian&&q.stride>b.stride?q:b))
   }
   const ring=walled&&insideRing(d,[a.x,a.y]);
   const foot=Math.min(10,L,R),wide=Math.max(L,R)>26;
@@ -227,6 +290,7 @@ function resolveStreet(d,layer,visible){
    if(mode===0&&move>step+.01)return;
    let score=(u-x)**2+(v-y)**2;
    if(keep)score+=.7*((u-old.x-dx)**2+(v-old.y-dy)**2)+.36*move*move;
+   if(keep&&mode!==0&&a.pedestrian)score+=16*move*move;
    if(score>=best||!free(u,v,keep&&mode===0,mode<2))return;
    X=u;Y=v;best=score
   }
@@ -243,6 +307,13 @@ function resolveStreet(d,layer,visible){
     offer(a.x,a.y);offer(old.x+dx,old.y+dy);
     offer(tween(old.x,x,q),tween(old.y,y,q));
     offer(old.x,old.y);
+    if(a.pedestrian&&a.stride<1&&X===undefined){
+     // If neighbours are settling, step to the nearest expanding boundary.
+     for(let j=staticN;j<obstacles.length;j++){
+      const [l,t,r,b]=obstacles[j];
+      offer(l,old.y);offer(r,old.y);offer(old.x,t);offer(old.x,b)
+     }
+    }
     for(const [u,v] of compass){
      offer(old.x+step*u,old.y+step*v);
      offer(old.x+step*.48*u,old.y+step*.48*v)
@@ -250,7 +321,7 @@ function resolveStreet(d,layer,visible){
    }
    let waypoint=keep&&old.waypoint;
    const gap=keep?Math.hypot(old.x-x,old.y-y):0;
-   if(keep&&dt>0&&gap>10&&(waypoint||!X||Math.hypot(X-x,Y-y)>gap-step*.45)){
+   if(keep&&dt>0&&gap>10&&(!a.pedestrian||traveled>.01)&&(waypoint||!X||Math.hypot(X-x,Y-y)>gap-step*.45)){
     if(!waypoint||Math.hypot(old.x-waypoint[0],old.y-waypoint[1])<3||Math.hypot(x-waypoint[0],y-waypoint[1])>gap+28)
      waypoint=aroundBlock(old,x,y,obstacles,occupied,d,walled,wide);
     if(waypoint){
@@ -261,8 +332,24 @@ function resolveStreet(d,layer,visible){
    }
    if(X===undefined){
     obstacles.length=occupied;
+    if(keep&&a.pedestrian&&dt>0){
+     // A group converging on a common destination can leave no step
+     // between reserved lanes. Try nearby edges before a full re-layout.
+     offer(old.x,old.y);
+     for(let j=staticN;j<occupied;j++){
+      const [l,t,r,b]=obstacles[j];
+      offer(l,old.y);offer(r,old.y);offer(old.x,t);offer(old.x,b);
+      offer(l,t);offer(l,b);offer(r,t);offer(r,b)
+     }
+     for(const [u,v] of compass)offer(old.x+step*u,old.y+step*v)
+    }
     // New arrivals, changed cargo and the first frame of an older save.
     for(let mode=1;mode<=2&&X===undefined;mode++){
+     if(keep&&a.pedestrian){
+      // Stay on the same side of the crowd if several walkers stop together.
+      for(let r=2;r<=40&&16*r*r<best;r+=2)
+       for(const [u,v] of compass)offer(old.x+u*r,old.y+v*r,mode)
+     }
      offer(x,y,mode);
      for(const q of obstacles){
       if(x<=q[0]||y<=q[1]||x>=q[2]||y>=q[3])continue;
@@ -295,7 +382,7 @@ function resolveStreet(d,layer,visible){
    Y=tween(Y,bed.y+join.dy,join.amount)
   }
   a.xShown=X;a.yShown=Y;
-  const record={stretcher:a.stretcher,still:a.still,tight:a.tight,waypoint:dt===0&&keep?old.waypoint:a.waypoint,x:X,y:Y,ax:a.x,ay:a.y,left:L,right:R,half:H};
+  const record={pedestrian:a.pedestrian,stride:a.stride,squeeze:a.squeeze,stretcher:a.stretcher,still:a.still,tight:a.tight,waypoint:dt===0&&keep?old.waypoint:a.waypoint,x:X,y:Y,ax:a.x,ay:a.y,left:L,right:R,half:H};
   points.set(key,record);placed.push(record);
   if(visible(X,Y-22,Math.max(115,L+55,R+55),153)){
    layer(Y+(a.depth||0),()=>{

@@ -17,6 +17,7 @@ function guardRoster(v,z,t){
   .sort((a,b)=>rank(a)-rank(b)).slice(0,Math.min(nArmy(v),Math.max(2,Math.ceil(z.n*.87))))
 }
 function beginAlarm(v,z){
+ cancelWater(v);
  const d=estates[v.i],t=v.t;
  for(const p of v.people)if(p.errand)endErrand(v,p);
  if(v.theft)closeTheft(v,v.theft,'비상사태로 수색 중단');

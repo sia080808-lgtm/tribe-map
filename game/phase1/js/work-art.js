@@ -478,7 +478,7 @@ function panel(){
  html+=row('망아지 '+b.young.length+'마리','회복 중 '+b.sick.length+'마리');
  if(b.pair)html+=row('새끼를 밴 암말','출산까지 약 '+Math.ceil((b.pair.due-at)/8)+'개월');
  for(const h of b.young)html+=row('망아지 · '+Math.floor((at-h.birth)/8)+'개월',at-h.birth>=96?'조련 대기':'성장 중');
- for(const h of adults)html+=row((h.mare?'암말':'수말')+' · '+Math.floor((at-h.birth)/96)+'세',ponyRole[h.role]||'방목 중');
+ for(const h of adults)html+=row((h.mare?'암말':'수말')+' · '+Math.floor((at-h.birth)/96)+'세',(kin(s,h.owner55)?esc(kin(s,h.owner55).name)+' 소유 · ':'')+(ponyRole[h.role]||'방목 중'));
  for(const r of world.roads)if(r.war?.a===s.i&&r.war.charger)html+=row('군마 · 원정 중',villages[r.war.b]+' 방면');
  html+='<small>브린웰에서 야생마를 잡아요. 두 살 이상인 암수 한 쌍이 있으면 번식하고, 한 살이 된 망아지는 조련을 받아요. 겨울과 포위 중에는 사료가 필요해요.</small>';
  if(s.build?.timber)html+=row('공사장 목재 '+s.build.timber,'판재 가공 중 '+s.build.boards);

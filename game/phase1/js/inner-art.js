@@ -36,7 +36,7 @@ function occupierArt(m,t){
  const lift=job==='loot'&&age>=0?sin(Math.min(1,age/1.5)*Math.PI):0;
  local(pt[0],pt[1],1,()=>{
   c.rotate(dir*lift*.46);
-  fieldSoldier(m.i,true,t,m.j,walking,false,dir>0);
+  dutyFigure50(kin(V(m.i),m.uid),t,walking,dir);
   if(m.cargo)lootSack(-dir*12,-25,1,t);
   if(job==='loot'&&age>=0&&age<2.6){
    const u=smooth(0,1.25,age);
@@ -65,7 +65,7 @@ function sovereignArt(o,t){
   c.scale(-1,1);
   path('M-7 -10L-12 -2H9L7 -11',2,paper);
   local(0,8*q,.96,()=>{
-   c.rotate(.32*q+.025*sin(t*5));lordFigure(l.arm,t,true);
+   tagFace({lord:l.record||leader(chosen),name:l.name,role:"영주",act:fateLabel(l.fate)});c.rotate(.32*q+.025*sin(t*5));lordFigure(l.arm,t,true);
    if(l.fate==='captive'){
     line([9,-25,19,-22,22,-25,15,-26,12,-21],2.5,verm);
     line([18,-22,24,-17,31,-22],1.6)

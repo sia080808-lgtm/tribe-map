@@ -24,7 +24,7 @@ function armsOf(i){return nameOfRuler(leader(i))}
 function setMarches(){
  const D=SIM.D,W=D.WORLDS.seven;
  SIM.WX.wet={...SIM.WX.wet,n:'오랜 비'};
- W.intro='1380년 3월, 와이강에서 세번강 하구까지 일곱 영지의 연대기가 시작된다.';
+ W.intro='1380년 3월, 와이강에서 세번강 하구까지 일곱 영지의 기록이 시작된다.';
  for(const [i,entry] of [...W.lords,{cul:'town'}].entries()){
   const key=entry.cul,C=D.CULTURE[key],h=houses[i];
   const names=h?h.names:'윌리엄 잭 피터 에드워드 마이클 콜린 루크 제임스'.split(' ');

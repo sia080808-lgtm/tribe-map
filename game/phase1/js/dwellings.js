@@ -6,12 +6,13 @@ const extensionsOfHome=['단층 살림집','나무 골조 보강','다락과 돌
 const buildingSteps=['기단 놓기','기둥과 들보 세우기','벽 메우기','지붕 잇기'];
 const beamCost=[[0,0,0],[3,1,4],[4,3,8],[6,4,13]];
 const houseStep=z=>z.steps?.[z.done]??[0,1,3][z.done]??3;
+const wealthyPurse542=13;
 function houseMoney(v,k){
  const family=occupants(v,k),adults=family.filter(p=>ageOf(p,v.t)>=18);
  const total=family.reduce((n,p)=>n+p.coins,0),purse=adults.reduce((n,p)=>n+p.coins,0);
  const spare=adults.reduce((n,p)=>n+Math.max(0,p.coins-1),0);
  const worth=total/Math.max(1,Math.sqrt(family.length));
- return {family,adults,total,purse,spare,band:worth>=13?3:worth>=6?2:worth>=3?1:0}
+ return {family,adults,total,purse,spare,band:worth>=wealthyPurse542?3:worth>=6?2:worth>=3?1:0}
 }
 function houseLimit(v){
  const rank=townRank(v);
@@ -63,6 +64,7 @@ function improveHouse(v,urgent=false){
  add(homeName(key)+' · 식구들이 금화 '+fee+'닢을 모아 '+v.build.change+' 공사를 시작했다.','건축')
 }
 function finishHouse(v,z){
+ restWorks56(v);
  const h=homeRecord(v,z.key),before=beds(v,z.key);
  h.level=z.target??0;h.wear=0;h.at=v.t;
  if(z.change){
@@ -103,7 +105,7 @@ function houseWork(p){
  }
  if(p.phase===3){
   if(s.t<p.until)return;
-  p.work++;
+  p.work++;trainCraft(p,3,1.6,s.t);
   if(z.timber>0&&a.step!==0){
    const cut=a.step===1||z.done===z.need-1?z.timber:Math.ceil(z.timber/2);
    z.timber-=cut;z.boards+=cut;s.stud.boards=(s.stud.boards||0)+cut

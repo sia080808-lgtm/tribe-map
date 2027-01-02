@@ -71,7 +71,7 @@ function resetFortPlans(towns){
  for(let i=0;i<7;i++)estates[i]=towns?.[i].build?.yard?masonryPlan(towns[i]):towns?fortPlan(i,fortLevel(towns[i])):oldPlans[i]
 }
 function peaceForWorks(v,started=false){
- return !v.ale?.visitors?.length&&!v.alarm&&!v.raid&&!v.gap&&!v.risk&&!v.rising&&!v.occupation&&!v.returnParade&&!v.lordReturn&&!v.incident&&
+ return !v.fair55?.guest&&!v.ale?.visitors?.length&&!v.alarm&&!v.raid&&!v.gap&&!v.risk&&!v.rising&&!v.occupation&&!v.returnParade&&!v.lordReturn&&!v.incident&&
   (started||!v.marchland)&&!conflict(v.i)&&!ruins.has(v)&&!Object.keys(v.damage||{}).length&&
   !world.aid?.some(e=>e.home===v.i||e.b===v.i)&&!world.returning?.some(r=>r.b===v.i)&&
   !world.politics?.agents?.some(a=>a.b===v.i)&&!world.v.some(u=>u.marchland?.exile?.here===v.i)
@@ -80,7 +80,7 @@ function fortGoal(v){
  const level=fortLevel(v),wars=v.raids+v.def;
  if(level<3||level>=5)return null;
  const last=level===3?v.fort?.at??v.buildLedger?.find(e=>e.key==='wall'&&e.kind==='신축')?.t??0:v.fort.at;
- const start=Math.max(last+96*(level===3?2:4),level===3?96*11:96*18);
+ const start=Math.max(last+96*(level===3?2:4),level===3?96*20:96*30);
  const need=level===3?17:32,bonus=wars>=4?2:wars>=1?1:0;
  const bill=level===3?[4,6,4]:[8,12,5];
  if([1,6].includes(v.i))bill[1]-=3;
@@ -99,6 +99,7 @@ function planFort(v){
  add(fortNames[g.level]+' 증축을 시작했다.','건축');return true
 }
 function completeFort(v,z){
+ restWorks56(v);
  const d=fortPlan(v.i,z.upgrade);
  v.fort={level:z.upgrade,at:v.t};v.build=null;
  estates[v.i]=d;
@@ -114,4 +115,11 @@ function completeFort(v,z){
  }
  v.order=Math.min(100,v.order+4);
  add(fortNames[z.upgrade]+' 완공 · '+(z.upgrade===5?ditchNames[v.i]+'와 도개교를 갖췄다.':'새 성문까지 외성을 넓혔다.'),'건축')
+}
+
+// Keep skyline and ward placement in the same coordinate system.
+const height53=(i,h)=>h*[1,.875,1,1,1,1,.825][i];
+function hallDims53(i,n){
+ const [height,w]=hallExtent54[i][n-1],scale=n===1?.99:.87;
+ return {scale,mast:Math.ceil(height*scale),wide:Math.ceil(w*scale),banner:.11}
 }

@@ -30,7 +30,11 @@ async function pinch(x,y,start,end){
  await cd.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await p.waitForTimeout(490)
 }
 await pinch(...(await town(3)),28,79);assert.equal(await ev('chosen'),3);assert.equal(await ev('view'),0)
-await pinch(430,200,85,26);assert(await ev('!view&&zoom===townFit()&&Math.abs(cy-450)<.001'))
+assert(await ev('zoom===1'))
+await pinch(430,200,85,26);assert.equal(await ev('view'),1)
+await pinch(...(await town(3)),28,79)
+await pinch(430,200,40,80);assert(await ev('zoom>1'))
+await pinch(430,200,85,26);assert(await ev('!view&&zoom===1'))
 await pinch(430,200,80,69);assert.equal(await ev('view'),0)
 await pinch(430,200,80,40);assert.equal(await ev('view'),1)
 await tap('#atlasList');await tap('labels');assert.equal(await ev('atlasMode'),1)
@@ -45,7 +49,11 @@ for(const [type,x,y] of [['touchStart',420,185],['touchMove',350,120],['touchEnd
  await cd.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y,id:1}]})
 }
 assert(await ev('cx>800&&cy>450&&!view'))
-await tap('#minus');assert(await ev('!view&&zoom===townFit()&&sc*H*zoom<=h-townInset()*2+.01'))
+assert(await ev('zoom===1'))
+for(const [type,x,y] of [['touchStart',300,120],['touchMove',520,250],['touchEnd',0,0]]){
+ await cd.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y,id:1}]})
+}
+assert(await ev('cx<800&&cy<450&&!view&&zoom===1'))
 await tap('#minus');assert.equal(await ev('view'),1)
 await tap('#speed');await tap('#speed');await tap('#pause');await p.waitForFunction('s.t>=25',null,{timeout:7500});await tap('#prayer');await tap('hear4');await p.locator('[data-do^=favor]').tap();assert(await ev('s.i===4&&s.pray===null'))
 await tap('#continent')

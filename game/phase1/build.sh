@@ -11,15 +11,14 @@ tmp="$(mktemp -d "$root/out/build.XXXXXX")"
 trap 'rm -rf -- "$tmp"' EXIT
 cd "$tmp"
 mkdir classes dex assets
-sed 's/versionCode="3"/versionCode="45"/; s/versionName="0.3.0"/versionName="0.36.0"/' "$root/../android/AndroidManifest.xml" > AndroidManifest.xml
-# Default to the side-by-side edition. Original requires the original signing identity.
-if [ "${APP_VARIANT:-meadow}" = meadow ]; then
- sed -i 's/package="game.tribemap.seven"/package="game.tribemap.meadow"/;s/name=".MapActivity"/name="game.tribemap.seven.MapActivity"/;s/label="트라이브 맵"/label="트라이브 맵 · 목장"/' AndroidManifest.xml
-fi
+[[ ${APP_VARIANT:-spring} == spring ]] || { echo 'Only game.tribemap.spring is supported' >&2; exit 1; }
+cp "$root/../android/AndroidManifest.xml" AndroidManifest.xml
+version=$(python3 "$root/release_check.py" source)
 cp "$root/index.html" assets/index.html
+cp "$root/brand/leaf.webp" assets/leaf.webp
 "$bt/aapt2" compile --dir "$root/../android/res" -o compiled.zip
 "$bt/aapt2" link -I "$sdk" --manifest "$tmp/AndroidManifest.xml" -A assets -o base.apk compiled.zip
-java -m jdk.compiler/com.sun.tools.javac.Main -source 8 -target 8 -classpath "$sdk" -d classes "$root/../android/MapActivity.java"
+java -m jdk.compiler/com.sun.tools.javac.Main -source 8 -target 8 -classpath "$sdk" -d classes "$root/../android/MapActivity.java" "$root/../android/ReleaseIndex.java"
 "$bt/d8" --min-api 26 --lib "$sdk" --output dex classes/game/tribemap/seven/*.class
 python3 - <<'PY'
 import zipfile
@@ -28,5 +27,6 @@ PY
 "$bt/zipalign" -f -p 4 base.apk aligned.apk
 "$bt/zipalign" -c -p 4 aligned.apk
 unzip -p aligned.apk assets/index.html | cmp - "$root/index.html"
-cp aligned.apk "$root/out/TribeMap-0.36.0-unsigned.apk"
-echo "Created out/TribeMap-0.36.0-unsigned.apk"
+python3 "$root/release_check.py" unsigned "$bt" aligned.apk
+cp aligned.apk "$root/out/TribeMap-$version-unsigned.apk"
+echo "Created out/TribeMap-$version-unsigned.apk"

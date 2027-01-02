@@ -26,10 +26,14 @@ function mapLabel(i){
    // The two southern settlements sit directly above the bottom controls.
    outline(num,tx+len+6,0,fg)
   }
-  if(hot||a.pray)local(left-10,0,.5,()=>{
+  if(hot||requestCount45(a))local(left-10,0,.5,()=>{
+   if(!hot){const m=c.getTransform();prayerPins45.push({i,x:m.e/dpr,y:m.f/dpr,trial:!!current47(a)})}
    const col=night?'#ffcb77':verm;
    if(hot){c.translate(-13,-15);path(iconPaths.crossed,6,'',base);path(iconPaths.crossed,2.55,'',col)}
-   else path('M0 -16Q1 -2 12 0Q2 3 0 16Q-2 3 -12 0Q-1 -3 0 -16Z',1.7,col,col)
+   else if(current47(a)){
+    const mark='M-8 14H8M0 13V-14M-14 -7H14M-15 4L-10 -7L-5 4M5 4L10 -7L15 4M-16 4H-4Q-10 13 -16 4ZM4 4H16Q10 13 4 4Z';
+    path(mark,5.3,'',base);path(mark,2.38,'',col)
+   }else path('M0 -16Q1 -2 12 0Q2 3 0 16Q-2 3 -12 0Q-1 -3 0 -16Z',1.7,col,col)
   })
  })
 }
@@ -37,6 +41,7 @@ function crestMark(i){
  return '<svg class="seal" viewBox="-20 -19 40 41" aria-hidden="true"><path d="M-14 -14Q0 -12 14 -15Q16 7 0 19Q-16 10 -14 -14Z"/><path d="'+devices[i]+'"/></svg>'
 }
 function readingPane(k){
+ main.classList.toggle("ledgerOpen",["network","log","updatePage"].includes(k));
  const pane=$('pane');
  pane.classList.toggle('chronicle',k==='sundial'||k==='older');
  main.classList.toggle('reading',(k==='sundial'||k==='older')&&!view&&zoom===1);

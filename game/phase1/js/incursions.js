@@ -27,8 +27,8 @@ function scheduleRaid(e){
 }
 function crew(v,at,job,guard=false){
  const score=p=>dist(at,[p.x,p.y])+(p.job===8?(guard?-1600:700):0);
- const p=v.people.filter(p=>!p.mission&&!p.rescue&&ageOf(p,v.t)>=18&&!p.station).sort((a,b)=>score(a)-score(b))[0];
- if(p){p.rescue=job;p.phase=0;p.job=guard?8:9;p.task='';p.path=[];p.aim=[p.x,p.y]}
+ const p=v.people.filter(p=>able(p)&&!p.call&&!p.flight&&!p.custody&&!p.errand&&ageOf(p,v.t)>=18).sort((a,b)=>score(a)-score(b))[0];
+ if(p){cancelTask(v,p);p.rescue=job;p.phase=0;p.job=guard?8:9;p.task='';p.path=[];p.aim=[p.x,p.y]}
  return p
 }
 function releaseCrew(v,p){
@@ -46,6 +46,8 @@ function beginRaid(spec){
  const {a,b,kind}=spec,v=V(b),d=estates[b],nav=paths(d);
  if(v.incident||ruins.has(v))return false;
  if(!world.covert)covertRoll();
+ const actor=kind==='kitchen'?null:V(a)?volunteers(V(a),1,'raider',b)[0]:takeVisitor(v,'raider');
+ if(kind!=='kitchen'&&!actor)return false;
  const target=spec.key||(working(v,'barn')?'barn':'h1');
  const roof=d.sites[target];
  const place=kind==='convoy'?front(d,Math.min(139,dist(d.gate,d.exit)*.57)):
@@ -65,7 +67,7 @@ function beginRaid(spec){
   path.nodes=out.nodes.slice().reverse();path.length=out.length.map(x=>out.total-x).reverse();path.total=out.total
  }
  const contact=clock()+limit(path.total/108,3.2,7),hit=contact+1.5;
- const z=v.incident={...spec,id:++world.covert.serial,start:clock(),contact,hit,target,end,path,out,
+ const z=v.incident={...spec,actor,name:enlisted(actor)?.name,id:++world.covert.serial,start:clock(),contact,hit,target,end,path,out,
    run:limit(out.total/102,3.5,7),flame:['fire','granary','wreck','kitchen'].includes(kind)};
  if(kind==='kitchen'){z.hit=clock()+.1;z.contact=clock();z.run=0}
  if(kind==='convoy'){
@@ -116,19 +118,18 @@ function chooseRaid(convoy){
 function ignite(v,key,secondary=false){
  if(!v.b[key]||v.damage?.[key])return;
  const d=estates[v.i],t=clock(),roof=d.sites[key],nav=paths(d);
- const well=nav.snap(d.square),door=nav.snap(offset(roof,0,20));
+ cancelWater(v);
+ const well=waterSite(d),door=nav.snap(offset(roof,0,20));
  const f=(v.damage??={})[key]={key,at:t,water:0,need:secondary?2:3,secondary,work:0,well,door,team:[]};
  if(secondary)tallyRaid('spread');
  reliefPlan(v);
  if(!sealed(v))sendWater(v,f)
 }
 function sendWater(v,f){
- const {well,door,secondary}=f,d=estates[v.i],t=v.t,nav=paths(d);
+ const {well,secondary}=f;
  for(let i=f.team.length;i<(secondary?1:2);i++){
   const p=crew(v,well,'물 긷기');if(!p)break;
-  const draw=nav.snap(offset(well,i?23:-23,7)),spot=nav.snap(offset(door,i?24:-24,0));
-  const fetch=footway(d,[p.x,p.y],draw),carry=footway(d,draw,spot);
-  f.team.push({uid:p.uid,begin:t+i*.32,fetch,carry,leg:Math.max(.8,carry.total/126)})
+  f.team.push(bucketRoute(v,p,f,i))
  }
 }
 function bucketPose(b,t){
@@ -148,7 +149,7 @@ function fireTick(v,f){
    const p=kin(v,b.uid);if(!p)continue;
    const a=bucketPose(b,t);setFoot(p,a.pt);
    p.rescue=a.act==='pour'?'불 끄기':a.act==='carry'?'물 나르기':'물 긷기';
-   if(a.act==='pour'&&a.q>.58&&b.done!==a.round){f.water++;b.done=a.round;tallyRaid('bucket')}
+   if(a.act==='pour'&&a.q>.58&&b.done!==a.round){f.water++;v.water.fire++;b.done=a.round;tallyRaid('bucket')}
   }
   if(!f.secondary&&!f.checked&&age>=4.3){
    f.checked=true;
@@ -217,6 +218,7 @@ function raidTick(v,z){
    z.arrive=z.hit+z.delay+Math.min(ready,z.run*(z.caught?.36:.62));
    z.intercept=z.hit+z.run*.87
   }
+  if(z.caught&&!guard)z.intercept=z.hit+z.run*.87;
   if(z.kind==='convoy'){
    const trip=world.roads[z.road].trip;
    if(trip?.ambush===z.id){
@@ -248,10 +250,10 @@ function raidTick(v,z){
   // Engine sabotage already applied its diplomatic consequences exactly once.
   const seized=raiderAt(z,t).slice(0,2),escortAt=z.hit+z.run+1.25;
   const crime=({convoy:'상단 약탈',cattle:'가축 절도',granary:'곳간 방화',gate:'문지기 매수',rumor:'유언비어 유포',fire:'방화',wreck:'시설 파괴'})[z.kind]||'습격';
-  const name=givenName(u?.i??v.i,z.id+31);
+  const name=z.name||'습격자';
   if(!z.event&&u&&leader(z.a)!==leader(v.i)){
-   detain({a:z.a,b:v.i,name,kind:z.kind==='fire'?'arson':'raid',party:2,source:holder(z.a),target:holder(v.i),seized,escortAt},crime)
-  }else bookLocal(v,z.a,z.flame?'arson':'raid',name,crime,seized,{start:escortAt,proof:z.kind!=='rumor'})
+   detain({a:z.a,b:v.i,name,uid:z.actor?.uid,kind:z.kind==='fire'?'arson':'raid',party:2,source:holder(z.a),target:holder(v.i),seized,escortAt},crime)
+  }else holdVisitor(v,z.actor,crime,z.flame?'arson':'raid',seized,{start:escortAt,proof:z.kind!=='rumor'})
  }
  if(t>=z.hit+z.run+(z.caught?1.25:.35)){
   if(z.kind==='convoy'&&z.loot&&!z.caught&&u)change(u,z.cargo,z.loot);
@@ -260,7 +262,10 @@ function raidTick(v,z){
    if(z.herd)z.herd.forEach(h=>stableHorse(dest,h));else change(dest,2,z.horses);dest.cows=(dest.cows??2)+z.cows;
    tallyRaid(z.caught?'rescued':'rustled')
   }
-  releaseCrew(v,kin(v,z.guard));delete v.incident;
+  const guard=kin(v,z.guard);
+  if(guard&&z.booked)noteLife(guard,'습격자를 쫓아 체포했다.',t);
+  sendHome(z.actor,villages[v.i]+' 습격을 마치고 귀환했다.');
+  releaseCrew(v,guard);delete v.incident;
   if(z.kind!=='kitchen')tallyRaid(z.caught?'caught':'escaped')
  }
 }

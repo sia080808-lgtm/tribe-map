@@ -10,7 +10,7 @@ function sparks(x,y,t,i){
  if(f<.405||f>.56)return;
  local(x,y,.75+(f-.4)*3,()=>path('M0 -3l1 -9M5 -1l7 -6M-5 -1l-6 -7',2.05))
 }
-function troop(x,y,enemy,hit,i,phase=(s.t+acc)*9,arm=armsOf(chosen),pose='march'){
+function troop(x,y,enemy,hit,i,phase=(s.t+acc)*9,arm=armsOf(chosen),pose='march',lantern=false){
  const t=phase+i*1.6,still=pose==='watch'||pose==='halt',step=still?0:sin(t);
  const {draw,thrust,recoil}=exchangeBeat(s.t+acc,i),striker=enemy===!!(Math.floor((s.t+acc)*.82+i*.367)%2);
  const push=hit?(striker?thrust*6-draw*4:-recoil*6):0;
@@ -29,13 +29,15 @@ function troop(x,y,enemy,hit,i,phase=(s.t+acc)*9,arm=armsOf(chosen),pose='march'
    c.translate(0,27);helm(arm,coat,trim)
   });
   line([-6,-15,7,-15],1.5,trim);
-  line([6,-21,13,-16,16,-19],2.2);
+  if(lantern){
+   line([6,-21,12,-17,17,-22],2.3);handLantern(17,-22,s.t+acc,step)
+  }else line([6,-21,13,-16,16,-19],2.2);
   if(hit){
    local(14,-18,1,()=>{
     c.rotate(striker?-.97*draw+.55*thrust:-.21+.26*recoil);
     path('M-3 5L9 -16L12 -19L11 -14L0 1M-4 -4L5 1',2.2,paper)
    })
-  }else if(pose!=='run'){
+  }else if(!lantern&&pose!=='run'){
    line([14,-4,18,-50],2);
    path('M14 -46L19 -59L23 -46L19 -48Z',1,ink);
    if(i%3===0){
@@ -52,7 +54,8 @@ function guardFigure(p,f,dir,phase){
  const face=f?(d.out[0]||d.out[1]):dir,idx=Math.abs(Math.round(((p.y-d.gate[1])*d.out[0]-(p.x-d.gate[0])*d.out[1])/26)+1)%3;
  local(p.x,p.y,1,()=>{
   if(face<0)c.scale(-1,1);
-  troop(0,0,false,!!fight,fight?idx:p.id,phase,armsOf(chosen),f?'watch':'march')
+  const lantern=p.job===8&&!p.call&&!fight&&!s.raid&&!p.mission&&!p.rescue&&watchLamp(s.t+acc);
+  dutyFigure50(p,s.t+acc,!f,1,lantern,fight?(phase/8+idx*.2)%.86:5)
  })
 }
 
@@ -62,13 +65,13 @@ function gateStage(d){
  const elapsed=clock()+acc-(s.raid?.at??0);
  const r=visualWorld===world?routs.get(chosen):null;
  const end=r?clock()+acc-r.at:Infinity;
- if(!s.raid&&end>2.7)return null;
+ if(!s.raid||conflict(chosen)?.war?.line)return null;
  const plan=s.raid?.plan||r?.plan;
  // Bring the existing duel into the short dawn and night windows.
  const age=elapsed*(plan?.when==='dawn'?4:plan?.when==='night'?3.5:1);
  // On narrow bridges a column must cross in single file.
  const n=Math.min(d.i===5?1:2,s.raid?s.raid.size:r.size);
- const guards=s.people.filter(p=>p.job===8&&!p.station&&dist([p.x,p.y],d.gate)<102)
+ const guards=s.people.filter(p=>p.job===8&&able(p)&&!civicOf(s,p)&&dist([p.x,p.y],d.gate)<102)
    .sort((a,b)=>a.id-b.id);
  const along=(d.i===0?42:d.out[0]?52:66)+(plan?.walls===0&&plan.gate==='main'?24:0);
  const dir=d.out[0]||d.out[1],side=d.out[0]?1:-1;
@@ -104,13 +107,15 @@ function gateBattle(d,state){
   const hasDefender=fall||guard||s.b.wall||s.b.fence;
 
   function unit(pt,dark,arm){
+   const person=dark?V(from).people.filter(p=>p.mission==='army'&&p.route===conflict(chosen)?.id)[j]:guard;
+   if(!person)return;
    const run=fall&&r.held===dark;
    local(...pt,1,()=>{
     if(fall)c.globalAlpha*=1-smooth(1.74,2.31,t);
     if(!fall&&!dark)c.globalAlpha*=smooth(6,6.4,age);
-    tagFace({person:!dark&&guard||undefined,i:dark?from:chosen,role:dark?'공격군':'수비군',serial:j+1,military:true,act:fall?'철수 중':fight?'교전 중':'대치 중'});
+    tagFace({person,i:dark?from:chosen,role:dark?'공격군':'수비군',serial:j+1,military:true,act:fall?'철수 중':fight?'교전 중':'대치 중'});
     if((run?-dir:dir)<0)c.scale(-1,1);
-    troop(0,0,dark,fight&&!!hasDefender,j,run?t*17:undefined,arm,run?'run':'march')
+    dutyFigure50(person,s.t+acc,run||!fight,dark?-1:1,false,fight&&hasDefender?(s.t+j*.23)%.86:5)
    })
   }
   if(fall){

@@ -39,7 +39,7 @@ SIM.ecoProv = (st, p) => {
     const net = gross - seed, tithe = net * .1, lord = net * (l.pol.lab * .06 + (p.bld.mill ? l.pol.mill * .03 : 0));
     p.store += lord + (l.pol.seize ? tithe : 0); p.food += net - lord - (l.pol.seize ? tithe : 0);
     p.harv = (net - lord + SIM.side(st, p) * 12) / (P0 * 12 + 1); p.sown = 0;
-    if (p.harv < .75 && P0 > 150) log(st, 'famine', `${p.n}의 밭이 거의 비었다. 겨울을 넘기기 어렵다.`, { prov: p.id });
+    if ((st.ext ? p.hunger > 0 : p.harv < .75) && P0 > 150) log(st, 'famine', `${p.n}의 밭이 거의 비었다. 겨울을 넘기기 어렵다.`, { prov: p.id });
   }
 
   // 2. 가축, 물고기, 숲에서 얻는 것

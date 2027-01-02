@@ -30,6 +30,7 @@ guest.tab={town:4,from:owner.uid,name:owner.name,sum:1,due:98};
 owner.coins=12;
 const capBefore=housing(v);
 function grow(stage){
+ if(stage>2){assert(tapNeeds(v).some(x=>x.includes("영업")));v.t=a.expanded+96*(stage-1)}
  beginTapWorks(v);const p=v.people.find(q=>q.errand?.kind==='tapBuild');
  assert(p&&p!==owner);assert.equal(a.project.stage,stage);assert.equal(pubStage(v),stage-1);
  v.t=p.errand.end;atVillage(4,()=>errandsStep(v,p));

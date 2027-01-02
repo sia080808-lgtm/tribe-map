@@ -1,8 +1,9 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="game.tribemap.seven" android:versionCode="3" android:versionName="0.3.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="game.tribemap.spring" android:versionCode="73" android:versionName="0.56.3">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
     <uses-feature android:name="android.software.webview" android:required="true"/>
-    <application android:allowBackup="false" android:usesCleartextTraffic="false" android:hardwareAccelerated="true" android:enableOnBackInvokedCallback="false" android:icon="@mipmap/compass" android:label="트라이브 맵" android:theme="@style/MapTheme" android:appCategory="game">
-        <activity android:name=".MapActivity" android:screenOrientation="sensorLandscape" android:configChanges="screenSize|orientation|screenLayout|smallestScreenSize|keyboardHidden|uiMode" android:exported="true">
+    <application android:allowBackup="false" android:usesCleartextTraffic="false" android:hardwareAccelerated="true" android:enableOnBackInvokedCallback="false" android:icon="@mipmap/wheat_crown" android:roundIcon="@mipmap/wheat_crown" android:label="밀밭과 왕관" android:theme="@style/MapTheme" android:appCategory="game">
+        <activity android:name="game.tribemap.seven.MapActivity" android:screenOrientation="sensorLandscape" android:configChanges="screenSize|orientation|screenLayout|smallestScreenSize|keyboardHidden|uiMode" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>

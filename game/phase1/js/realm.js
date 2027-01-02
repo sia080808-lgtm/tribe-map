@@ -14,7 +14,7 @@ function broadcast(text,kind,a,b){
 function createWorld(seed=9243){
  resetFortPlans();
  chosen=0;
- world={version:4,clearings:1,topography:2,marches:1,estates:1,seed,v:[],roads:routes.map(([a,b],id)=>({a,b,id,trust:0,last:-100,ally:false,trip:null,war:null})),
+ world={works56:1,abilitySeed:seed,rosters38:true,version:4,clearings:1,topography:2,marches:1,estates:1,seed,v:[],roads:routes.map(([a,b],id)=>({a,b,id,trust:0,last:-100,ally:false,trip:null,war:null})),
    news:[],trades:0,fights:0,pacts:0,nextSale:4,lastId:0,pending:[],bonds:[]};
  const initial=startPolitics(seed);
  for(let i=0;i<7;i++){
@@ -24,11 +24,13 @@ function createWorld(seed=9243){
    s.food=[59,32,39,38,35,42,31][i];s.gold+=i===4?12:0;
    Object.assign(s,{i,stores:Array(8).fill(0),exported:0,imported:0,raids:0,raidAt:1e12,risk:0});
    if(i)change(s,i,[0,5,4,20,7,6,18][i]);
-   readyHerd(s);world.v.push(s);
+   readyHerd(s);prepareWater(s);foundChurch(s);world.v.push(s);
  }
  s=V(0);
  applyClimate();readEvents();polityInit();setWatch();
  for(let i of [0,8,10]){let r=world.roads[i];dispatch(r,r.a,r.b,r.a)}
+ for(const v of world.v)assignCivic(v);
+ beginFaith45()
 }
 const involved=(r,i)=>r.a===i||r.b===i,partner=(r,i)=>r.a===i?r.b:r.a;
 const conflict=i=>world.roads.find(r=>r.war&&involved(r.war,i));
@@ -61,7 +63,9 @@ function release(v,kind,id){
  }
 }
 function dispatch(r,a,b,g){
- const u=V(a),v=V(b),fee=price[g]-(r.ally?1:0),p=freePeople(u).find(p=>p.job===9)||freePeople(u)[0];
+ const u=V(a),v=V(b),fee=price[g]-(r.ally?1:0),pool=freePeople(u);
+ const regular=v.wards54?.stage?.market>=2&&pool.find(q=>q.custom55?.[b]&&!postOf(q)&&!q.outwork);
+ const p=regular||pool.find(p=>p.job===9)||pool[0];
  if(!p||sealed(u)||sealed(v)||blocked(r)||r.trip||!surplus(u,g)||v.gold<fee+2)return false;
  let n=bundle[g],herd=g===2?freeHerd(u).slice(-n).map(h=>takeHorse(u,h)):null;if(!herd)change(u,g,-n);v.gold-=fee;
  let duration=(working(u,'market')?13:17)+(r.id>5?2:0)-(activeLaw(u,"fair")?3:0)-(a===4&&g===4?2:0);
@@ -76,7 +80,11 @@ function arrive(r){
  if(clock()>=192){borough(u).traffic++;borough(v).traffic++}
  u.gold+=proceeds;u.sold+=proceeds;u.exported++;v.imported++;v.source=a;
  if(r.trip.herd)r.trip.herd.forEach(h=>stableHorse(v,h));else change(v,g,n);
- offerBed(r);release(u,'cart',r.id);
+ trainCraft(u.people.find(p=>p.id===r.trip.worker),11,4,u.t);
+ carry46(u,v,u.people.find(p=>p.id===r.trip.worker));
+ countFair55(u);countFair55(v);
+ if(!visitFair55(r))offerBed(r);
+ release(u,'cart',r.id);
  r.trip=null;r.last=clock();world.trades++;
  broadcast(villages[a]+' → '+villages[b]+' · '+items[g]+' '+n+' / 금화 '+proceeds,'교역',a,b);
 }
@@ -117,10 +125,10 @@ function march(event,war){
  const {reach,arrive,end}=campaignTime(event,war);
  size=Math.max(1,size+(plan?.att||0));
  r.war={charger:mount?takeHorse(u,mount):null,id:war.id,reprisal:war.reprisal,route,roads,a,b,goal,size,siege,at:clock(),reach,arrive,end,plan,
-   support:support??-1,extra:kit.guard+iron+Number(!!reportAt(b,a))+(support!==undefined?2:0),reason:tactics[plan?.a]||warGoals[goal]||'원정',n:troops.length};
+   support:support??-1,extra:kit.guard+iron+Number(!!reportAt(b,a))+(support!==undefined?2:0),reason:war.holy46||tactics[plan?.a]||warGoals[goal]||'원정',n:troops.length};
  const z=r.war;
  z.field=expedition(z,kit,(war.start+12)*8);
- z.end=z.field.end;
+ z.end=z.field.end;deployAssistants(z);
  v.risk=1;v.raidAt=arrive;
  if(support!==undefined)atVillage(support,()=>add(villages[b]+' 수비대에 군량 3을 보냈다.','지원'))
  return true
@@ -129,14 +137,14 @@ function nArmy(v){return Math.min(8,Math.max(3,Math.floor(count(v)*.29)+Number(a
 function clash(r){
  let z=r.war;
  atVillage(z.b,()=>{s.raid={at:clock(),end:z.end,size:z.size,extra:z.extra,from:z.a,plan:z.plan};for(let p of freePeople(s).slice(0,8))assign(p)});
- const text=battlePlace(z)+(z.support>=0?' '+villages[z.support]+'에서 지원군이 왔다.':'');
+ const text=battlePlace(z)+(z.support>=0?' '+villages[z.support]+'에서 군량을 보냈다.':'');
  broadcast(villages[z.b]+' · '+text,'전투',z.a,z.b);
  if(darkAt(clock()))nightRecord(V(z.b),'밤의 전투',text,estates[z.b].gate);
 }
 function finish(r){
  if(!r.war||r.war.plan?.battle===false)return;
  let z=r.war,{a,b}=z,u=V(a),v=V(b),power=atVillage(b,defense),held=!v.alarm?.yielded&&lineHolds(z,power);
- const lord=leader(b),owner=lord.seat===b&&!lord.regent?{id:lord.id,name:SIM.nm(lord),arm:armsOf(b)}:null;
+ const lord=leader(b),owner=lord.seat===b&&!lord.regent?{id:lord.id,name:SIM.nm(lord),arm:armsOf(b),record:oldCourt(z)}:null;
  const old=!held&&z.goal!=='raid'?oldCourt(z):null;
  const result=SIM.resolve(st,z.id,{win:held?'defender':'attacker'});
  if(!result.ok){recall(r);return}
@@ -144,6 +152,7 @@ function finish(r){
   const fee=SIM.feed(st,0,world.lastId).find(e=>e.kind==='ransom'&&e.lords[0]===owner?.id)?.fx?.find(f=>f.k==='gold'&&f.from===b);
   seizedTown(z,owner,fee?Math.min(v.gold,fee.n):0)
  }else if(z.inner&&v.alarm)v.alarm.fate='held';
+ for(const unit of z.line?.units||[])if(unit.special==='post')creditDuty(z,unit,held);
  if(old)prepareProvince(z,old);
  let winner=held?v:u,loser=held?u:v;
  let gold=Math.min(loser.gold,held?3:7),grain=Math.min(loser.food,held?0:Math.floor(count(v)*.85));
@@ -151,9 +160,10 @@ function finish(r){
  loser.gold-=gold;winner.gold+=gold;loser.food-=grain;winner.food+=grain;
  loser.order=Math.max(0,loser.order-12);winner.order=Math.min(100,winner.order+6);
  if(held)v.def++;
- for(const p of winner.people)if(z.line?.units.some(q=>q.uid===p.uid&&q.enter<=clock())){
-  commend(winner,p,'wins');
-  p.renown=Math.min(40,p.renown+8);p.coins+=2;noteLife(p,held?'마을을 지켜 믿음을 얻었다.':'원정에서 공을 세웠다.',winner.t)
+ for(const p of winner.people)if(z.line?.units.some(q=>q.uid===p.uid&&!q.special&&q.enter<=clock())){
+  p.renown=Math.min(40,p.renown+8);p.coins+=2;
+  commend(winner,p,'wins',null,z.b);
+  noteLife(p,held?'마을을 지켜 믿음을 얻었다.':'원정에서 공을 세웠다.',winner.t)
  }
  for(const side of [u,v])side.council.drill=Math.max(0,side.council.drill-(side===loser?3:1));
  if(clock()>=192){
@@ -162,12 +172,13 @@ function finish(r){
    m.quiet=0
   }
  }
+ thank49(winner,held?'영지 방어':'승전');
  z.held=held;z.resolved=true;recall(r);world.fights++;
  if(!v.occupation)broadcast(villages[winner.i]+(held?' 방어 성공':' 승전')+' · 금화 '+gold+(grain?'과 식량 '+grain:'')+' 획득','전투',a,b);
  readEvents(); // includes the peace treaty generated by resolve, exactly once
 }
 function recall(r){
- const {a,b}=r.war,v=V(b);settleAppeal(r.war);returnCharger(r.war);
+ const {a,b}=r.war,v=V(b);settleAppeal(r.war);releaseEngineers(r.war);returnCharger(r.war);
  v.raid=null;v.risk=0;v.raidAt=1e12;breakLine(r.war);if(!v.occupation)liftAlarm(v);
  release(V(a),'army',r.id);r.war=null;
 }
@@ -197,13 +208,17 @@ function worldTick(){
  }
  if(Math.round(clock()*10)%80===0){realmSeason();for(const v of world.v)moveOn(v);advanceMonth()}
  for(const v of world.v){
-  if(v.marchland)borderTick(v,clock());
-  if(v.returnParade&&clock()>=v.returnParade.end)delete v.returnParade
+  if(v.rising?.civil)civilTick42(v,clock());
+  else if(v.marchland)borderTick(v,clock());
+  if(v.returnParade&&clock()>=v.returnParade.end)endParade(v)
  }
+ for(const v of world.v)if(v.fair55?.guest)atVillage(v.i,()=>visitingTick55(v));
  settleDues(clock());
  if(world.pending.length)dispatchPending();
  aidTick();nightEvent();incidentTick();
+ if(Number.isInteger(clock()))faithTick45();
  theftTick();for(const v of world.v)gaolTick(v);
  for(const v of world.v)if(v.gap)mendBreach(v);
  if(!curfew(clock())&&clock()>=world.nextSale){exchange();world.nextSale=clock()+5}
+ if(Math.round(clock()*10)%10===0)for(const v of world.v)assignCivic(v);
 }

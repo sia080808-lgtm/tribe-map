@@ -100,9 +100,22 @@ function councilVote(v){
   scores[key]+=rollCourt()*4+(key===q.ballot?.key?-3:0);
   for(let k=0;k<3;k++)if(preference[k]===key)scores[key]+=q.seats[k]*.55+(q.office?.party===k?4:0)
  }
+ const partnership=v.parish?.synod?.bond;
+ if(partnership?.owner===holder(i)&&['협력','교회 주도'].includes(partnership.mode)){
+  scores[v.food<n*2?'bread':'court']+=partnership.mode==='교회 주도'?24:3
+ }
+ const originalScores={...scores},appeal=petition41(v,l,scores);
  const key=candidates.sort((a,b)=>scores[b]-scores[a])[0],law=ordinances[key];
  const support={bread:[1,.4,.36],fair:[.55,1,.28],watch:[.5,.32,1],levy:[.22,.49,1],tax:[.16,.51,.78],court:[.8,.7,.26]}[key];
- const votes=support.map((x,k)=>rollCourt()<x+(scores[key]>10?.29:0)+(l.legit-50)/240-q.anger[k]/185);
+ const influence=appeal&&appeal.cause===key?appeal.weight*(appeal.against?-.38:.38):0;
+ const rolls=support.map(()=>rollCourt());
+ const cut=support.map((x,k)=>x+(scores[key]>10?.29:0)+(l.legit-50)/240-q.anger[k]/185);
+ const votes=cut.map((x,k)=>rolls[k]<x+influence);
+ if(appeal){
+  const prior=cut.map(x=>x+.29*(Number(originalScores[key]>10)-Number(scores[key]>10)));
+  appeal.oldYes=q.seats.reduce((n,x,k)=>n+(rolls[k]<prior[k]?x:0),0);
+  votes.forEach((y,k)=>{if((rolls[k]<prior[k])!==y)appeal.changed.push(k)})
+ }
  const yes=q.seats.reduce((s,x,k)=>s+(votes[k]?x:0),0);
  const outcome=yes<5?'부결':v.gold<law[1]+2?'예산 부족':'시행';
  const reason={bread:'겨울 식량 확보',fair:'교역 확대',watch:'침입 경계',levy:'병력 양성',tax:'금고 보충',court:'내분 중재'}[key];
@@ -120,6 +133,7 @@ function councilVote(v){
   tally(yes<5?'rejected':'held');calm(v,-2);
  }
  for(let k=0;k<3;k++)q.anger[k]=limit(q.anger[k]+(votes[k]===(outcome==='시행')?-4:7),0,100);
+ churchRecord(v,l,appeal,key,yes,outcome);
  minute(i,'평의회',law[0]+' '+outcome+' · 찬성 '+yes+' / 9석 · '+reason);
 }
 function garrison(v){
@@ -157,7 +171,7 @@ function politicsMonth(){
   const q=v.council;
   q.links=q.links.filter(x=>x.until>st.t&&holder(x.a)===x.source&&leader(x.a)!==leader(v.i));
   if(q.office?.until<=st.t)q.office=null;
-  transferOffice(v);hearCases(v);
+  transferOffice(v);synodMonth(v);if(v.rising?.civil)continue;hearCases(v);
   if(st.t%3===0){shiftBenches(v);garrison(v)}
   contestOffice(v);
   if(st.t>=q.next)councilVote(v)

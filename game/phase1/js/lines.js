@@ -16,6 +16,12 @@ function walkLine(u,t){
 function formationSite(d,depth,lateral){
  return paths(d).snap(front(d,depth,lateral))
 }
+function formationKit50(i,j,size,attack,field){
+ const mounted=!!(attack&&field?.warhorse&&!j);
+ const ranged=!mounted&&([3,4,5].includes(i)?j%3!==0:j===size-1&&j>=2);
+ const armour=Number(i===1||i===6)+Number(!!working(V(i),'forge'));
+ return {mounted,ranged,armour}
+}
 function musterLine(r){
  const z=r.war,d=estates[z.b],v=V(z.b),f=z.field,L=dist(d.gate,d.exit),t=clock();
  const soldiers=V(z.a).people.filter(p=>p.mission==='army'&&p.route===r.id);
@@ -26,10 +32,9 @@ function musterLine(r){
  for(const attack of [true,false]){
   const list=attack?soldiers:defenders,i=attack?z.a:z.b;
   for(const [j,p] of list.entries()){
-   const side=j%2?1:-1,rank=Math.floor(j/2),mounted=!!(attack&&f.warhorse&&!j);
-   const ranged=!mounted&&([3,4,5].includes(i)?j%3!==0:j===list.length-1&&j>=2);
-   const armour=Number(i===1||i===6)+Number(!!working(V(i),'forge'));
-   const max=17+armour*2+(mounted?3:0);
+   const side=j%2?1:-1,rank=Math.floor(j/2);
+   const {mounted,ranged,armour}=formationKit50(i,j,list.length,attack,f);
+   const max=17+armour*2+(mounted?3:0)+combatBonus(p,t);
    const position=attack?pt(L,side*rank*17):[p.x,p.y];
    const flank=(z.plan?.gate==='both'||f.camp)&&j>1;
    const stand=attack?pt(L*(.45+.09*rank),side*(26+rank*33)):
@@ -45,7 +50,7 @@ function musterLine(r){
  }
  const g=v.marchland;
  if(g)for(let j=0;j<g.post;j++){
-  const u=hiredUnit(g.arm,'post/'+z.id+'/'+j,false,4+j,tread(g.patrol,(j+.5)/g.post).slice(0,2),'post',t,18);
+  const u=hiredUnit(g.posts[j].i,g.posts[j].uid,false,4+j,tread(g.patrol,(j+.5)/g.post).slice(0,2),'post',t,18);
   u.stand=pt(-38,j*24-37);u.goal=pt(f.wall?-21:34,j*28-39);units.push(u)
  }
  z.line={units,camps,engine,fire,shots:[],started:t,fallen:[],first:t,loss:[0,0]}
@@ -101,7 +106,11 @@ function aimLine(z,u,t){
  if(t<u.next)return;
  if(z.inner)z.inner.clashes++;
  u.swing=t;u.next=t+(u.ranged?3.8:u.i===1?2.45:2.05)+.09*(u.j%3);
- const harm=(u.ranged?u.i===4?5:4:u.i===1||u.i===6?6:5)+Number(u.mounted)+Number(V(u.i).council.drill>=6);
+ const participant=kin(V(u.i),u.uid),discipline=u.ranged?5:4;
+ const advantage=participant?aptitude(participant,discipline,t):40;
+ trainCraft(participant,discipline,1.8,t);
+ if(u.mounted)trainCraft(participant,6,1.4,t);
+ const harm=Number(advantage>=58)+(u.ranged?u.i===4?5:4:u.i===1||u.i===6?6:5)+Number(u.mounted)+Number(V(u.i).council.drill>=6);
  l.shots.push({at:t,hit:t+(u.ranged?.52+gap/410:.39),from:u.pt,to:enemy.pt,uid:enemy.uid,
    source:u.uid,ranged:u.ranged,harm})
 }
@@ -145,7 +154,7 @@ function tickLine(r){
    stopAtPostern(d,u)
   }
   aimLine(z,u,t);
-  if(!u.attack||u.special==='rebel'){
+  if(!u.attack&&u.i===z.b&&!u.special||u.special==='rebel'||u.special==='loyal'){
    const p=kin(V(z.b),u.uid);
    if(p)setFoot(p,[...u.pt,u.face])
   }
@@ -157,15 +166,19 @@ function tickLine(r){
   const cover=Number(!u.attack&&f.wall&&!V(z.b).gap&&shot.ranged);
   u.hp=Math.max(0,u.hp-Math.max(1,shot.harm-u.armour-cover));u.struck=t;shot.contact=true;
   if(!u.hp){
-   if(a&&!a.special&&a.hp>0)commend(V(a.i),kin(V(a.i),a.uid),"arms");
+   if(a&&a.hp>0)commend(V(a.i),kin(V(a.i),a.uid),"arms",null,z.b);
    if(!u.special)casualty(z,u,t);
    else{
     u.down=t;
     if(u.special==='relief'){
      tally('reliefLost');z.extra=Math.max(0,z.extra-1);
-     if(V(z.b).raid)V(z.b).raid.extra=z.extra
+     if(V(z.b).raid)V(z.b).raid.extra=z.extra;
+     if(kin(V(u.i),u.uid)){casualty(z,u,t);continue}
     }
-    if(u.special==='post'&&V(z.b).marchland&&!V(z.b).rising)V(z.b).marchland.post=Math.max(0,V(z.b).marchland.post-1);
+    if(['post','return','rebel','loyal'].includes(u.special)&&kin(V(u.i),u.uid)){
+     if(u.special==='post')removeGarrison(V(z.b),u);
+     casualty(z,u,t);continue
+    }
     (V(z.b).debris??=[]).push({pt:u.pt,t,kind:'shield',i:u.i})
    }
   }
@@ -187,9 +200,10 @@ function breakLine(z){
  for(const u of z.line.units){
   if(!u.hp)continue;
   const p=kin(V(u.i),u.uid);
+  if(u.special==='post')continue;
   if(u.special==='relief'){
    const path=footway(d,u.pt,d.exit);
-   (world.returning??=[]).push({uid:u.uid,i:u.i,b:z.b,j:u.j,path,t,end:t+Math.max(3,path.total/77)})
+   (world.returning??=[]).push({uid:u.uid,i:u.i,b:z.b,j:u.j,path,t,ranged:u.ranged,armour:u.armour,attack:u.attack,relief:true,end:t+Math.max(3,path.total/77)})
   }else if(!u.attack){
    if(p)releaseCrew(V(u.i),p)
   }else{
@@ -199,7 +213,7 @@ function breakLine(z){
     continue
    }
    const path=footway(d,u.pt,d.exit);
-   (world.returning??=[]).push({uid:u.uid,i:u.i,b:z.b,j:u.j,path,t,end:t+Math.max(3,path.total/77),mounted:u.mounted})
+   (world.returning??=[]).push({uid:u.uid,i:u.i,b:z.b,j:u.j,path,t,end:t+Math.max(3,path.total/77),mounted:u.mounted,ranged:u.ranged,armour:u.armour,attack:u.attack})
   }
  }
  if(z.field.camp||z.siege){
@@ -210,7 +224,7 @@ function breakLine(z){
 }
 function rollLoss(z,u){
  // Independent of the camera, speed and render frequency.
- let a=(z.id*10937+Math.round(z.at*10)*3191+u.j*337+u.i*6271)>>>0;
+ let a=((Number.isFinite(z.id)?z.id:V(z.b).marchland?.war||z.b)*10937+Math.round(z.at*10)*3191+u.j*337+u.i*6271)>>>0;
  a=Math.imul(a^(a>>>16),0x45d9f3b);a=Math.imul(a^(a>>>16),0x45d9f3b);
  return ((a^(a>>>16))>>>0)/4294967296
 }
@@ -225,25 +239,27 @@ function recordWarDeath(v,p,e,t){
 function casualty(z,u,t){
  const v=V(u.i),p=kin(v,u.uid),d=estates[z.b],home=estates[u.i];
  if(!p)return;
- const risk=.22+.08*Number(z.field.camp)+.07*Number(u.attack&&z.field.short>0)-.045*u.armour;
- const dead=count(v)>6&&v.people.filter(q=>ageOf(q,t)>=18).length>3&&rollLoss(z,u)<risk;
+ const risk=.22+.08*Number(!!z.field.camp)+.07*Number(u.attack&&z.field.short>0)-.045*u.armour;
+ const lethal=count(v)>6&&v.people.filter(q=>ageOf(q,t)>=18).length>3&&rollLoss(z,u)<risk;
+ const spared=lethal&&shelter45(v,p,t),dead=lethal&&!spared;
  const close=q=>q.uid===p.spouse||p.parents.includes(q.uid)||q.parents.includes(p.uid)||q.parents.some(x=>p.parents.includes(x));
  const family=v.people.filter(q=>q!==p&&close(q)).map(q=>q.uid);
  const taken=(world.aid||[]).filter(q=>q.home===v.i).map(q=>q.bed);
  const spots=Array.from({length:12},(_,j)=>paths(home).snap(offset(home.shrine,(dead?-1:1)*(70+(j%3)*84),32+Math.floor(j/3)*47)));
  const bed=wardBerth(home,spots[0],taken);
- const path=footway(d,u.pt,u.attack?d.exit:bed),pickup=t+3.6,leave=pickup+Math.max(3,path.total/64);
- const back=u.attack?footway(home,home.exit,bed):null,arrive=leave+(back?3+back.total/64:0);
+ const path=footway(d,u.pt,v.i!==z.b?d.exit:bed),pickup=t+3.6,leave=pickup+Math.max(3,path.total/64);
+ const back=v.i!==z.b?footway(home,home.exit,bed):null,arrive=leave+(back?3+back.total/64:0);
  const event={waiting:true,uid:p.uid,name:p.name,age:ageOf(p,t),home:v.i,b:z.b,war:z.id,pt:u.pt,t,pickup,leave,back,arrive,
   path,bed,dead,family,friend:p.friend,house:p.house,attack:u.attack,j:u.j};
  (world.aid??=[]).push(event);
  z.line.loss[Number(u.attack)]++;
  (V(z.b).debris??=[]).push({pt:u.pt,t,kind:'shield',i:u.i});
+ if(u.special)delete p.route;
  p.mission='';p.station=false;p.job=9;p.phase=0;p.path=[];
  if(dead){
   recordWarDeath(v,p,event,t)
  }else{
-  event.injury=newWound(event,p,u.armour);
+  event.injury=newWound(event,p,u.armour);if(spared)event.injury.grade=2;
   p.rescue='부상';p.wounds=(p.wounds||0)+1;
   noteLife(p,villages[z.b]+' 전투 · '+woundLabel(event),t)
  }
@@ -290,7 +306,9 @@ function aidTick(){
  if(world.returning?.length)world.returning=world.returning.filter(r=>{
   if(t<r.end)return true;
   const v=V(r.i),p=kin(v,r.uid);
-  if(p){setFoot(p,paths(estates[r.i]).snap(estates[r.i].exit));releaseCrew(v,p)}
+  if(p){if(t-p.soul.lastAt<96)record45(v,'귀환',p.name+' · 전장에서 돌아왔다.',p);
+   if(r.relief)noteLife(p,villages[r.b]+'에서 원군 임무를 마치고 귀환했다.',t);
+   setFoot(p,paths(estates[r.i]).snap(estates[r.i].exit));releaseCrew(v,p)}
   return false
  });
  for(const v of world.v)if(v.debris?.length&&Number.isInteger(t))v.debris=v.debris.filter(a=>t-a.t<64);
@@ -308,7 +326,7 @@ function aidTick(){
   const v=V(e.home),p=e.dead?null:kin(v,e.uid);
   if(p){
    p.rescue=t<e.pickup?'부상':t<e.arrive?'후송 중':e.walkHome?'회복 후 귀가':'치료 중';
-   if(t>=e.leave||!e.attack)setFoot(p,aidSite(e,t))
+   if(t>=e.leave||e.home===e.b)setFoot(p,aidSite(e,t))
   }
   if(t<e.arrive)return true;
   if(!e.dead){

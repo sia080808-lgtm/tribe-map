@@ -25,7 +25,7 @@ function medicalRoster(v){
   const p=candidates().sort((a,b)=>rank(b)-rank(a))[0];if(!p)return;
   team[p.uid]=role;p.practice??=0;noteLife(p,careRoles[role]+' 일을 맡았다.',v.t)
  };
- const skill=p=>(p.practice||0)*12+(p.trait===0?7:0)+(p.trait===3?4:0)+(p.renown||0);
+ const skill=p=>aptitude(p,8,v.t)*.37+(p.practice||0)*12+(p.trait===0?7:0)+(p.trait===3?4:0)+(p.renown||0);
  if(!staff('surgeon')&&!staff('herbal')){
   const heir=staff('student');
   if(heir)team[heir.uid]=r.level===2&&heir.practice>=3?'surgeon':'herbal';
@@ -34,8 +34,8 @@ function medicalRoster(v){
  // Furnish the existing chapel, keeping the same footprint and entrance.
  if(!sealed(v)&&!v.occupation&&!v.hunger&&!v.raid&&!ruins.has(v)&&v.food>count(v)){
   if(!r.level&&working(v,'book')&&count(v)>=12&&v.wood>=6&&v.gold>=6){
-   v.gold-=2;v.wood-=2;r.level=1;clinicNews(v,'예배당에 구호실을 마련했다.')
-  }else if(r.level===1&&working(v,'market')&&count(v)>=16&&v.lore>=36&&v.wood>=7&&v.gold>=9&&v.stone>=4){
+   v.gold-=2;v.wood-=2;r.level=1;r.opened56=v.t;clinicNews(v,'예배당에 구호실을 마련했다.')
+  }else if(r.level===1&&v.t-(r.opened56??-192)>=192&&working(v,'market')&&count(v)>=16&&v.lore>=36&&v.wood>=7&&v.gold>=9&&v.stone>=4){
    v.gold-=4;v.wood-=3;v.stone-=2;r.level=2;clinicNews(v,'예배당 구호실을 네 병상의 치료소로 넓혔다.')
   }
  }
@@ -137,7 +137,7 @@ function treatVisit(v,p,e,t){
     noteLife(p,q.name+'에게 '+woundParts[a.part]+' 치료를 받았다.',t)
    }
   }
-  if(t>=m.end){q.practice=(q.practice||0)+1;leaveVisit(v,m)}
+  if(t>=m.end){q.practice=(q.practice||0)+1;trainCraft(q,8,6,t);leaveVisit(v,m)}
  }
 }
 function endVisit(v,e){
@@ -148,8 +148,8 @@ function woundReview(v,p,e,t){
  if(!a||e.outcome)return;
  treatVisit(v,p,e,t);
  const nurse=!!(e.helper&&t>=e.nurseAt),skill=a.skill||0;
- const strain=Math.max(0,e.age-48)*.006+(1-a.health)*.26+Math.min(.25,a.delay*.006)+((!a.nutrition||v.hunger)?.11:0);
- const care=(a.bedded?.07:0)+(nurse?.045:0)+(e.herbs?.085:0)+skill*.045;
+ const strain=(50-abilityAt(p,2,v.t))*.0012+Math.max(0,e.age-48)*.006+(1-a.health)*.26+Math.min(.25,a.delay*.006)+((!a.nutrition||v.hunger)?.11:0);
+ const care=(blessed45(p,"heal",t)?.22:0)+(a.bedded?.07:0)+(nurse?.045:0)+(e.herbs?.085:0)+skill*.045;
  if(!a.checked&&t>=a.exam){
   a.checked=true;
   if(a.infection<limit(.13+a.grade*.145+strain-care,.02,.84)){
@@ -160,7 +160,7 @@ function woundReview(v,p,e,t){
  if(t<e.recovered)return;
  endVisit(v,e);
  const fatal=[-.24,.035,.25][a.grade]+(a.infected?.24:0)+strain*.8-care;
- if((a.grade||a.infected)&&a.fatal<limit(fatal,.01,.88)&&count(v)>6&&v.people.filter(q=>ageOf(q,t)>=18).length>3){
+ if((a.grade||a.infected)&&a.fatal<limit(fatal,.01,.88)&&count(v)>6&&v.people.filter(q=>ageOf(q,t)>=18).length>3&&!shelter45(v,p,t)){
   e.outcome='사망';e.dead=true;e.diedAt=t;v.clinic.lost++;
   if(e.helper){releaseCrew(v,kin(v,e.helper));delete e.helper}
   delete e.start;delete e.approach;delete e.nurseAt;
@@ -182,6 +182,7 @@ function woundReview(v,p,e,t){
   if(a.grade)p.convalescent={part:a.part,until:t+48};
   noteLife(p,woundParts[a.part]+' 상처가 아물었다.',t)
  }
+ if(t-p.soul.lastAt<96)record45(v,'치료',p.name+' · '+woundLabel(e)+' 치료를 마쳤다. '+e.outcome,p);
  clinicNews(v,p.name+' · '+woundLabel(e)+' 치료를 마쳤다. '+e.outcome)
 }
 function impairment(p){

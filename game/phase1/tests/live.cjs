@@ -43,7 +43,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
       voices.add(c.speaker);
       if(!c.line.includes(c.ballot.votes[c.speaker]?'찬성':'반대'))throw Error('vote');
      }
-     if(c.phase==='seal')verdict=c.line.includes('찬성 '+s.council.ballot.yes+'명');
+     if(c.phase==='seal')verdict=c.line.includes('찬성 '+s.council.ballot.yes+'석');
     }else{
      for(const a of f.people){
       if(a.p.job===8||a.p.mission||a.p.station||figures().some(p=>p.id===a.p.id))throw Error('duplicate actor');

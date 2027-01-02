@@ -1,4 +1,30 @@
-// These are visual stand-ins. None belong to a census, mission or inventory.
+// Chronicle scenes are illustrations. Select only living, available people
+// and suppress the matching street drawing for this frame. They do not
+// award a second set of deeds or change the simulation from the renderer.
+function sceneRoster(part,layer){
+ const {k,who,at}=part.beat;
+ const count=['burn','volley','launch','drive','graze'].includes(k)?0:
+  ['ladder','camp','kneel','banner','cart','haul'].includes(k)?1:
+  ['muster','gather','cheer','yield','alarm','seize'].includes(k)||k==='murmur'&&at==='square'?3:
+  ['melee','ram','mourn','parley','oath','give','bribe','trial','measure','loot','crown','feast','quarrel','murmur','preach','build','fell','dig','plough','shut','gateopen','scout','hide','ambush','patrol','charge','split','starve','sally','sick'].includes(k)?2:
+  who==='folk'&&part.kind==='revolt'?4:who==='folk'||['march','flee','rout'].includes(k)?3:1;
+ const cast=[],taken=layer.cast=new Set();
+ for(let j=0;j<count;j++){
+  const opponent=['melee','ambush','charge','sally','seize'].includes(k)?j===1:who==='a';
+  const v=opponent&&V(part.from)||s;
+  const candidates=v.people.filter(p=>!taken.has(p.uid)&&able(p)&&!p.call&&!p.flight&&!p.custody&&!p.errand&&
+    !medicalRole(v,p)&&!civicOf(v,p)&&!p.outwork?.cargo&&p.job!==10&&ageOf(p,v.t)>=18&&
+    (v!==s||p.id!==focus&&!atPost(p)&&!inChapel(p)&&!indoors(v,p)&&!packingSalt(p)));
+  const guards=['muster','sally','camp','charge','banner','shut','ambush','melee','patrol','gateopen'].includes(k)||who==='a';
+  const p=candidates.find(p=>p.uid===part.a?.uid||p.uid===part.b?.uid)||candidates.find(p=>p.job===(guards?8:9))||candidates[0];
+  if(!p)break;
+  taken.add(p.uid);cast.push(p)
+ }
+ const face=(j,x=0,y=0,role='주민')=>{
+  if(!cast[j])return false;
+  tagFace({person:cast[j],role,act:'사건 기록 · '+(part.beat.say||part.line||'마을 소식')},x,y);return true
+ };face.people=cast;return face
+}
 const scenePaths=new WeakMap();
 function sceneTrack(d,part,places){
  const b=part.beat;
@@ -40,7 +66,9 @@ function paintActors(d,part,layer,factor,detail){
  const at=places[b.at]||places.square;
  const quality=sceneLevel(d.i,at,factor)?detail:0;
  const fade=smooth(0,.08,q)*(1-smooth(.90,1,q));
- if(inkAction(d,part,layer,at,fade,factor))return;
+ if(part.ph==='go'&&s.people.some(p=>p.mission==='army'&&!p.station))return;
+ const face=sceneRoster(part,layer);
+ if(inkAction(d,part,layer,at,fade,factor,face))return;
  if(b.k==='burn'){
   if(!quality)return;
   const roof=b.at==='barn'?d.barn:b.at==='house'?d.homes[0]:null;
@@ -65,14 +93,12 @@ function paintActors(d,part,layer,factor,detail){
   layer(y,()=>local(x,y,1,()=>{
    c.globalAlpha*=fade;
    const detailed=quality===2;
-   troop(-20,0,false,detailed,0,0,defender,'halt');
-   troop(20,0,true,detailed,0,0,attacker,'halt');
+   if(face(0,-20,0,'수비군'))local(-20,0,1,()=>dutyFigure50(face.people[0],t,false,1,false,detailed?t%.86:5));
+   if(face(1,20,0,'공격군'))local(20,0,1,()=>dutyFigure50(face.people[1],t,false,-1,false,detailed?(t+.43)%.86:5));
    if(detailed)sparks(0,-32,t,0);
   }));
   return
  }
- // Preserve the real departing soldiers while they can be seen walking to the exit.
- if(part.ph==='go'&&s.people.some(p=>p.mission==='army'&&!p.station))return;
  const cart=b.k==='cart'||b.k==='haul';
  const walking=cart||['march','arrive','flee','rout','home','sally','sneak','exile'].includes(b.k);
  const fast=b.k==='flee'||b.k==='rout';
@@ -85,6 +111,7 @@ function paintActors(d,part,layer,factor,detail){
  if(cart){
   onStreet(layer,"sceneCart",x,y,()=>local(x,y,1,()=>{
    c.globalAlpha*=fade;
+   if(!face(0,0,0,'수레꾼'))return;
    if(b.k==='cart'&&b.at==='gate'&&part.kind==='war'&&level===2)hayWagon(dir,distance);
    else if(b.k==='cart')drawCart({x:0,y:0,dir,s:level===2?distance:0});
    else{carter(dir,level===2?distance:0);c.scale(dir,1);handCart(level===2?distance/5:0)}
@@ -100,19 +127,17 @@ function paintActors(d,part,layer,factor,detail){
   if(!layer.actors&&!sceneLevel(d.i,[u,v],factor))continue;
   onStreet(layer,"scene"+j,u,v,()=>local(u,v,1,()=>{
    c.globalAlpha*=fade;
-   tagFace({role:b.who==='folk'?'주민':b.who==='lord'?'관리인':'병사',i:b.who==='a'?part.from:chosen,act:part.line||'행사 참여 중',serial:j+1});
+   if(!face(j,0,0,b.who==='folk'?'주민':b.who==='lord'?'관리인':'병사'))return;
    const moving=level===2&&(walking||q<.7);
    if(b.who==='folk'){
-    villager({x:0,y:0,job:9,id:j+1,dir:facing,phase:moving?0:1,home:d.i,child:0});
+    villager({...face.people[j],x:0,y:0,job:9,outwork:null,dir:facing,phase:moving?0:1});
    }else if(b.who==='lord'){
     // An official represents the household when the lord is in the keep.
     indoorWalk(0,0,facing,1,t,walking?q<.95:q<.74,()=>{
-     civilian(d.i,1);line([6,-20,12,-15,15,-19],2);writ(14,-15,.72)
+     dressResident(face.people[j],true,false);line([6,-20,12,-15,15,-19],2);writ(14,-15,.72)
     })
    }else{
-    const enemy=b.who==='a'&&part.from!==chosen;
-    c.scale(enemy?-facing:facing,1);
-    troop(0,0,enemy,false,j,moving?t*(fast?15:9):0,enemy?attacker:defender,moving?(fast?'run':'march'):'halt')
+    dutyFigure50(face.people[j],t,moving,facing)
    }
   }));
  }

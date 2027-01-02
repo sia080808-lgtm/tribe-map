@@ -32,7 +32,8 @@ const {pathToFileURL}=require('node:url');
    // Reach a staffed village by normal play, without placing buildings by hand.
    // Seasonal worship can recall staff in the middle of a batch.
    // Select an uninterrupted shift, with the next season after closing time.
-   const full=()=>clock()%24+21-dayTime(clock())<24&&dayTime(clock())<11&&world.v.find(v=>shops.every(k=>v.people.some(p=>atPost(p)===k)));
+   // The first two shifts now overlap a covert recall or night duty.
+   const full=()=>clock()>4200&&clock()%24+21-dayTime(clock())<24&&dayTime(clock())<11&&world.v.find(v=>shops.every(k=>v.people.some(p=>atPost(p)===k)));
    // Use the default world with a smithy and all six active shops.
    while(clock()<5400&&!full())worldTick();
    if(!full())throw Error('No full workshop day');

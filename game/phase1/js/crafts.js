@@ -1,18 +1,8 @@
 // Pen studies of the six work stations, in 440 x 224 room coordinates.
 // Bodies keep the same hats, clothes and proportions as the village map.
 function workFrame(key,t){
- const rise=[44,55,42,51,38,46,56][chosen];
  line([7,204,105,203,267,205,432,203],2.5);
- if(key==='market'||key==='tower')return;
- const top=69-rise;
- path('M33 202L34 69L219 '+top+'L407 69V203ZM28 69L413 69M36 74L404 75',2.25,paper);
- line([19,72,219,top-5,423,71],3);
- for(const d of [-1,1])local(219,69,1,()=>{
-  c.scale(d,1);line([0,0,0,-rise,73,-1],1.8);
-  path('M178 5L179 133M177 43L134 6M171 40L133 6',2.05)
- });
- local(220,34,.69,()=>hangingShield(0,0,chosen,t));
- for(const x of [24,416])tuft(x,204,1.2)
+ tradeRoom54(key,t,workshopStage54(s,key)||2)
 }
 function workerBody(p,x,t,dir,walk,lean=0,apron=false,z=1.68){
  indoorWalk(x,202,dir,z,t,walk,()=>{
@@ -39,8 +29,9 @@ function dryRack(x,y){
 }
 function blacksmith(t,f){
  const {q,active,person:p}=f;
- roomWindow(282,112,false);
- local(368,140,.82,()=>dryRack(0,0));
+ const stage=workshopStage54(s,'forge')||2;
+ if(stage>1)roomWindow(282,112,false);
+ if(stage>=3)local(368,140,.82,()=>dryRack(0,0));
  path('M53 202V155H129L130 202ZM50 155H133V161H49ZM53 176H77V163M86 190H128M101 190V202',1.85,paper);
  local(91,155,1.07,()=>hearthDrawing(0,0,t,active));
  // Oak stump, anvil and quenching tub never move with the smith.
@@ -108,11 +99,19 @@ function cog(x,y,r,n,a){
  })
 }
 function millRoom(t,f){
- const {active,q,person:p}=f,a=active?millAngle(t):0;
+ const {q,person:p}=f,active=f.active&&!f.empty,a=active?millAngle(t):0;
+ const stage=workshopStage54(s,'mill')||2;
+ if(stage>1){
  roomWindow(90,132,false);
  path('M301 74V173H309V74M273 106H341M272 112H341M337 109V199',2,paper);
  cog(301,115,29,16,a);cog(254,115,14.5,8,-2*a+.24);
- path('M248 116V151H258V117M178 202V152L284 151V202M187 170L191 201M276 168L275 201',2,paper);
+ if(hasMillRace54(s)){
+  line([321,115,382,115],3);cog(371,117,26,12,a);
+  line([336,151,401,149],2.3,'#5c7775')
+ }else line([304,104,305,49,313,49,313,101],2.3);
+ if(stage===3)path('M318 202V157H393V202M321 165H391M355 165V201',2);
+ }else path('M250 144V114H271V119H256V144M267 114V104H275V119',2,paper);
+ path('M248 144V151H258V144M178 202V152L284 151V202M187 170L191 201M276 168L275 201',2,paper);
  path('M171 143Q225 136 289 143V157Q226 163 171 158Z',2.3,paper);
  for(let i=0;i<9;i++){
   const x=179+(i*12+a*35)%108;
@@ -120,8 +119,10 @@ function millRoom(t,f){
  }
  path('M184 126L204 139V141H221V137L239 126ZM181 121H241V127H181ZM203 129L212 137M221 129L216 136',1.9,paper);
  path('M190 159H210L201 171H171V168Z',1.8,paper);
- for(let j=0;j<2;j++)bundleSack(72+j*34,202,.92);
- bundleSack(370,202,1.08);
+ const lots=f.demo?3:Math.min(3,Math.ceil(unmilled(s)/6));
+ for(let j=0;j<Math.min(2,lots);j++)bundleSack(72+j*34,202,.92);
+ if(lots>2)bundleSack(370,202,1.08);
+ if(f.empty){workerBody(p,131,t,1,false,.03*sin(t*3));sleeve(139,164,154,178)}
  if(active){
   const up=smooth(.1,.6,q)-smooth(1.25,1.86,q),bend=smooth(3.05,3.8,q)-smooth(5.55,6,q);
   const x=137+2*up-5*bend;
@@ -137,14 +138,15 @@ function millRoom(t,f){
   }else sleeve(x+7,167,164+4*sin(t*7),177+4*cos(t*7));
   if(q>1.4&&q<4.9)for(let j=0;j<7;j++)dot(177+sin(j*3+t*7)*5,174+(t*65+j*2)%12,1.3)
  }
- bundleSack(178,203,.65);
+ if(lots)bundleSack(178,203,.65);
  if(active&&q<5)path('M166 180Q178 175 190 180L186 185H170Z',1.65,paper)
 }
 function writingRoom(t,f){
  const {q,person:p,active}=f;
- for(const x of [98,337])local(x,191,1,()=>{
+ const shelves=workshopStage54(s,'book')||2;
+ for(const x of shelves===1?[98]:[98,337])local(x,191,1,()=>{
   path('M-39 10V-102H38V10M-42 -104H41M-38 -73H38M-38 -44H38M-38 -12H38',2.2);
-  for(let j=0;j<3;j++)for(let i=0;i<6;i++){
+  for(let j=0;j<3;j++)for(let i=0;i<shelves*2;i++){
    const b=i*11-31,l=18+(i*7+j*3+chosen)%8;
    local(b,-74+j*30,1,()=>{
     c.rotate(i===5?.19:0);
@@ -177,13 +179,17 @@ function writingRoom(t,f){
 }
 function barnRoom(t,f){
  const {q,person:p,active}=f;
- roomWindow(165,132,false);roomWindow(272,132,false);
+ const stage=workshopStage54(s,'barn')||2;
+ roomWindow(165,132,false);if(stage>1)roomWindow(272,132,false);
+ if(stage>=2)path('M30 205L48 215L399 214L412 204M46 205V214M196 205V214M389 205V214',1.85);
+ if(stage===3)path('M286 201V92H396V201M292 201V100H390V201M332 100V84H356V100',2);
  path('M47 202L49 107H118V202M46 150H120M309 202V106H384V202M305 155H389',2.4);
- for(const x of [68,100,330,365]){
-  bundleSack(x,x<120?149:154,.89);
-  if(x!==330)bundleSack(x,202,.91)
- }
- localTrade(82,203,0);
+ const spots=[[68,202],[365,202],[100,202],[68,149],[365,154],[100,149],[330,154]];
+ const bags=f.demo?8:Math.min(8,Math.ceil(unmilled(s)*8/foodCapacity(s)));
+ const held=active&&!f.empty;
+ for(const [x,y] of spots.slice(0,Math.max(0,bags-Number(held))))bundleSack(x,y,.89);
+ if(!held&&bags===8)bundleSack(330,202,.86);
+ if(f.empty){workerBody(p,190,t,1,false,.04*sin(t*3));sleeve(198,166,213,179+sin(t*3));return}
  if(!active)return;
  const u=smooth(1,3.5,q),v=smooth(4.4,6,q),lift=smooth(.1,.92,q)-smooth(3.55,4.38,q);
  const x=137+159*(u-v),y=201-25*lift+1.8*sin(12*t)*lift;
@@ -193,44 +199,110 @@ function barnRoom(t,f){
  bundleSack(bx,y,.86);
  if(q<4.4)sleeve(x-5*dir,168,bx-9*dir,y-9)
 }
+// Shoulder points are local to the dressed resident. Project the folded arm
+// onto the counter plane, keeping both segments within a sleeve's reach.
+function counterArm561(x,y,side,X,Y,unit=1){
+ const len=16*unit,dx=X-x,dy=Y-y,d=Math.hypot(dx,dy),reach=Math.min(1,1.955*len/(d||1));
+ const hx=x+dx*reach,hy=y+dy*reach;
+ const bend=1-smooth(.52*len,1.85*len,d);
+ const ex=(x+hx)*.5+(side<0?-.32:-.21)*len*bend;
+ const height=a=>Math.sqrt(Math.max(0,len*len-a*a));
+ const ey=Math.min(y+height(ex-x),hy+height(ex-hx));
+ return {x,y,ex,ey,hx,hy,unit}
+}
+function counterSleeve561(a){
+ const {x,y,ex,ey,hx,hy,unit:u}=a;
+ c.save();c.lineJoin=c.lineCap='round';
+ c.beginPath();c.moveTo(x,y);c.lineTo(tween(x,ex,.83),tween(y,ey,.83));
+ c.quadraticCurveTo(ex,ey,tween(ex,hx,.17),tween(ey,hy,.17));c.lineTo(hx,hy);
+ c.strokeStyle=ink;c.lineWidth=7.3*u;c.stroke();
+ c.strokeStyle=paper;c.lineWidth=3.4*u;c.stroke();
+ const l=Math.hypot(hx-ex,hy-ey)||1,dx=(hx-ex)/l*u,dy=(hy-ey)/l*u;
+ c.beginPath();c.moveTo(hx-4*dx-2.3*dy,hy-4*dy+2.3*dx);
+ c.lineTo(hx-4*dx+2.3*dy,hy-4*dy-2.3*dx);
+ c.strokeStyle=ink;c.lineWidth=1.45*u;c.stroke();
+ dot(hx,hy,3.3*u);c.restore()
+}
+// One five-second cycle. All offsets, including the return, depend on the
+// same shift clock. This keeps the hands on the goods at every play speed.
+function marketPose561(q){
+ const u=(a,b)=>smooth(a,b,q);
+ const weigh=u(0,.36)-u(1.03,1.45),take=u(1.25,2.26),fold=u(2.21,2.85);
+ const knot=u(2.85,3.27),pull=u(3.21,3.56),push=u(3.58,4.28),back=u(4.3,5);
+ const carry=Math.sin(Math.PI*take),nod=Math.sin(Math.PI*fold);
+ const tip=.13*weigh*Math.sin(5.9*q)-.105*(u(1.27,1.78)-u(4.45,4.98));
+ const x=207-3*weigh+16*take+4*fold+15*push-35*back;
+ const y=170+1.7*weigh+1.5*nod+2.2*Math.sin(Math.PI*push);
+ const lean=-.05-.043*weigh+.133*take+.037*nod+.047*push-.18*back;
+ const sn=sin(lean),cs=cos(lean);
+ function arm(side,X,Y){
+  return counterArm561(x+side*10*cs+35*sn,y+side*10*sn-35*cs,side,X,Y)
+ }
+ const bx=239+34*push;
+ const gripX=179+52*take+5*fold-5*pull+29*push;
+ const gripY=tween(138+tip*30,154,take)-12*carry-11*fold-3*knot+4*pull+5*push;
+ const left=arm(-1,tween(gripX,179,back),tween(gripY,138,back)-6*Math.sin(Math.PI*back));
+ const right=arm(1,tween(bx-4+17*take-10*fold+7*pull-10*push,235,back),
+  tween(155-10*fold-5*knot+4*pull+10*push,155,back)-2*nod);
+ return {x,y,lean,left,right,bx,tip,take,fold,knot,push,back}
+}
+function parcel561(x,fold=1,knot=1){
+ if(fold<=0)return;
+ local(x,162,1,()=>{
+  c.scale(1,.12+.88*fold);
+  path('M-18 0L-15 -16L10 -19L17 0ZM-14 -16L1 -10L10 -19',1.85,paper);
+  if(knot>0){
+   line([0,-17,0,-17+17*knot],1.65);line([-16,-8,-16+30*knot,-8-knot],1.65);
+   local(0,-17,knot,()=>path('M0 0Q-10 -10 -8 0H8Q10 -9 0 0',1.65))
+  }
+ })
+}
 function bazaar(t,f){
  const {person:p,active,q}=f;
  path('M45 203L47 78H392V203M52 203V84H386V203M48 130L91 84M348 84L389 128',2.65);
- for(let i=0;i<11;i++){
-  const u=95+i*22,v=29+i*34.5;
-  path('M'+u+' 32h22L'+(v+34.5)+' 88Q'+(v+17)+' 110 '+v+' 88Z',1.9,i%2?ink:paper)
- }
- line([91,31,348,31],3);
+ canopy54(workshopStage54(s,'market')||2);
+ const a=active?marketPose561(q):null;
+ if(a)local(a.x,a.y,1.75,()=>{
+  c.rotate(a.lean);dressResident(p,true);
+  path('M-6 -20L4 -21L8 -6L-7 -5ZM-6 -20L-4 -24M4 -21L2 -25',1.4,ink)
+ });
+ if(merchant55(s))fairRoom55(t);
+ else local(342,161,.91,()=>localTrade(0,0,chosen));
  path('M69 203V164H368V203M60 163H375V170H60ZM80 198V173M360 198V173M122 201V171M315 171V203',2,paper);
- if(active)local(0,-32,1,()=>workerBody(p,210+25*smooth(3.8,4.86,q),t,1,false,.06+.055*sin(q*4),true,1.75));
- for(const x of [94,319,351])local(x,160,.76,()=>localTrade(0,0,chosen));
- const tip=active&&q<2?.27*sin(q*5)*(1-q/2):0;
+ local(87,161,.69,()=>localTrade(0,0,chosen));
+ const tip=a?.tip||0;
  line([147,161,147,104],2.6);
  line([116,115-30*tip,178,115+30*tip],2.8);dot(147,115,4);
  for(const side of [-1,1])local(147+30*side,115+30*tip*side,1,()=>{
   path('M-17 28L0 0L17 28M-17 28Q0 48 17 28Z',1.6,paper);
-  if(active)dot(0,24,side>0?4:6)
+  if(active&&side<0)dot(0,24,6)
  });
- if(active){
-  const u=smooth(1.45,2.6,q),x=245+40*smooth(4,4.88,q);
-  local(x,162,1,()=>{
-   path('M-20 0L-18 -20L12 -22L20 0ZM-15 -18L7 -14L12 -22',1.9,paper);
-   if(q>3)path('M0 -21V0M-19 -11L17 -10M0 -21Q-14 -34 -10 -21H10Q11 -33 0 -21',1.85)
-  });
-  sleeve(202,139,tween(177,238,u),137+sin(t*8)*6);
-  sleeve(221+25*smooth(3.8,4.86,q),139,x-8+6*cos(t*5),150+sin(t*6)*4)
+ if(a){
+  const {left,right,bx,take,fold,knot,back}=a;
+  // The next wrapper is laid out as the previous parcel slides onto the stack.
+  path('M218 162L224 156H250L259 162Z',1.55,paper);
+  if(take<1||fold<1){
+   dot(tween(left.hx-2,235,take),tween(left.hy+3,157,fold),4.2*(1-fold))
+  }
+  if(back>0)dot(177,141+30*tip,4.2*back);
+  if(bx<273)parcel561(bx,fold,knot);
+  parcel561(273);
+  counterSleeve561(left);counterSleeve561(right)
  }
  path('M61 163H374V169H61ZM183 170H244V202H183Z',2,paper)
 }
 function towerRoom(t,f){
  const {active,q}=f;
  path('M75 203V78L218 15L365 78V203ZM57 80L218 8L383 80ZM76 84H364M220 17V78M82 89L133 166M358 89L306 165',2.45,paper);
+ const wn=workshopStage54(s,'tower')||2;
+ line([58,80,218,10,380,79],5,tint54(chosen,wn));
+ if(wn===3)path('M76 86H109V99H123V85H149M284 86H315V99H331V85H362',2.2);
  path('M86 88V166H354V88H86ZM106 90V166M332 90V166M217 86V165H224V87Z',2);
  for(const x of [128,274])local(x,157,.68,()=>path('M-28 0L8 -27L31 -6L55 -37L84 -3M37 -13L56 -31L67 -15',1.7));
  if(active){
   const u=smooth(2,5,q),x=153+133*u,dir=q<2?-1:1;
   local(x,195,1.68,()=>{
-   c.scale(dir,1);troop(0,0,false,false,1,t*11,armsOf(chosen),u>0&&u<1?'march':'watch');
+   tagFace({person:f.person,role:"망루 경비",act:f.line});c.scale(dir,1);dutyFigure50(f.person,t,u>0&&u<1);
    if(q<2||q>5)sleeve(-3,-19,10,-31+sin(t*3),0)
   })
  }
@@ -247,6 +319,7 @@ function workshopPlate(t,f){
   }
   if(f.damage.out&&f.damage.builder){
    const p=kin(s,f.damage.builder);
+   if(p&&t>=f.damage.ready)tagFace({person:p},201,201);
    if(p&&t>=f.damage.ready)emergencyFigure({...p,x:201,y:201},t,'hammer',t*1.27%1,1)
   }
  }else stations[f.key](t,f)

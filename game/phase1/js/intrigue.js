@@ -51,10 +51,13 @@ function planMission(v){
 }
 function launchAgent(pick){
  const {a,b,kind,relation}=pick,v=V(a),q=v.council,t=V(b).council;
+ const p=servicePool(v,kind)[0];
+ if(!p||kind==='fund'&&!servicePool(V(b),'contact').length)return;
  const horse=reserveHorse(v,'post',clock()+8),months=horse?1:2;
  const id=++world.politics.serial;
- const z={...pick,id,horse,name:givenName(a,id+15),at:clock(),arrive:clock()+months*8,end:clock()+(months+1)*8,
+ const z={...pick,id,horse,uid:enlistResident(v,p,'covert',b,agentTitles[kind]),name:p.name,at:clock(),arrive:clock()+months*8,end:clock()+(months+1)*8,
   source:holder(a),target:holder(b)};
+ if(kind==='fund'||kind==='strike')z.counterpart=volunteers(V(b),1,kind==='fund'?'contact':'lookout',b)[0];
  planApproach(z);
  world.politics.agents.push(z);
  v.gold-=agentFees[kind];q.nextSpy=st.t+8+Math.floor(rollCourt()*7);
@@ -65,7 +68,9 @@ function launchAgent(pick){
 }
 function detain(z,crime){
  const q=V(z.b).council;
- const v=V(z.b),c={a:z.a,kind:z.kind,name:z.name,party:z.party,source:z.source,target:z.target,due:st.t+2,crime};
+ const p=kin(V(z.a),z.uid);
+ if(p){p.mission='prisoner';noteLife(p,villages[z.b]+'에서 '+crime+' 혐의로 체포됐다.',clock())}
+ const v=V(z.b),c={a:z.a,agentUid:z.uid,kind:z.kind,name:z.name,party:z.party,source:z.source,target:z.target,due:st.t+2,crime};
  q.alarm=st.t+6;q.cases.push(c);
  gaolRecord(v,c,z.seized||z.approach?.at(-1)||estates[v.i].square,{start:z.escortAt});
  minute(z.b,'체포',villages[z.a]+' 출신 '+z.name+' 구금 · '+(c.due-st.t)+'개월 뒤 법정 심리',z.a,true);
@@ -100,9 +105,10 @@ function hearCases(v){
  q.cases=q.cases.filter(e=>e.due>st.t)
 }
 function resolveAgent(z){
+ sendHome(z.counterpart);
  const {a,b,kind,party}=z,v=V(a),u=V(b),l=leader(a),m=leader(b),q=u.council;
  if(holder(a)!==z.source||holder(b)!==z.target||l===m||l.seat!==a||m.seat!==b){
-  minute(a,'귀환',z.name+' · 통치자가 바뀌어 임무를 중단했다.');return
+  minute(a,'귀환',z.name+' · 통치자가 바뀌어 임무를 중단했다.');return reportOrder(z,false)
  }
  const linked=sourceLink(a,b);
  const night=darkAt(clock())?(watchStrength(u)<2?-.09:.07):0;
@@ -115,13 +121,13 @@ function resolveAgent(z){
   minute(a,'첩보',villages[b]+' 보고 · '+text);tally('reports');
  }else if(kind==='fund'){
   q.links=q.links.filter(x=>x.a!==a);
-  q.links.push({a,party,until:st.t+30,source:z.source});
+  q.links.push({a,party,uid:z.counterpart?.uid,until:st.t+30,source:z.source});
   q.anger[party]=Math.min(98,q.anger[party]+18);
   minute(b,'밀약',villages[a]+' ('+z.relation+') → '+estatesOfPower[b][party]+' · '+z.cause+' 때문에 30개월간 후원한다.',a);
   tally('pacts');
  }else{
   if(!linked||m.age<18||!reportAt(a,b)){
-   minute(a,'귀환',z.name+' · 내통자나 정보가 사라져 철수했다.');return
+   minute(a,'귀환',z.name+' · 내통자나 정보가 사라져 철수했다.');return reportOrder(z,false)
   }
   q.alarm=st.t+12;
   const remedy=b===5&&stock(u,5)>0;
@@ -134,9 +140,10 @@ function resolveAgent(z){
    for(const w of world.v)transferOffice(w);
   }else{
    minute(b,'습격',m.nm+' 생존 · '+(fatal&&remedy?'약초를 써서 회복했다.':'호위대가 습격을 막았다.'),a,true);
-   calm(u,-8);tally('survived');detain(z,'암살 미수');
+   calm(u,-8);tally('survived');return detain(z,'암살 미수');
   }
  }
+ reportOrder(z,true)
 }
 function moveAgents(){
  const remaining=[];

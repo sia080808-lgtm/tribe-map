@@ -26,7 +26,7 @@ function legislature(k){
   html+='<h3>영지별 정무</h3>';
   for(const v of world.v){
    const i=v.i,q=v.council,l=leader(i);
-   let note=q.cases.length?'심리 대기':q.links.length?'밀약 '+q.links.length+'건':successionRisk(l)||'안정';
+   let note=v.parish.synod?.case?status42(v):q.cases.length?'심리 대기':q.links.length?'밀약 '+q.links.length+'건':successionRisk(l)||'안정';
    html+=row(villages[i],(activeLaw(v,q.law)?ordinances[q.law][0]:'심의 중')+' · '+note+'　›','rule'+i);
   }
   html+=wide('sealed','밀서와 판결 기록');
@@ -49,6 +49,7 @@ function legislature(k){
  let html='<div class="benchTabs">'+[['rule','평의회'],['forces','경비·법정'],['spies','첩보']].map(([cmd,t])=>'<button data-do="'+cmd+i+'" class="'+(k===cmd+i?'selected':'')+'">'+t+'</button>').join('')+'</div>';
  if(k.startsWith('rule')){
   html+='<small>'+esc(SIM.nm(l))+' · '+l.age+'세 · 정통성 '+Math.round(l.legit)+'</small><p>'+successionLabel(l)+'</p>';
+  html+=churchPanel(v,false);
   if(q.challenge)html+='<p class="protest">'+d[q.challenge.party]+'의 집사 교체 요구 · 표결까지 '+remain(q.challenge.due)+'</p>';
   if(q.office)html+='<p>'+d[q.office.party]+' 집권 · 잔여 '+remain(q.office.until)+'</p>';
   html+='<div class="seats" aria-hidden="true">'+q.seats.map((x,j)=> ('<i class="party'+j+'"></i>').repeat(x)).join('')+'</div>';
@@ -64,7 +65,7 @@ function legislature(k){
   }
   html+=row('집사',q.clerk)+row('금고',v.gold+' 금화 · 다음 표결까지 '+remain(q.next));
   html+='<small>재적 9석 가운데 5석 이상이 찬성하면 집사가 예산을 확인해 집행합니다. 식량과 교역, 군비와 외부 후원이 의석에 영향을 줍니다.</small>';
-  html+='<h3>의사록과 계승</h3>'+journalRows(q.minutes.filter(e=>['평의회','권력 이양','내분'].includes(e.kind)).slice(0,6))
+  html+='<h3>의사록과 계승</h3>'+journalRows(q.minutes.filter(e=>['평의회','권력 이양','내분','교회'].includes(e.kind)).slice(0,6))
  }else if(k.startsWith('forces')){
   html+='<small>'+d[2]+' · '+(q.alarm>st.t?'비상 경계 '+remain(q.alarm):'평시 경계')+'</small>';
   html+=row(companies[i][0],companies[i][1])+'<small>'+companies[i][2]+'</small>';

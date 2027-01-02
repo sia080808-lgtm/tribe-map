@@ -57,6 +57,7 @@ function wardBays(d){
  const nav=paths(d),list=[],blocks=rampartShape(d).blocks;
  for(let y=100;y<830;y+=10)for(let x=100;x<1520;x+=10){
   const p=[x,y];
+  if(Math.abs(x-waterSite(d)[0])<84&&Math.abs(y-waterSite(d)[1])<59)continue;
   if(!insideRing(oldPlans[d.i],p)||touchesCurtain(d,x,y,54,54,46,10,14))continue;
   if(blocks.some(([a,b,u,v])=>x+48>=a&&x-48<=u&&y+4>=b&&y-10<=v))continue;
   if(dist(p,nav.snap(p))||[-46,-24,24,46].some(k=>waterAt(d.i,x+k,y)))continue;
@@ -69,7 +70,9 @@ function wardBerth(d,preferred,taken){
  const available=wardBays(d),town=V(d.i);
  // Care takes longer than a walk past the eaves. Prefer a clear view of
  // the whole team, including the assistant kneeling in front of the bed.
- const roofs=[[...d.shrine,40,90],[...d.hall,93,116]];
+ const chapel=profile51(d.i,churchStage(town));
+ const hall=hallDims53(d.i,fortLevel(town));
+ const roofs=[[...d.shrine,Math.ceil(chapel.wide),Math.ceil(chapel.roof*chapel.scale)],[...d.hall,hall.wide+4,Math.ceil(hall.mast+hall.banner*52)]];
  if(innSiteUsed(d))roofs.push([...innLots[d.i],47,85]);
  for(const [k,xy] of Object.entries(d.sites)){
   if(['fence','wall'].includes(k)||!town.b[k]&&town.build?.key!==k)continue;
@@ -156,7 +159,7 @@ function aidLayout(e){
   const bed=bedFits(d,e.bed)&&taken.every(p=>Math.abs(p[0]-e.bed[0])>=106||Math.abs(p[1]-e.bed[1])>=54)
    ?e.bed:wardBerth(d,e.bed,taken);
   v={bed};
-  if(e.attack)v.back=footway(d,d.exit,bed);else v.path=footway(d,e.pt,bed);
+  if(e.b!=null&&e.b!==e.home)v.back=footway(d,d.exit,bed);else v.path=footway(d,e.pt,bed);
   wardLayout.set(e,v)
  }
  if(e.walkHome&&!v.walkHome)v.walkHome=footway(d,v.bed,e.walkHome.nodes.at(-1));

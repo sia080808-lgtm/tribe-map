@@ -41,6 +41,7 @@ function giveIdentity(v,p,age){
  Object.assign(p,{uid:v.i+'-'+p.id,sex:female?'여':'남',birth,child:age<18?birth+18*96:0,
   lifespan:62+n()%24,trait:n()%6,charm:n(),taste:n()%7,coins:1+n()%8,renown:0,
   parents:[],ancestors:[],generation:1,spouse:null,friend:null,crush:null,rival:null,memories:[]});
+ makeAbilities(v,p);initSoul45(p);
  if(!age){p.coins=0;p.born=v.t}
 }
 function initFamilies(v){
@@ -69,6 +70,7 @@ function initFamilies(v){
 }
 function inheritKin(p,a,b){
  p.parents=[a.uid,b.uid];
+ if(a.ability&&b.ability)makeAbilities({t:p.born},p,[a,b]);
  p.ancestors=[...new Set([...p.parents,...a.parents,...b.parents,...a.ancestors.slice(0,6),...b.ancestors.slice(0,6)])];
  p.generation=Math.max(a.generation,b.generation)+1;
  if(rankOf(a)===2||rankOf(b)===2)p.noble=true;
@@ -79,7 +81,7 @@ function related(a,b){
 }
 function receiveResident(v,p,infant,migrant){
  if(migrant){
-  for(const k of ['uid','deeds','lessons','noble','sex','name','birth','child','lifespan','trait','charm','taste','coins','renown','parents','ancestors','generation','memories','debt','stall','soldTool','fedUntil','idleDays','tab','barred','sleepIn','headache','wounds','practice','disability','convalescent'])
+  for(const k of ['uid','soul','ability','deeds','lessons','noble','sex','name','birth','child','lifespan','trait','charm','taste','coins','renown','parents','ancestors','generation','memories','debt','custom55','shopOrigin55','purchase55','tack55','stall','soldTool','fedUntil','idleDays','tab','barred','sleepIn','headache','wounds','practice','disability','convalescent'])
    if(migrant[k]!==undefined)p[k]=migrant[k];
   p.spouse=p.crush=p.rival=p.friend=null;v.past=v.past.filter(q=>q.uid!==p.uid)
  }else giveIdentity(v,p,infant?0:19+Math.floor(rollLife(v)*17));
@@ -89,6 +91,7 @@ function receiveResident(v,p,infant,migrant){
  setAddress(v,p,key);
  [p.x,p.y]=paths(estates[v.i]).snap(infant?doorOf(v,p):estates[v.i].exit);
  p.path=[];p.aim=[p.x,p.y];
+ if(migrant?.soul?.saint&&v.worship?.lore)shrine46(v,p,false);
  if(!infant)noteLife(p,villages[v.i]+'에 정착했다.',v.t)
 }
 function leaveResident(v,p,reason){
@@ -109,13 +112,26 @@ function leaveResident(v,p,reason){
  }
  for(const q of v.people)for(const k of ['crush','friend','rival'])if(q[k]===p.uid)q[k]=null;
  const {uid,name,parents,sex,generation}=p;
- v.past.unshift({uid,name,parents,sex,generation,reason,age:ageOf(p,v.t),year:villageYear(v)});
+ if(v.worship){
+  v.worship.requests=v.worship.requests.filter(r=>r.by!==uid&&r.target!==uid);
+  if(v.pray?.uid===uid)v.pray=null;
+  if(p.soul.saint&&v.worship.lore){
+   if(loss){shrine46(v,p,true);record45(v,'성지',p.name+'의 묘소가 순례지가 됐다.',p)}
+   else v.worship.lore.saints=v.worship.lore.saints.filter(h=>h.uid!==uid)
+  }
+  if(loss&&p.soul.favors)record45(v,reason,name+' · 가호를 '+p.soul.favors+'번 받은 생애를 마쳤다.',p)
+ }
+ const entry={uid,name,parents,sex,generation,saint:p.soul?.saint,reason,age:ageOf(p,v.t),year:villageYear(v)};
+ if(p.deeds&&(loss||reason==='재판관 인계')){
+  entry.deeds=p.deeds;entry.renown=p.renown
+ }
+ v.past.unshift(entry);
  v.past=v.past.filter((x,i)=>i<64||v.people.some(q=>q.ancestors.includes(x.uid)||x.parents.includes(q.uid)));
  v.people.splice(v.people.indexOf(p),1);
  return p
 }
 function standing(p){
- return Math.round(p.charm*.19+Math.min(14,p.coins)+Math.min(30,p.renown)+Math.min(14,p.work/80)+[12,7,15,6,5,4][p.trait])
+ return Math.round((p.ability?abilityAt(p,5,s.t):p.charm)*.19+Math.min(14,p.coins)+Math.min(30,p.renown)+Math.min(14,p.work/80)+[12,7,15,6,5,4][p.trait])
 }
 function beloved(v,sex){
  return v.people.filter(p=>p.sex===sex&&ageOf(p,v.t)>=18)
@@ -244,10 +260,10 @@ function cradle(v,extra=false){
    if(!next)continue;
    for(const p of family)setAddress(v,p,next)
   }
-  const child=person(true);inheritKin(child,mother,father);
+  const child=person(true);inheritKin(child,mother,father);heritage46(v,child,mother,father);
   child.house=mother.house;[child.x,child.y]=paths(estate()).snap(doorOf(v,child));
   child.aim=[child.x,child.y];mother.lastBirth=father.lastBirth=v.t;
-  v.births++;
+  v.births++;thank49(v,'아이의 탄생');
   storyBeat(v,'birth',mother,father,mother.name+'과(와) '+father.name+'의 집에 '+child.name+'이(가) 태어났다.',mother.house);
   noteLife(child,homeName(child.house)+'에서 태어났다.');
   return true

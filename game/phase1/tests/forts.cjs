@@ -27,8 +27,9 @@ for(let i=0;i<7;i++)for(let level of [4,5]){
  assert(decodeGame(save));assert.equal(estate(),d);assert.equal(fortLevel(s),level)
 }
 console.log('PASS all 14 layouts, routes, hospital space, save and reset');
-{
- const seed=18;
+// The current resident muster holds the outer gate in world 18. Exercise
+// both that outcome and an actual second-gate siege in world 2.
+for(const seed of [18,2]){
  createWorld(seed);while(clock()<8)worldTick();
  const a=V(0),b=V(4);
  Object.assign(a,{wood:32,stone:20,gold:30,food:90});a.b.forge=1;b.b.fence=b.b.wall=1;b.fort={level:5,at:1};estates[4]=fortPlan(4,5);
@@ -41,6 +42,7 @@ console.log('PASS all 14 layouts, routes, hospital space, save and reset');
  SIM.plan=planner;readEvents();dispatchPending();
  const z=conflict(4).war,f=z.field;
  while(!z.inner&&clock()<z.end)worldTick();
+ if(seed===18){assert(!z.inner&&clock()>=z.end);console.log('PASS held outer gate');continue}
  assert(z.inner?.second===5);assert(!z.inner.entered);
  while(!z.inner.barHits&&clock()<z.end)worldTick();
  assert.equal(z.inner.barHits,1);

@@ -46,7 +46,7 @@ function assignShifts(h){
   }
   if(staffed>=quota||s.people.filter(p=>postOf(p)).length>=quota)continue;
   const door=offset(shopSite(s,k),0,k==='mill'?36:24);
-  const score=p=>(limitedWork(p)?-3000:0)+(map[k]?.uid===p.uid?-2000:0)+(p.job===9?-300:0)+(p.job===4?500:0)+dist([p.x,p.y],door);
+  const score=p=>-aptitude(p,jobCraft[trades[k].job],s.t)*2.2+(limitedWork(p)?-3000:0)+(map[k]?.uid===p.uid?-2000:0)+(p.job===9?-300:0)+(p.job===4?500:0)+dist([p.x,p.y],door);
   const p=s.people.filter(p=>p.uid!==s.ale?.owner&&(!limitedWork(p)||k==='market'||k==='book')&&!(p.sleepIn>s.t)&&!postOf(p)&&!p.rescue&&!p.mission&&!p.station&&ageOf(p)>=18&&p.child<=s.t&&
    ![7,8,10,15,3,0,14].includes(p.job)&&p.phase<2&&!(p.outwork&&p.phase===1)).sort((a,b)=>score(a)-score(b))[0];
   if(!p)continue;
@@ -75,6 +75,10 @@ function shiftTick(p,h){
  if(p.phase!==1)return false;
  if(p.benchAt==null||s.shifts?.[k]?.uid!==p.uid)clockIn(p);
  if(p.until<=s.t){
+  if(!['mill','barn'].includes(k)||s.stud?.grain>0)trainCraft(p,jobCraft[p.job],2,s.t);
+  if(s.wards54&&(!['barn','mill'].includes(k)||unmilled(s)>0)){
+   const runs=s.wards54.batches;runs[k]=(runs[k]||0)+1
+  }
   s.shifts[k].count++;p.work++;p.shopDays=(p.shopDays||0)+1;
   // A page replaces the old generic scribe task. Other building bonuses
   // are still applied once at harvest, trade, storage or mobilisation.

@@ -193,3 +193,19 @@
 #main.narrow #doors:has(#battleView:not([hidden])) #roomchapel{display:none}
 #main.tiny #doors:has(#battleView:not([hidden])) #insideHouse{display:none}
 #pane small.dispatchLine{display:block;line-height:1.55;margin:.28em 0;word-break:keep-all}
+/* The warehouse ledger reads left to right, like the existing register. */
+#liveStocks{font-variant-numeric:tabular-nums;margin:0 0 .8em;border-bottom:1px solid var(--rule);padding-bottom:.65em}
+#liveStocks .stockHead,#liveStocks .stockPair{display:flex;justify-content:space-between;align-items:baseline;gap:.3em}
+#liveStocks .stockHead{font-size:1.12em;padding:.35em 0}
+#liveStocks .stockPair{font-size:.91em;color:var(--muted);padding:.35em 0;flex-wrap:wrap}
+#liveStocks b{color:var(--stroke);margin-left:.25em}
+#liveStocks .stockHead b,#liveStocks .storeState{color:var(--red)}
+#liveStocks .storeBar{height:.38em;background:var(--rule);margin:.12em 0 .48em;border-radius:2px;overflow:hidden}
+#liveStocks .storeBar i{display:block;height:100%;background:var(--red)}
+#liveStocks small{display:block;margin:.3em 0 0;line-height:1.52}
+#pane .shopEntry span:first-child small{display:block;color:var(--muted);font-size:.8em;line-height:1.4}
+#liveStocks .guest55{margin:.2em 0 .5em;padding:.12em .48em .35em;border-left:3px solid var(--red);background:#b6904b10}
+#liveStocks .guest55 .row{padding:.32em 0}
+#pane .deals55{border-top:1px solid var(--rule);padding:.6em 0}
+#pane .deals55 summary{cursor:pointer;color:var(--red)}
+#pane .deals55 small{display:block;padding:.25em 0}

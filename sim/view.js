@@ -131,6 +131,7 @@ SIM.resolve = (st, id, r) => {
   const ransom = (cap, win) => { const pay = Math.round(clamp(cap.tre * .3, 50, 3000)); if (cap.tre < pay) return; cap.tre -= pay; win.tre += pay; cap.pres = clamp(cap.pres - 8, 0, 100);
     SIM.log(st, 'ransom', `${SIM.nm(cap)}이(가) 싸움터에서 사로잡혔다. 은 ${pay}닢의 몸값을 치르고서야 풀려났다.`, { lords: [cap.id, win.id], big: 1, fx: [{ k: 'gold', n: Math.max(1, Math.round(pay / 10)), from: cap.seat, to: win.seat }] }); };
   if (st.ext && r.win == 'defender' && SIM.rnd(st) < .14 + A.v.yong * .015) ransom(A, Dn); else if (st.ext && r.win == 'attacker' && w.goal == 'raid' && SIM.rnd(st) < .1) ransom(Dn, A);
+  if (r.win == 'attacker' && w.plan && ['night', 'feint', 'ruse'].includes(w.plan.a)) Dn.wary = st.t + 180;   // 한 번 속은 쪽은 열다섯 해 동안 밤낮으로 망을 본다
   if (r.win == 'attacker') { w.score = 60; A.wex += 4; Dn.wex += 8; SIM.grudge(st, Dn, A.id, 15, `${A.nm}에게 싸움에서 졌다`);
     if (w.goal == 'raid') { A.pres = clamp(A.pres + 4, 0, 100); SIM.endWar(st, w, 'att', `${SIM.nm(A)}의 무리가 ${st.prov[w.target].n}을(를) 털고 돌아갔다.`); } else SIM.settle(st, w); }
   else if (r.win == 'defender') { w.score = -60; A.wex += 8; Dn.wex += 4; SIM.repel(st, w); }
@@ -175,8 +176,8 @@ const PRI = { war: 100, peace: 90, fall: 88, rise: 84, revolt: 82, sabotage: 80,
 SIM.spots = st => { const out = [];
   for (const w of st.wars) if (!w.over) { const e = st.log.find(e => e.kind == 'war' && e.war == w.id); out.push({ k: 'war', at: w.target, from: st.lords[w.a].seat, war: w.id, pri: 100, plan: w.plan ? w.plan.a : null, ...(e ? { event: e.id } : {}), say: SIM.josa(`${st.lords[w.a].nm}의 군대가 ${st.prov[w.target].n}(으)로 간다.`) }); }
   for (let i = st.log.length - 1; i >= 0 && st.t - st.log[i].t <= 2; i--) { const e = st.log[i]; if (PRI[e.kind] && e.kind != 'war') out.push({ k: e.kind, at: e.prov ?? (e.lords && e.lords.length ? st.lords[e.lords[0]].seat : 0), pri: PRI[e.kind] - (st.t - e.t) * 8 + (e.big ? 6 : 0), event: e.id, ...(e.sub ? { sub: e.sub } : {}), say: e.text }); }
-  for (const p of st.prov) { if (p.work) out.push({ k: 'works', at: p.id, pri: 34, say: SIM.josa(`${p.n}에 큰 공사가 한창이다.`) }); if (p.waste) out.push({ k: 'ruin', at: p.id, pri: 26, say: SIM.josa(`${p.n}은(는) 불타 버려진 땅이다.`) }); if (p.held && !p.waste) out.push({ k: 'garrison', at: p.id, pri: 24, say: SIM.josa(`${p.n}을(를) 남의 수비대가 지킨다.`) }); }
-  for (const b of SIM.brewing(st)) if (b.pct >= 60) out.push({ k: 'brewing', what: b.k, at: b.at, pri: 20 + b.pct / 4, say: b.say });
+  for (const p of st.prov) { if (p.work) out.push({ k: 'works', at: p.id, pri: 34, say: SIM.josa(`${p.n}에 큰 공사가 한창이다.`) }); if (p.waste) out.push({ k: 'ruin', at: p.id, pri: 26, say: SIM.josa(`${p.n}은(는) 불타 버려진 땅이다.`) }); if (p.held && !p.waste && st.t - p.held <= 24) out.push({ k: 'garrison', at: p.id, pri: 24, say: SIM.josa(`${p.n}을(를) 남의 수비대가 지킨다.`) }); }
+  for (const b of SIM.brewing(st)) if (b.pct >= 60 && !['return', 'league'].includes(b.k) && !(b.k == 'succession' && b.pct < 80)) out.push({ k: 'brewing', what: b.k, at: b.at, pri: 20 + b.pct / 4, say: b.say });   // 몇 해씩 이어지는 조짐(망명자, 동맹, 늙어 가는 영주)은 차례표에 올리지 않는다
   return out.sort((a, b) => b.pri - a.pri).slice(0, 10); };
 
 // 장면 대본. 한 사건을 몇 개의 박자로 푼다. 박자 = { k 동작, who 누가(a 치는 쪽, d 막는 쪽, folk 마을 사람, lord 영주), at 어디서, say 한 줄 }

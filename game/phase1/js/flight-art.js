@@ -107,7 +107,7 @@ function refugeArt(d,layer,visible){
  const age=t-(a.clear||a.at);
 
  if(!a.clear&&age<7&&visible(...d.shrine,90,150)){
-  layer(d.shrine[1]+6,()=>local(...offset(d.shrine,0,-108),.83,()=>{
+  layer(d.shrine[1]+6,()=>local(...offset(d.shrine,0,-16-Math.ceil(chapelRoof52(s))),.83,()=>{
    c.rotate(.46*sin(t*7));path('M-11 4Q-6 0 -7 -6Q-5 -17 1 -16Q8 -16 8 -6Q8 0 13 4Z',1.8,paper);
    dot(2,7,2.5,verm);
    for(const i of [-1,1])for(const j of [-1,1])line([i*16,-5+4*j,i*(21+3*sin(t*7)),-5+8*j],2,verm)

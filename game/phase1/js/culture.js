@@ -21,8 +21,8 @@ function cultureSeason(v){
  const target=!a.school?1:a.school===1&&book&&rank>=2&&classes>=2?2:
   a.school===2&&book&&rank>=3&&v.lore>=36&&classes>=4&&research>=1?3:0;
  const wood=target*2,bill=target?target*3:0;
- if(target&&v.wood>=wood+6&&v.gold>=bill+24){
-  v.wood-=wood;v.gold-=bill;a.spent+=bill;a.school=target;
+ if(target&&v.t>=288&&v.t-(a.term56??-288)>=192&&v.wood>=wood+6&&v.gold>=bill+24){
+  v.wood-=wood;v.gold-=bill;a.spent+=bill;a.school=target;a.term56=v.t;
   add(schools[target]+' 문을 열었다. 목재 '+wood+' · 금화 '+bill,'교육')
  }
  if(!a.school)return;
@@ -38,7 +38,7 @@ function cultureSeason(v){
  const group=pupils.slice(0,k===0?a.school+1:2);
  v.gold-=cost;a.spent+=cost;teacher.coins+=1;a.scores[k]++;
  if(k===0){
-  for(const p of group){p.lessons=(p.lessons||0)+1;if(p.lessons===3)noteLife(p,'글방에서 읽고 쓰는 법을 익혔다.',v.t)}
+  for(const p of group){p.lessons=(p.lessons||0)+1;trainCraft(p,10,4,v.t);if(p.lessons===3)noteLife(p,'글방에서 읽고 쓰는 법을 익혔다.',v.t)}
   if(classes%2===1)v.lore++
  }else if(k===4)v.lore+=a.school-1;
  else if(k===3)v.council.drill=Math.min(9,v.council.drill+1);

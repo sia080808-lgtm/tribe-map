@@ -1,10 +1,10 @@
-function croft(x,y,z){
+function croft(x,y,z,lit=false){
  local(x,y,z,()=>{
   path('M-34 -23V-1L-5 1L35 -3V-26L-19 -42Z',2,paper);
   path('M-40 -20L-18 -53L18 -54L42 -24L-4 -20L-18 -52L-4 -21V0Z',2,paper);
   shadeRoof('M-18 -53L18 -54L42 -24L-4 -20Z',-19,-54,42,-20);
   path('M-30 -20L-9 -2M-12 -20L-28 -2M-2 -17L14 -4M15 -18L0 -2M33 -20L17 -4M15 -21V-1',1.65);
-  path('M-24 -1V-14H-15V0ZM22 -15H28V-9H22Z',1.2,ink)
+  path('M-24 -1V-14H-15V0ZM22 -15H28V-9H22Z',1.2,ink);if(lit)pane49(25,-12,5,5)
  })
 }
 function manor(x,y,z){
@@ -14,6 +14,7 @@ function manor(x,y,z){
   for(const k of [-34,-20,21,35,52])local(k,-22,1,()=>path('M0 0V-10L4 -15L8 -10V0Z',1.3,ink));
   path('M-15 1V-41H17V1ZM-22 -40L2 -67L24 -40Z',2.05,paper);
   path('M-7 0V-19Q1 -34 9 -19V0Z',1.8,ink);
+  path('M-2 -45V-51L2 -56L6 -51V-45Z',1.5,ink);pane49(2,-49,5,6);
   path('M-53 -54l11 -16M-46 -54l8 -11M46 -64l8 10M31 -100v-10',1.45)
  })
 }
@@ -81,7 +82,7 @@ function estuary(d){
  })
 }
 function saltLayers(d,layer){
- const [sx,sy]=saltYard(d);layer(sy,()=>croft(sx,sy,1.12));
+ const [sx,sy]=saltYard(d);layer(sy,()=>local(sx,sy,.9,()=>yardFront54(s,'salt',workshopStage54(s,'salt'),s.t+acc)));
  for(const [x,y] of saltCasks(d))layer(y,()=>local(x,y,1,saltBarrel))
 }
 function saltBarrel(){
@@ -165,28 +166,28 @@ function terrain(d){
   else stones(d.ore[0]-49+j*31,d.ore[1]+fr()*21,.55+fr()*.28)
  }
 }
-function lodge(x,y,z){
+function lodge(x,y,z,lit=false){
  local(x,y,z,()=>{
   path('M-48 -31L-46 -1L-7 2L46 -4L48 -35L-18 -58Z',2,paper);
   for(let j=0;j<5;j++)line([-46,-4-j*5,-7,-1-j*5,45,-7-j*5],1.2);
   path('M-57 -27L-29 -65L28 -68L55 -32L-6 -26L-29 -59L-51 -26ZM-8 -24V1M-33 0L-33 -17L-21 -18L-20 0Z',2,paper);
   shadeRoof('M-29 -65L28 -68L55 -32L-6 -26Z',-29,-68,55,-26);
-  path('M-31 -2V-16H-23V-1ZM12 -20L21 -21V-12L12 -11Z',1,ink);
+  path('M-31 -2V-16H-23V-1ZM12 -20L21 -21V-12L12 -11Z',1,ink);if(lit)pane49(16,-16,6,6);
   path('M-28 -56V-29M-43 -29H-12M-12 -53L1 -34M-17 -48L-7 -35M24 -28V-3L46 -30M24 -28L45 -4',1.6);
  })
 }
-function stilts(x,y,z){
+function stilts(x,y,z,lit=false){
  local(x,y,z,()=>{
   for(let i=-33;i<=33;i+=16)line([i,-17,i,0],2.5);
   path('M-41 -16L39 -17V-11L-41 -10ZM-35 -1l18 -10M-14 -1L0 -10M4 0L24 -12M20 0L34 -12',1.5,paper);
-  house(0,-16,.88,'barn');
+  house(0,-16,.88,'barn',lit);
   line([-26,-15,-37,3,-21,3,-13,-15],1.55)
  })
 }
 function heritageHall(i){
  const d=estates[i];
  local(...d.hall,1,()=>{
-  if(i===0){keep(0,0,1.07);flag(0,-145,s.t)}
+  if(i===0){keep(0,0,1.07,true);flag(0,-145,s.t)}
   if(i===1){
    house(0,0,1.74,'forge');house(-76,2,.93,'barn');house(76,2,.89,'forge');
    smoke(22,-115);smoke(87,-57);flag(-32,-87,s.t,.82)
@@ -198,13 +199,13 @@ function heritageHall(i){
   if(i===3){lodge(0,0,1.66);flag(-48,-112,s.t,.82)}
   if(i===4){
    path('M-38 0L-18 -111H19L37 0Z M-27 -112V-140L0 -164L27 -140V-112Z M-28 -140H25M-23 -89H22M-24 -79H23M-31 -46H30M-32 -37H30M-10 -136V-116M9 -136V-116',2.55,paper);
-   path('M-8 0V-22Q0 -32 9 -22V0Z',2,ink);house(-56,2,.87);flag(0,-164,s.t,.75)
+   path('M-8 0V-22Q0 -32 9 -22V0Z',2,ink);pane49(9,-126,2,16);house(-56,2,.87);flag(0,-164,s.t,.75)
   }
   if(i===5){stilts(0,0,1.68);flag(-21,-100,s.t,.84);reeds(42,6,.89)}
   if(i===6){
    path('M-87 0L-75 -69L-41 -65L-42 -101H41V-65L74 -68L88 1ZM-47 -99V-117H-34V-108H-21V-118H-7V-109H6V-118H18V-107H32V-118H47V-99Z',2.4,paper);
    path('M-76 -65H77M-80 -55H77M-44 -52V-1M41 -55V0M-18 0V-21Q0 -42 18 -22V0M-28 -88v12M0 -89v12M26 -88v12M-60 -44v12M60 -43v12M-34 -18h9M33 -42h6',2.1);
-   path('M-12 0V-19Q0 -36 12 -19V0Z',1.8,ink);flag(-3,-115,s.t)
+   path('M-12 0V-19Q0 -36 12 -19V0Z',1.8,ink);pane49(0,-83,2,10);flag(-3,-115,s.t)
   }
  })
 }

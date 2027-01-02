@@ -78,6 +78,10 @@ function pourAle(v,p,order,owner){
  const other=guests[0];
  if(other&&order.cups===1&&p.rival!==other.uid&&other.rival!==p.uid){
   const familiar=p.friend===other.uid||other.friend===p.uid;
+  for(const a of [p,other]){
+   const old=kin(v,a.friend);
+   if(old&&old.friend===a.uid)old.friend=null
+  }
   p.friend=other.uid;other.friend=p.uid;calm(v,1);
   if(familiar&&!p.spouse&&!other.spouse&&!p.crush&&!other.crush&&p.sex!==other.sex&&
     !related(p,other)&&Math.abs(ageOf(p,v.t)-ageOf(other,v.t))<=17&&burghRoll(v)<.23){

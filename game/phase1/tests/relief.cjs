@@ -45,12 +45,16 @@ assert.equal(v.wood,6);assert(!payForRepair(v,f));
 v.stone=1;assert(payForRepair(v,f));assert(payForRepair(v,f));
 assert.deepEqual([v.wood,v.stone,v.gold],[2,0,paid-2]);
 v.damage={};v.wood=5;v.stone=1;v.gold=2;v.build=null;
-atVillage(v.i,()=>{plan();plan()});
+atVillage(v.i,()=>{plan();assert(!v.build);v.t=32;person();plan();plan()});
 assert.equal(v.build.key,'h4');assert.deepEqual([v.wood,v.stone,v.gold],[0,0,0]);
 createWorld();while(clock()<26)worldTick();
 check(V(3));assert.equal(Object.keys(V(3).relief.places).length,4);
+// The first fire cannot spread to a fourth dwelling before it exists.
+const fire=V(3);
+if(Object.keys(fire.damage).length===1)ignite(fire,['h1','h2','h3'].find(k=>!fire.damage[k]),true);
+assert.equal(Object.keys(fire.damage).length,2);
 const snap=encodeGame(3,0,0);
-const replayRelief=()=>{while(clock()<90){worldTick();check(V(3))}
+const replayRelief=()=>{while(clock()<130){worldTick();check(V(3))}
  assert(!V(3).relief);assert.equal(V(3).buildLedger.filter(q=>q.kind==='수리').length,2);
  return encodeGame(3,0,0)};
 const out=replayRelief();assert(decodeGame(snap));assert.equal(replayRelief()===out,true);

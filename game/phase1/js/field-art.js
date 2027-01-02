@@ -45,7 +45,7 @@ function formation(z,t,b,j){
  const y=tween(169+approach*44+row*19,268+row*43-lane*2,travel);
  return {x,y,homeX,scale:.6+.18*approach+.22*travel,travel,rush,rear,going:travel<1||rush>0&&rush<1||b.retreat>0,engaged:lane===0&&(b.melee||b.out>=3.65&&b.out<5)}
 }
-function fieldSoldier(i,dark,t,j,walking,fighting,back=false,ranged=false,ride=false,heavy=false,action){
+function fieldSoldier(i,dark,t,j,walking,fighting,back=false,ranged=false,ride=false,heavy=false,action,lantern=false){
  const coat=dark?ink:paper,trim=dark?paper:ink;
  const live=Number.isFinite(action);
  const kind=companies[i][3],beat=live?exchangeBeat(Math.min(.99,action*1.1)/.82,0):exchangeBeat(t,j),swing=live||dark===!!(Math.floor(t*.82+j*.367)%2);
@@ -64,6 +64,8 @@ function fieldSoldier(i,dark,t,j,walking,fighting,back=false,ranged=false,ride=f
   path('M-8 -28L7 -27L10 -8L-9 -7Z',2.35,coat);helm(i,coat,trim);
   if(heavy||i===6||i===1)path('M-10 -24Q0 -18 9 -24M-8 -16L0 -13L8 -16',1.45,'',trim);
   else line([-6,-15,7,-15],1.5,trim);
+  if(ranged)local(-9,-16,.53,()=>{c.rotate(-.28);quiver50()});
+  if(lantern)local(-9,-13,1,()=>{line([4,-8,-5,-9,-10,-6],1.95);handLantern(-10,-6,t,step)});
   if(ranged){
    const pull=smooth(.05,.54,beat.f)-smooth(.54,.61,beat.f);
    line([3,-22,16,-24,19,-26],2.4);
@@ -241,7 +243,7 @@ let fieldWatch=null;
 function openField(z){
  if(!z?.field)return;
  covertWatch=null;focus=-1;
- stopDirector();panelName='';$('pane').hidden=true;main.classList.remove('reading');trans=null;
+ stopDirector();panelName='';$('pane').hidden=true;readingPane('');trans=null;
  const demo=!!z.demo;
  fieldWatch={z,demo,t:0,paused:false,speed:1};
  $('fieldView').hidden=false;$('hud').hidden=true;

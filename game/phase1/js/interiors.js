@@ -1,10 +1,11 @@
 // Shared pen strokes. Animated rooms use the same clock as the map.
-function dressResident(p,detail=false){
- if(p.uid&&c.canvas.id==="roomPlate")tagFace({person:p});
+function dressResident(p,detail=false,select=true,style=null){
+ if(select&&p.uid&&c.canvas.id==="roomPlate")tagFace({person:p});
+ if(p.uid&&p.soul?.gift&&select)favorInk48(p,s.t+acc);
  civilian(p.home,p.id);
  if(!p.uid||ageOf(p)<12)return;
  dot(4,-27,1.18);
- const z=worn(s,p),woman=p.sex==='여',elder=ageOf(p)>=60;
+ const v=V(p.home)||s,look=style?null:appearance50(v,p),z=style||look.z,woman=p.sex==='여',elder=ageOf(p)>=60;
  if(woman){
   path('M-7 -17Q-8 -10 -13 -5Q1 -2 12 -5L7 -17Z',1.8,paper);
   path(['M-7 -34Q-16 -28 -15 -13L-7 -19L-5 -32Z','M-6 -34Q-16 -32 -10 -27Q-16 -25 -10 -21L-11 -15L-6 -18L-9 -22Q-3 -26 -6 -34Z','M-9 -32L-16 -24L-10 -24L-13 -18L-5 -28Z','M-7 -35Q-20 -34 -14 -22Q-6 -18 -6 -29Z'][z.women],1.55,z.women===1?ink:paper)
@@ -12,11 +13,12 @@ function dressResident(p,detail=false){
   path(['M-5 -22L-14 -14L-12 -7L-5 -10Z','M-9 -25L-10 -29L7 -25L7 -21Z','M-10 -14L9 -15L10 -10L-10 -10Z','M-3 -21L2 -19L-3 -16L2 -14'][z.men],1.55,paper)
  }
  if(elder)path('M-8 -31Q-2 -39 5 -32M-3 -25L4 -24',2,paper);
- if(s.arts?.trim&&p.coins>=5){
+ if(v.arts?.trim&&p.coins>=5){
   path('M-8 -21Q-3 -13 7 -21M-7 -19L-6 -16M4 -19L6 -16',1.35,'','#9d682b');
   dot(-3,-19,2.1,'#b0843a')
  }
- if(!detail)return;
+ if(look?.blade!=null&&p.uid!=='sample')belt50(look.blade);
+ if(!detail&&style)return;
  path(['M-9 -24L-15 -12L-6 -15L3 -22Z','M-8 -16L8 -17M-8 -12L8 -13','M-8 -23L0 -18L7 -22M-8 -20L0 -15L7 -19','M-10 -21L-5 -22L-6 -17L-12 -16Z'][z.cut],1.3,paper);
  dot(-3,-21,3,ink);device(z.jewel,-3,-21,.22,paper)
 }
@@ -31,6 +33,7 @@ function sketch(el,fn){
  finally{c=old}
 }
 function likeness(p,x,y,z,t,flip=false){
+ if(model50(p,x,y,z,t,flip))return;
  if(limitedWork(p))return survivorInk(p,x,y,t,false,flip?-1:1,z);
  local(x,y,z*(ageOf(p)<6?.54:ageOf(p)<18?.77:1),()=>{
   c.scale(flip?-1:1,1);
@@ -114,10 +117,11 @@ function housePlate(key,t,life){
  const h=homeProfile(s,key),loft=h.loft;
  life.home=h;
  const rise=[38,31,48,56,36,43,33][chosen];
- const eave=loft?Math.max(71,14+rise):88;
+ const eave=loft?Math.max(71,14+rise):h.level===0?96:88;
  line([6,209,97,208,168,209,270,207,386,209,435,208],2.1);
  path('M32 207L34 '+eave+'L218 '+(eave-rise)+'L406 '+eave+'L408 208Z',2.25,paper);
- line([20,eave+3,218,eave-rise-6,419,eave+2],3.35);
+ line([20,eave+3,218,eave-rise-6,419,eave+2],h.level===0?6:3.35,h.level===0?reed52[chosen]:ink);
+ if(h.level===0)for(let j=0;j<9;j++)line([90+j*31,204,96+j*31,203],1.3,'#92754d');
  line([28,eave+4,403,eave+3],2.6);
  for(const side of [-1,1])local(218,eave,1,()=>{
   c.scale(side,1);
@@ -142,7 +146,8 @@ function housePlate(key,t,life){
  for(const x of [57,88,131,160,249,284,331,362])line([x,206,x+15,206],1.45,'#867764');
  cottageRoom(h,life,t);
  const f=s.damage?.[key];
- if(!f){drawHousehold(life,t);aleRoom(life,t)}
+ if(!f){const m=meeting45(s);if(m?.key===key)meetingWall45(m,h);
+  drawHousehold(life,t);aleRoom(life,t)}
  else if(f.out){
   for(let j=0;j<5;j++)line([60+j*70,206,64+j*70,145],2.8);
   line([61,153,340,204,64,203,346,152],2.35);

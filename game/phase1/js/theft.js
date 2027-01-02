@@ -15,10 +15,13 @@ function startTheft(v,p){
  if(!targets.length)return;
  const fraud=p&&v.gold>3&&(p.trait===4||theftRoll()<.35);
  const [site,goods,key,door]=fraud?targets.at(-1):targets[Math.floor(theftRoll()*targets.length)];
+ const visitor=p?null:takeVisitor(v,'stranger',Math.floor(theftRoll()*world.roads.length));
+ if(!p&&!visitor)return;
+ const traveler=enlisted(visitor);
  const route=footway(d,p?[p.x,p.y]:d.exit,door),end=tread(route,1).slice(0,2);
  const pit=p?doorOf(v,p):front(d,64,46),hide=footway(d,end,pit),witness=offset(d.homes[0],17,24);
  const z=v.theft={start:t,site,goods,key,route,end,hide,clues:[],loss:0,found:0,
-  uid:p?.uid,fraud:!!fraud,name:p?p.name:'나그네 '+givenName(v.i,Math.floor(theftRoll()*45)),at:t+limit(route.total/139,2.5,6)};
+  visitor,uid:p?.uid,fraud:!!fraud,name:p?p.name:traveler.name,at:t+limit(route.total/139,2.5,6)};
  if(p){cancelTask(v,p);p.rescue=fraud?'거짓 장부 작성':'훔칠 기회 엿보기';p.phase=0;p.job=9;p.path=[];p.task=''}
  z.hit=z.at+1.5;z.gone=z.hit+limit(hide.total/140,2.4,6);
  const talk=footway(d,end,witness);
@@ -34,6 +37,15 @@ function closeTheft(v,z,outcome){
   if(z.loss&&!z.found&&z.key===-1)p.coins+=z.loss;
   releaseCrew(v,p)
  }
+ if(z.visitor){
+  const guest=enlisted(z.visitor);
+  if(guest&&z.loss&&!z.found&&z.key===-1)guest.coins+=z.loss;
+  sendHome(z.visitor,villages[v.i]+'에서 돌아왔다. '+outcome)
+ }
+ for(const uid of [z.searcher,z.witness]){
+  const q=kin(v,uid);
+  if(q){noteLife(q,z.site+' 사건 · '+outcome,v.t);releaseCrew(v,q)}
+ }
  const list=v.thefts??=[];
  list.unshift({at:z.start,site:z.site,goods:z.goods,loss:z.loss,found:z.found,clues:z.clues,writ:z.writ,outcome,name:z.writ?z.name:''});
  list.length=Math.min(list.length,10);delete v.theft;
@@ -45,7 +57,7 @@ function arrestThief(v,z,spot,proof,loot){
   if(z.key===-1)v.gold+=z.found;else change(v,z.key,z.found);
   calm(v,1)
  }
- const e=bookLocal(v,v.i,'theft',z.name,z.fraud?'허위 거래 장부':z.goods+' 절도',spot,{proof,uid:z.uid});
+ const e=z.visitor?holdVisitor(v,z.visitor,z.goods+' 절도','theft',spot,{proof}):bookLocal(v,v.i,'theft',z.name,z.fraud?'허위 거래 장부':z.goods+' 절도',spot,{proof,uid:z.uid});
  const p=z.uid&&kin(v,z.uid);
  if(p){p.custody=e.id;p.rescue='구금 중';p.job=9;p.path=[];p.phase=0;p.task='';e.loss=z.loss-z.found}
  z.writ=e.id;
@@ -75,6 +87,7 @@ function theftStep(v,z,t){
   }
  }
  if(t<z.gone)return;
+ prepareSearch(v,z);
  const step=z.step||0;
  if(t<z.gone+5*(step+1))return;
  const chance=[/비|장마/.test(v.weather)?.1:.49,.32,.25][step]+Math.min(.38,.075*watch)+(activeLaw(v,'court')?.08:0);

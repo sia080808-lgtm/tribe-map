@@ -7,7 +7,7 @@ s.food=140;s.gold=90;s.t=s.festival.end;courtTurn(s);assert.equal(s.gold,88);ass
 createWorld();chosen=4;s=V(4);
 Object.assign(s.b,{market:1,book:1,fence:1,wall:1,h4:1,h5:1,h6:1,h7:1});
 s.food=150;s.order=90;s.lore=55;s.wood=s.gold=150;while(count(s)<24)person();
-for(let j=0;j<18;j++){s.t=192+j*24;cultureSeason(s);const gold=s.gold;cultureSeason(s);assert.equal(s.gold,gold)}
+for(let j=0;j<26;j++){s.t=192+j*24;cultureSeason(s);if(s.t<288)assert.equal(s.arts.school,0);if(s.t<672)assert(s.arts.school<3);const gold=s.gold;cultureSeason(s);assert.equal(s.gold,gold)}
 assert.equal(s.arts.school,3);assert(s.arts.trim);assert(s.arts.scores.every(n=>n>0));assert.equal(s.gold+s.arts.spent,150);
 s.t+=24;s.hunger=1;cultureSeason(s);assert.equal(s.arts.run,0);s.hunger=0;
 const men=s.people.filter(p=>p.sex==='남'&&able(p)&&canEnlist(s,p)&&ageOf(p)>=18);

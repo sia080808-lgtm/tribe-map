@@ -9,7 +9,7 @@ function caravanPoint(e,j,t){
 }
 function rebelArt(u,t,a){
  indoorWalk(0,0,u.face,1,t+u.j,u.walking,()=>{
-  civilian(u.i,u.j);
+  disguise50(u);
   const jab=a>=0&&a<.72?sin(Math.PI*a/.72):0;
   local(6+9*jab,-18,1,()=>{
    c.rotate(.44+jab*1.05+.09*sin(t*6+u.j));
@@ -26,20 +26,23 @@ function writ(x,y,k){
 }
 function escortArt(e,j,n,t,dir,moving,army,plead=false){
  const arm=e.arm;
- if(j===1){
+ if(!army&&!j){
   indoorWalk(0,0,dir,1,t,moving,()=>{
    if(plead)c.rotate(.19+.14*sin(t*2));
    if(e.home!=null)exileSign(arm,t);
    else if(liveRuler?.place==='parade')showRuler('parade',()=>lordFigure(arm,t,true));
    else civilian(arm,1)
   });
-  if(army)standard(arm,-dir*11,-14,.94,t,true)
- }else if(!army&&j>1&&j<n-1){
+  
+ }else if(!army&&j<=e.kin){
   indoorWalk(0,0,dir,j===3&&e.heir?.age<14?.72:.96,t+j,moving,()=>{
-   civilian(arm,j);path('M-6 -24Q-20 -31 -17 -12Q-15 -7 -7 -11Z',1.75,paper);
+   const relative=enlisted(e.family?.[j-1]);if(relative)dressResident(relative,true,false);else civilian(arm,j);path('M-6 -24Q-20 -31 -17 -12Q-15 -7 -7 -11Z',1.75,paper);
    line([-12,-23,-7,-16,6,-22],1.9);line([-15,-24,-13,-29,-9,-24],1.7)
   })
- }else fieldSoldier(arm,true,t,j,moving,false,dir>0,false,false,j===0)
+  }else {
+  const soldier=enlisted(army?e.army?.[j]:(e.parade?e.guards:e.escort)?.[j-e.kin-1]);
+  if(soldier)dutyFigure50(soldier,t,moving,dir);else fieldSoldier(arm,true,t,j,moving,false,dir>0,false,false,j===0);
+  if(army&&!j)standard(arm,-dir*11,-14,.94,t,true)}
 }
 function frontierArt(d,layer,visible){
  const t=clock()+acc,g=s.marchland,r=s.returnParade;
@@ -55,19 +58,22 @@ function frontierArt(d,layer,visible){
     const pace=(t-g.at)*.24+Math.PI*2*j/g.post;
     const [x,y,dir]=tread(g.patrol,.5-.45*cos(pace)),face=dir*(sin(pace)>0?1:-1);
     put([x,y+j*7],()=>{
-     tagFace({role:"주둔군",i:g.arm,act:"순찰 중",serial:j+1});
+     tagFace({person:enlisted(g.posts[j]),role:"주둔군",action:"border"+s.i,military:true,i:g.seat,act:"순찰 중",serial:j+1});
      if(!j)standard(g.arm,-face*12,-16,.82,t,true);
-     fieldSoldier(g.arm,false,t,j,Math.abs(sin(pace))>.08,false,face<0,false,false,true)
+     if(watchLamp(t))local(0,0,1,()=>{
+      dutyFigure50(enlisted(g.posts[j]),t,Math.abs(sin(pace))>.08,face,true)
+     });
+     else dutyFigure50(enlisted(g.posts[j]),t,Math.abs(sin(pace))>.08,face)
     })
    }
   }
  }
  if(s.rising)onMapArmy(d,s.rising,layer,visible);
  if(r&&t>=r.t&&t<r.end){
-  const e={arm:r.arm,heir:r.heir,road:r.path,start:r.t,until:r.end},n=3+(r.kin||0);
+  const e={...r,parade:true,road:r.path,start:r.t,until:r.end},n=1+(r.kin??0)+(r.guards?.length??0);
   for(let j=0;j<n;j++){
    const [x,y,dir,move]=caravanPoint(e,j,t);
-   put([x,y],()=>{tagFace({role:j?"호위대":"귀환 행렬",act:"귀환 중",serial:j+1});escortArt(e,j,n,t,dir,move,!r.kin);if(!j)standard(e.arm,-dir*12,-18,.93,t,true)})
+   put([x,y],()=>{tagFace({...roleParty(s,{e},j),act:"귀환 중",serial:j+1});escortArt(e,j,n,t,dir,move,false);if(!j)standard(e.arm,-dir*12,-18,.93,t,true)})
   }
  }
  for(const town of world.v){
@@ -82,10 +88,10 @@ function frontierArt(d,layer,visible){
    const [x,y,dir,move]=caravanPoint(e,j,t);
    put([x,y],()=>{tagFace({...roleParty(town,{e},j),serial:j+1,act:hearing?"망명 교섭 중":army?"탈환 준비 중":"피신 중"});escortArt(e,j,n,t,dir,move,army,hearing)})
   }
-  if(hearing){
+  if(hearing&&enlisted(e.reception)){
    const [x,y,dir]=caravanPoint(e,1,t);
    put([x+dir*56,y+7],()=>{
-    indoorWalk(0,0,-dir,1,t,false,()=>civilian(armsOf(chosen),1));
+    tagFace({person:enlisted(e.reception),role:"교섭 담당",act:"망명 교섭 중"});indoorWalk(0,0,-dir,1,t,false,()=>civilian(armsOf(chosen),1));
     const off=e.stage==='denied'?4:14+5*sin(t*3);
     line([-dir*4,-21,-dir*off,-17],2);writ(-dir*off,-18,.83)
    })
@@ -95,8 +101,10 @@ function frontierArt(d,layer,visible){
 function pleaAt(v){const z=conflict(v.i)?.war;return z?.b===v.i?z.appeal:null}
 function travelParty(v){
  const h=pleaAt(v),e=v.marchland?.exile;
+ if(h?.stage==="cargo"&&!enlisted(h.carrier))return;
+ if(h?.trip&&h.stage!=="march"&&h.stage!=="cargo"&&!enlisted(h.messenger))return;
  if(h?.stage==='cargo')return {trip:h.trip,cargo:h};
- if(h?.trip)return {enemy:h.enemy,trip:h.trip,arm:armsOf(h.trip.a),letter:h.stage!=='march',n:h.troops||1};
+ if(h?.trip)return {support:h,roster:h.stage==='march'?h.roster:null,enemy:h.enemy,trip:h.trip,arm:armsOf(h.trip.a),letter:h.stage!=='march',n:h.stage==='march'?h.roster.length:1};
  if(e?.trip&&['journey','returning'].includes(e.stage))return {trip:e.trip,arm:e.arm,e,n:e.stage==='journey'?1+e.kin+e.guards:e.troops}
 }
 function roadMark(trip,t,j=0){
@@ -111,13 +119,13 @@ function frontierAtlas(t){
   const g=v.marchland;
   if(g)standard(g.arm,towns[v.i][0]-47,towns[v.i][1]-22,1.33,t,true);
   const a=travelParty(v);if(!a)continue;
-  if(a.cargo){const [x,y]=roadMark(a.trip,t);tagFace(roleParty(v,a,0),x,y,50,49);courierArt(a,t);continue}
+  if(a.cargo){courierArt(a,t);continue}
   const {trip,arm,n,e}=a;
   const age=t-trip.ambush,ambush=age>=0&&age<3;
-  if(ambush){
+  if(ambush&&enlisted(a.support?.ambusher)){
    const [x,y,dir]=roadMark(trip,t);
    local(x+dir*(36+41*(1-smooth(0,.6,age))),y+6,1.15,()=>{
-    fieldSoldier(armsOf(a.enemy),true,t,3,age<.6,age>=.6,dir<0,false,false,true,age%.86);
+    tagFace({person:enlisted(a.support.ambusher),role:"매복조",act:"원군 저지 중",military:true});dutyFigure50(enlisted(a.support.ambusher),t,age<.6,-dir,false,age>=.6?age%.86:5);
     if(age>.6)wardClash({face:-dir,struck:t-age%.7},t)
    })
   }
@@ -128,7 +136,9 @@ function frontierAtlas(t){
     tagFace({...roleParty(v,a,j),serial:j+1});
     if(e)escortArt(e,j,n,t,dir,t<trip.end,e.stage==='returning');
     else{
-     fieldSoldier(arm,false,t,j,!ambush&&t<trip.end,ambush,dir<0,false,a.letter,true,ambush?(age+.5)%.9:undefined);
+     const member=roleParty(v,a,j).person;
+     if(member&&!a.letter)dutyFigure50(member,t,!ambush&&t<trip.end,dir,false,ambush?(age+.5)%.9:5);
+     else fieldSoldier(arm,false,t,j,!ambush&&t<trip.end,ambush,dir<0,false,a.letter,true,ambush?(age+.5)%.9:undefined);
      if(a.letter)writ(12*dir,-42,1.1);
      else if(!j)standard(arm,-dir*11,-12,1,t,true)
     }
@@ -138,7 +148,12 @@ function frontierAtlas(t){
 }
 function borderLine(v){
  const g=v.marchland,e=g?.exile,h=pleaAt(v),z=v.rising;
- if(z)return (z.restore?'고향 탈환전':'주민 봉기')+' · 주민 '+z.local+'명과 주둔군 '+g.post+'명이 맞붙었어요.';
+ if(z){
+  const n=role=>z.line.units.filter(u=>u.special===role&&u.hp).length;
+  if(z.sect46)return '종교 내전 · 교파군 '+n('rebel')+'명 · 영주군 '+n('loyal')+'명';
+  if(z.civil)return '내전 · 추대파 '+n('rebel')+'명 · 영주파 '+n('loyal')+'명';
+  return (z.restore?'고향 탈환전 · 탈환군 '+n('return')+'명':'주민 봉기')+' · 봉기군 '+n('rebel')+'명 · 주둔군 '+n('post')+'명'
+ }
  if(v.returnParade)return SIM.nm(leader(v.i))+' · 성으로 들어가 통치를 시작해요.';
  if(h?.joined&&conflict(v.i)?.war?.line?.units.some(u=>u.special==='relief'&&u.hp&&clock()-u.swing<2.6))
   return villages[h.host]+' 구원군이 '+villages[h.enemy]+' 공격군과 맞붙었어요.';
@@ -155,25 +170,29 @@ function borderLine(v){
   returning:e.title+' 가문이 고향 '+villages[v.i]+' 탈환에 나섰어요.'
  })[e.stage]||g.news
 }
-function trackBorder(i){
+function trackBorder(i,uid){
  stopDirector();covertWatch=null;setView(false,i,false);
- mapWatch={border:i,b:i};panWar(true);hud();render()
+ mapWatch={border:i,b:i,uid};panWar(true);hud();render()
 }
 function followBorder(shot,immediate){
  const v=V(shot.border),e=v.marchland?.exile,z=v.rising,t=clock()+acc,r=v.returnParade,h=pleaAt(v);
- const party=!z&&travelParty(v);
+ const g=v.marchland,j=g?.posts.findIndex(r=>r.uid===shot.uid)??-1;
+ const party=!z&&j<0&&travelParty(v);
+ if(shot.uid&&!z&&conflict(v.i)?.war?.line?.units.some(u=>u.uid===shot.uid&&u.hp))return watchAction(conflict(v.i).war,null,shot.uid);
  director.last=performance.now();
  let i=v.i,k=2.65,p=estates[i].gate;
  if(z){
   const units=z.line.units.filter(u=>u.hp);
   const clash=units.filter(u=>t-u.swing<2.3||t-u.struck<2.3),target=clash.length?clash:units;
   if(target.length)p=[0,1].map(j=>target.reduce((n,u)=>n+u.pt[j],0)/target.length);
-  k=clash.length?2.7:1.85
- }else if(r)p=tread(r.path,(t-r.t)/(r.end-r.t));
+  k=clash.length?2.7:1.85;
+  const u=units.find(u=>u.uid===shot.uid);if(u){p=u.pt;k=2.65}
+ }else if(j>=0)p=tread(g.patrol,.5-.45*cos((t-g.at)*.24+Math.PI*2*j/g.post));
+ else if(r)p=tread(r.path,(t-r.t)/(r.end-r.t));
  else if(v.occupation)p=occupationShot(v,t).pt;
  else if(h?.drop&&t-h.lift<6){p=h.drop;k=2.8}
  else if(h?.joined){
-  const u=conflict(i)?.war?.line?.units.find(x=>x.special==='relief'&&x.hp);
+  const u=conflict(i)?.war?.line?.units.find(x=>x.special==='relief'&&x.hp&&(!shot.uid||shot.uid===x.uid));
   if(u){p=u.pt;k=2.75}else if(conflict(i)?.war?.line){mapWatch={war:h.war,b:i};return panWar(true)}
  }else if(e?.stage==='shelter'&&t>=e.until){p=tread(v.marchland.patrol,.5)}
  else if(e?.road&&!party){
@@ -193,7 +212,7 @@ function frontierPanel(){
   const i=v.i,g=v.marchland,e=g?.exile,h=pleaAt(v)||v.lastAppeal,r=v.lastRising;
   if(!g&&!h&&!r)continue;
   out+='<h3>'+villages[i]+' · '+esc(SIM.nm(leader(i)))+'</h3>';
-  if(g||pleaAt(v)||v.returnParade)out+=wide('border'+i,'따라보기 · '+(v.rising?v.rising.restore?'탈환전':'봉기':v.returnParade?'귀환':pleaAt(v)?'구원 교섭':e?'망명 가문':'주둔군'),'dark')+note(borderLine(v));
+  if(v.rising||g||pleaAt(v)||v.returnParade)out+=wide('border'+i,'따라보기 · '+(v.rising?v.rising.civil?'내전':v.rising.restore?'탈환전':'봉기':v.returnParade?'귀환':pleaAt(v)?'구원 교섭':e?'망명 가문':'주둔군'),'dark')+note(borderLine(v));
   if(g){
    out+=row(villages[g.seat]+' 주둔군',g.post+'명 · 주민 불만 '+g.anger+'/100');
    if(g.paid!=null)out+=note((g.paid?'군량 지급':'보급 부족')+(g.backer>=0?' · '+villages[g.backer]+' 내통 세력의 선동':''));

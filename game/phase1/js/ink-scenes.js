@@ -22,21 +22,18 @@ function hayWagon(dir,distance){
   })
  })
 }
-function wellMeeting(n,t,q){
- path('M-15 -14L-14 -1Q-1 4 15 -1L16 -15Z',1.85,paper);
- path('M-16 -14Q-1 -23 16 -15Q1 -8 -16 -14Z',1.7,ink);
- path('M-13 -17L-14 -34L13 -35L13 -16M0 -34V-17M-13 -7L12 -6M-7 -11V-7M5 -6V0',1.65);
- dot(0,-34,2.6);
+function squareMeeting(n,t,q,face){
  for(let j=0;j<n;j++){
   const side=j%2?1:-1;
   local(side*(31+Math.floor(j/2)*29+18*(1-smooth(0,.48,q))),j*3,.91,()=>{
+   if(!face(j))return;
    c.scale(-side,1);c.rotate(.05+.055*sin(t*2.8+j));
    line([-4,-9,-5,0,0,0,4,-8],2);
-   civilian(chosen,j);line([6,-21,14,-18,11,-25],2)
+   dressResident(face.people[j],true,false);line([6,-21,14,-18,11,-25],2)
   })
  }
 }
-function inkAction(d,part,layer,at,fade,factor){
+function inkAction(d,part,layer,at,fade,factor,face){
  const {beat:b,q}=part,k=b.k,t=clock()+acc;
  const a=armsOf(part.from??chosen),home=armsOf(chosen);
  const [x,y]=at;
@@ -48,6 +45,7 @@ function inkAction(d,part,layer,at,fade,factor){
   for(let i=8;i<75;i+=10)line([-8,-i,7,-i-1],1.9);
   const climb=smooth(.38,1,q);
   local(0,-climb*48,.83,()=>{
+   if(!face(0,0,0,"공격군"))return;
    c.rotate(-.17);path('M-7 -28H7L9 -9L-9 -8Z',2,ink);helm(a,ink,paper);
    for(const f of [-1,1]){
     const h=f*5*sin(climb*16);
@@ -60,6 +58,7 @@ function inkAction(d,part,layer,at,fade,factor){
   const hit=(q*2)%1,push=smooth(.27,.45,hit)-smooth(.49,.88,hit);
   c.translate(15*push-6,0);
   for(const u of [-27,1])local(u,0,1,()=>{
+   if(!face(u===1?1:0,0,0,"공성 지원"))return;
    line([-6,-11,-11,0,-8,0,5,-9,8,0,11,0],2.3);
    c.rotate(.14*push);path('M-8 -27L7 -28L9 -8L-9 -7Z',2,ink);helm(a,ink,paper)
   });
@@ -68,12 +67,13 @@ function inkAction(d,part,layer,at,fade,factor){
   for(const u of [-27,1])line([u-4,-23,u,-13,u+6,-16],2.6);
   if(hit>.43&&hit<.56)path('M21 -22l4 -7M25 -17l7 -1M23 -10l5 5',2)
  });
- else if(k==='camp')draw(()=>{inkTent(-16,0,q);troop(28,2,true,false,0,t,a,'watch')});
+ else if(k==='camp')draw(()=>{inkTent(-16,0,q);if(face(0,28,2,"경비병"))local(28,2,1,()=>dutyFigure50(face.people[0],t,false,-1))});
  else if(k==='kneel')draw(()=>{
+  if(!face(0))return;
   const bend=smooth(.09,.67,q);
   line([-4,-10+6*bend,-5-10*bend,0,0,0,7,-10+6*bend,9,0,13,0],2.65);
   c.translate(0,5*bend);c.rotate(.48*bend);
-  civilian(home,1);
+  if(face.people[0])dressResident(face.people[0],true,false);else civilian(home,1);
   if(b.who==='lord')writ(11,-16,.72);
   line([6,-19,15,-17,22,-22-5*bend],2.1)
  });
@@ -85,7 +85,7 @@ function inkAction(d,part,layer,at,fade,factor){
    path('M1 0Q11 -4 21 0T38 1L32 9L37 18Q25 21 17 18T0 18Z',1.7,q<.5?ink:verm);
    device(q<.5?(a===home?chosen:a):home,14,9,.8,paper)
   });
-  troop(-15,1,false,false,0,0,home,'halt')
+  if(face(0,-15,1,"기수"))local(-15,1,1,()=>dutyFigure50(face.people[0],t,false))
  });
  else if(k==='mourn'){
   const track=sceneTrack(d,part,scenePlaces(d)),pos=track.total-Math.min(112,track.total)*(1-q);
@@ -93,14 +93,14 @@ function inkAction(d,part,layer,at,fade,factor){
   if(!layer.actors&&!sceneLevel(d.i,[u,v],factor))return true;
   onStreet(layer,"funeral",u,v,()=>local(u,v,1,()=>{
    c.globalAlpha*=fade;c.scale(f,1);
-   for(const j of [-1,1])villager({x:19*j,y:0,job:9,id:j+4,dir:1,phase:0,home:d.i,child:0});
+   for(const j of [-1,1])if(face((j+1)/2,19*j,0,"운구인"))villager({...face.people[(j+1)/2],x:19*j,y:0,job:9,outwork:null,dir:1,phase:0});
    c.translate(0,1.2*sin(t*6));
    path('M-26 -22L-21 -28L12 -29L26 -23L25 -13H-25Z',2,paper);
    path('M-25 -22H25M-4 -18H5M0 -21V-14',1.7)
   }),{left:32,right:32})
  }
- else if(k==='murmur'&&b.at==='square')draw(()=>wellMeeting(3,t,q));
- else return otherAction(k,q,t,a,home,draw);
+ else if(k==='murmur'&&b.at==='square')draw(()=>squareMeeting(3,t,q,face));
+ else return otherAction(k,q,t,a,home,draw,face);
  return true
 }
 function warningSite(k){

@@ -25,5 +25,5 @@ function frontierFixture(seed,mode){
  const g=b.marchland;
  g.anger=49;
  if(mode==='victory'){a.gold=0;a.food=0;g.anger=37}
- if(mode==='rebel'){delete g.exile;g.anger=98;g.cool=clock()+8}
+ if(mode==='rebel'){detachCourt(g.exile);delete g.exile;g.anger=98;g.cool=clock()+8}
 }

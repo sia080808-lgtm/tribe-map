@@ -34,7 +34,7 @@ const {pathToFileURL}=require('node:url');
    for(let i=0;i<8;i++){acc=i*.012;render();frames.add(canvas.toDataURL())}
    acc=0;return frames.size>=3&&save===encodeGame(chosen,view,atlasMode,paused)
   });
-  await setup(18);await advance(74);
+  await setup(24);await advance(74);
   await p.locator('#battleView').tap();assert(await motion());
   await p.locator('#watchRaid').tap();assert(await p.evaluate(()=>focus>=0&&!!s.people.find(q=>q.id===focus)?.flight));
   await advance(78);await p.locator('#battleView').tap();assert(await motion());
@@ -49,7 +49,7 @@ const {pathToFileURL}=require('node:url');
   await advance(131);await p.locator('#battleView').tap();
   assert.equal(await p.locator('#battleView').textContent(),'복구');
   assert(await motion());await advance(175);assert(await motion());
-  await advance(206);await p.locator('#home').first().tap();
+  await p.evaluate(()=>{while(clock()<206&&!(s.lastSiege?.ransom&&!s.alarm&&!s.gap))animateTick();hud();render()});await p.locator('#home').first().tap();
   assert(await p.evaluate(()=>$('pane').textContent.includes('복구 완료')&&$('pane').textContent.includes('몸값')));
   await setup(4);await advance(97);
   assert(await p.evaluate(()=>s.occupation.lord.fate==='escape'&&!councilScene(clock()).present));

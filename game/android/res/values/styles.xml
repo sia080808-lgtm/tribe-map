@@ -1,9 +1,11 @@
 <resources>
+    <color name="launch_red">#69050A</color>
+    <color name="oxblood">#710812</color>
     <color name="paper">#FCF8F0</color>
     <style name="MapTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowFullscreen">true</item>
-        <item name="android:windowBackground">@color/paper</item>
-        <item name="android:navigationBarColor">@color/paper</item>
-        <item name="android:colorAccent">#28221D</item>
+        <item name="android:windowBackground">@color/launch_red</item>
+        <item name="android:navigationBarColor">@color/launch_red</item>
+        <item name="android:colorAccent">#710812</item>
     </style>
 </resources>

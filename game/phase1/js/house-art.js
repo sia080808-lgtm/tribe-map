@@ -8,13 +8,18 @@ function homeProfile(v,key){
  const scale=size===2?.73:size===6?1.1:size===8?1.2:.94;
  const wide=i===2?1.15:i===4?.93:1;
  const pitch=[31,28,26,36,33,34,27][i]+(n*7%5)-2;
- const eave=22+[0,3,12,24][level]+(i===5?4:0);
- const cap=eave+pitch;
+ const eave=22+[-4,3,12,24][level]+(i===5?5:0);
+ const cap=eave+pitch-(level===0?7:0);
  const style=shop?'가게 딸린 집':craftStyle[i];
  return {key,i,n,band,level,wear,stone,high,loft,shop,scale,wide,pitch,eave,cap,style,money}
 }
-function homeLight(h){return [(h.i===2?4:12)*h.scale*h.wide,-(h.i===5?16:12)*h.scale]}
+function litHome49(v,key,t){
+ if(darkness(t)<.99||ruins.has(v)||v.abandoned[key]||v.damage?.[key]||v.build?.key===key)return 0;
+ const family=sleepersAt(v,key).filter(p=>indoors(v,p));
+ return !family.length?0:family.every(p=>homeAct(v,p,t)==='sleep')?1:2
+}
 function cottageOutline(h){
+ if(h.level===0)return firstHome54(h);
  const {i,n,band,level,wear,stone,high,loft,shop,cap,eave}=h;
  const k=1.98,ash='#806f59',washed='#eee6d5',slate=i===6||i===1&&loft;
  const g=-(17+n%3),y=-eave,r=-cap;
@@ -42,9 +47,13 @@ function cottageOutline(h){
  }
  if(high){
   path('M-36 -23V-48L36 -51V-27L-2 -22ZM-35 -45L-17 -23L-3 -45L14 -25L34 -47M-3 -46V-22',1.9,paper);
-  for(const u of [-22,16])local(u,-33,.84,()=>path('M-7 -10H7V1H-7ZM0 -10V1',1.65,paper))
+  for(const u of [-22,16])local(u,-33,.84,()=>{
+   path('M-7 -10H7V1H-7Z',1.65,paper);
+   if(u===16&&h.light49===2)pane49(0,-4.5,10,7);
+   line([0,-10,0,1],1.65)
+  })
  }else if(loft){
-  path('M-33 -23L-2 -22L33 -25M3 -31H13V-26H3Z',1.55);
+  path('M-33 -23L-2 -22L33 -25M3 -31H13V-26H3Z',1.55);if(h.light49===2)pane49(8,-28.5,7,3);
   line([-22,-29,-16,-29],2.2)
  }
  const top='M'+g+' '+r+'L18 '+(r-2)+'L41 '+(y-3)+'L-1 '+y+'Z';
@@ -77,13 +86,14 @@ function cottageOutline(h){
  const win=i===2?4:12;
  local(win,base-12,1,()=>{
   path('M-4 -5L4 -6V3L-4 4Z',1.6,ink);
+  if(h.light49&&!shop){const w=h.light49===1?3:6;pane49(0,-1,w,w)}
   if(level||band>0)line([0,-5,0,4],1.2,paper);
   if(band>=2&&i!==2)path('M-5 -5H-9V4H-5M6 -6H10V3H6',1.36,paper)
  });
  if(i===4&&band&&!shop)line([21,-15,28,-16,28,-9,21,-9,21,-15],1.55);
  if(shop){
   path('M-1 -13L5 -22H31L38 -14ZM1 -13V-1M35 -14V-3M2 -7L34 -8L34 -4L3 -3Z',1.65,paper);
-  for(let j=0;j<4;j++)line([7+j*7,-21,4+j*9,-14],2.1);
+  path('M3 -14Q17 -11 36 -15M26 -21L29 -18',1.3,'','#927755');
   dot(14,-9,2.25);dot(18,-10,2.13)
  }else if(band===3&&i!==2){
   path('M24 -16L28 -20L32 -16V-5H24Z',1.55,paper)
@@ -232,7 +242,7 @@ function hallWall(h){
   }
  });
  // A shuttered opening, a plank door and wall pegs give the room scale.
- for(const x of [139,255]){
+ for(const x of level===0?[139]:[139,255]){
   local(x,146,.97,()=>{
    path('M-26 -29L-16 -31V0L-26 -3ZM16 -31L26 -29L26 -3L16 0ZM-26 -23L-16 -25M16 -7L25 -9',1.35,paper);
    roomWindow(0,0,false);
@@ -245,6 +255,9 @@ function hallWall(h){
   path('M-16 -48H-4M-16 -9H-4',2.1);
   dot(10,-28,2.2)
  });
+ // Clear the shelf under a public hanging.
+ const meeting=meeting45(s);
+ if(meeting?.key===h.key&&meeting.tier)return;
  // No mid-height line across the room. Only short shelves with corbels.
  path('M171 134H226V137H171ZM175 137V147L186 137M222 137V147L211 137',1.65,paper);
  local(184,133,.93,()=>{
@@ -319,7 +332,7 @@ function cottageRoom(h,f,t){
   }
   if(shop){
    local(3,-4,1.19,saltBarrel);path('M-18 -40H25M-18 -42V0M25 -42V0M-13 -48H17V-41H-13Z',1.8,paper);
-   for(let j=0;j<3;j++)line([-10+j*10,-48,-10+j*10,-41],1.2)
+   device(i,2,-44,.31)
   }else if(i===0){for(let j=0;j<3;j++)local(-12+j*13,-4,1,()=>path('M-5 0Q-13 -19 -3 -21L-5 -29H5L2 -21Q14 -4 6 0ZM-4 -20H4',1.7,paper))}
   else if(i===1||i===6){
    path('M-19 0L-8 -32M-25 -38Q-6 -36 6 -25M7 0L16 -33',2.7);
@@ -334,7 +347,8 @@ function cottageRoom(h,f,t){
 }
 function houseDetails(v,key){
  const h=homeProfile(v,key),z=v.build,offer=houseOffer(v,key);
- let text=row(h.style,extensionsOfHome[h.level])+row('가구 재산 '+h.money.total+'닢',h.money.family.length?['빠듯함','보통','넉넉함','부유함'][h.band]:'빈집');
+ const m=meeting45(v);
+ let text=(m?.key===key?row(m.title,esc(creedName45(m.id))+'　›','f45:church'):'')+row(h.style,extensionsOfHome[h.level])+row('가구 재산 '+h.money.total+'닢',h.money.family.length?['빠듯함','보통','넉넉함','부유함'][h.band]:'빈집');
  if(z?.key===key){
   text+=row(z.change||'신축',buildingSteps[houseStep(z)]+'　›','homeWork');
   if(z.target>h.level)text+='<small>완공 후 정원　'+beds(v,key)+'명 → '+fittedBeds(key,z.target)+'명</small>'

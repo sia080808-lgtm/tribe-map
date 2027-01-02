@@ -25,6 +25,8 @@ function regulars(a){return Object.values(a.customers||{}).filter(n=>n>1).length
 function tapNeeds(v){
  const a=v.ale,stage=pubStage(v)+1,b=tapSteps[stage],missing=[];
  if(!b)return [];
+ const since=a.expanded??a.since56;
+ if(since!=null&&v.t-since<96*(stage-1))missing.push('영업 '+Math.floor((v.t-since)/8)+' / '+12*(stage-1)+'개월');
  if(a.sales<b.paid)missing.push('술값 수입 '+a.sales+'/'+b.paid+'닢');
  if(count(v)<b.heads)missing.push('주민 '+b.heads+'명');
  if(stage>=3&&!regulars(a))missing.push('단골 한 명');
@@ -84,20 +86,20 @@ function completeTapWorks(v,p){
 }
 // A visiting merchant keeps the UID and census of the exporting village.
 // One night is paid out of that shipment's proceeds on arrival at the door.
-function offerBed(r){
- const trip=r.trip,u=V(trip.a),v=V(trip.b),a=v.ale,t=v.t;
+function offerBed(r,guest=null){
+ const trip=r.trip,u=V(guest?guest.h.from:trip.a),v=V(guest?guest.to:trip.b),a=v.ale,t=v.t;
  if(!ownPub(v)||!pubUsable(v)||v.alarm||v.occupation||v.hunger||tapPolicy(v)==='shut')return;
  a.calls=(a.calls||0)+1;
  if(pubStage(v)<4||v.food<=count(v)||u.gold<1||v.build?.yard||a.project)return;
- const p=u.people.find(q=>q.id===trip.worker&&q.mission==='cart'&&q.route===r.id);
+ const p=guest?.p||u.people.find(q=>q.id===trip.worker&&q.mission==='cart'&&q.route===r.id);
  if(!p||ageOf(p,t)<18)return;
  const visitors=a.visitors??=[],slot=[0,1].find(j=>!visitors.some(g=>g.slot===j));
  if(slot==null)return;
- const d=estates[v.i],route=footway(d,d.exit,tapDoor(v));
+ const d=estates[v.i],route=footway(d,guest?.pos||d.exit,tapDoor(v));
  if(route.nodes.length<2||dist(route.nodes.at(-1),tapDoor(v))>46)return;
  const at=t+Math.max(1,route.total/81),leave=at+(dayTime(at)>32?75:35)-dayTime(at);
  u.gold--;p.mission='lodging';p.station=true;p.route=v.i;p.path=[];
- visitors.push({uid:p.uid,from:u.i,slot,start:t,route,at,leave})
+ visitors.push({uid:p.uid,from:u.i,slot,start:t,route,at,leave,extra:!!guest&&p.custom55[v.i]>=2});return true
 }
 function lodgingTick(v){
  const a=v.ale;if(!a?.visitors?.length)return;
@@ -123,6 +125,14 @@ function lodgingTick(v){
    if(a.nights%4===0){v.gold++;a.roomTax=(a.roomTax||0)+1}else keeper.coins++;
    if(v.food>0)v.food--;
    noteLife(p,villages[v.i]+'의 '+pubName(v)+'에 묵었다.',t)
+  }
+  if(t>=g.leave&&!g.end&&g.extra){
+   g.extra=false;
+   const keeper=kin(v,a.owner);
+   if(keeper&&p.coins>1&&v.food>count(v)&&fairSafe55(v)&&tapPolicy(v)!=='shut'){
+    p.coins--;keeper.coins++;a.nights++;v.food--;g.leave+=dayLength;
+    noteLife(p,pubName(v)+'에 하루 더 묵었다.',t)
+   }
   }
   if(t>=g.leave&&!g.end){
    g.back=footway(estates[v.i],tapDoor(v),estates[v.i].exit);

@@ -36,7 +36,7 @@ function shadeRoof(P,x1,y1,x2,y2,f){
  for(let i=x1-26;i<x2;i+=4.35)line([i,y2+2,i+23,y1-5],1.1+sin(i)*.3,'#695643')
  c.restore()
 }
-function house(x,y,z=1,kind='home'){local(x,y,z,()=>{
+function house(x,y,z=1,kind='home',lit=false){local(x,y,z,()=>{
  let forge=kind==='forge',barn=kind==='barn',book=kind==='book';
  c.transform(1,0,.025*sin(x),.98+.068*cos(y),0,0);
  inkshade(0,0,1.1);path('M-32 -24L-32 -3L-2 1L35 -5L35 -29L-14 -46Z',2.4,paper)
@@ -44,26 +44,28 @@ function house(x,y,z=1,kind='home'){local(x,y,z,()=>{
  path('M-39 -23L-18 -50L0 -22L-3 -22L-18 -46L-36 -23Z',1.55,ink)
  line([-3,-24,-2,0,32,-4],2.1);
  path('M-24 -2V-14Q-20 -21 -14 -14L-14 -1ZM9 -16L16 -17L16 -10L9 -9ZM23 -18L28 -19L28 -13L23 -12Z',1,ink)
+ if(lit)pane49(25.5,-15.5,3.6,4);
  if(!barn){path('M8 -43L7 -58L16 -59L16 -46M6 -58L6 -62L17 -62V-58Z',1.7,paper);line([-19,-30,-18,-26],3)}
  if(book)path('M-12 -45V-68L6 -69L7 -48ZM-17 -67L-4 -84L12 -68Z M-6 -60V-55',2,paper)
  if(forge)path('M-5 -43L-4 -71L9 -71L12 -43ZM-6 -72V-77H11V-72Z',2,paper)
  if(barn)path('M0 -21L32 -5M33 -25L1 -1',2.4)
  line([-31,-6,-25,-6],1.1);line([2,-19,34,-24],1.4);line([3,-6,8,-6],1.4)
 })}
-function keep(x,y,z=1){local(x,y,z,()=>{
+function keep(x,y,z=1,lit=false){local(x,y,z,()=>{
  inkshade(0,0,2.2);
  path('M-27 -31L-26 -101L20 -100L34 -94L33 -39Z',2.6,paper);
  shadeRoof('M-33 -97L-3 -136L38 -95L18 -91Z',-33,-138,41,-91);
  path('M-32 -97L-3 -136L6 -94Z',1.9,paper);
  line([18,-91,17,-48],2);
- for(let u of [-18,-5,8,25])line([u,-83,u,-73],3.9)
+ for(let u of [-18,-5,8,25])line([u,-83,u,-73],3.9);
+ if(lit)pane49(-5,-78,3,9);
  path('M-63 -43L-35 -45L-34 -58L-23 -57L-22 -48H-11V-59H2V-49H12V-59L24 -58V-49H34L35 -58H45V-47L63 -49L63 -5L-2 1L-65 -5Z',2.6,paper)
  line([-47,-38,-8,-35,35,-37,46,-40],1.4)
  for(let v of [-1,1])local(v*57,-2,1,()=>{
  path('M-21 0L-17 -53L-20 -57L-20 -73L-12 -74L-12 -66H-4V-74L4 -73V-66L12 -67V-74H20L20 -59L17 -54L21 0Q0 6 -21 0Z',2.5,paper);
  path('M-18 -58Q0 -54 18 -58M-16 -52Q0 -49 17 -52M-20 -5Q0 -1 19 -5',1.5)
  for(let i=0;i<8;i++)line([9,-44+i*5,16,-49+i*5],1.35);
- line([-3,-41,-3,-31],4);line([-15,-19,-9,-19,-9,-15,-5,-15],1.15)
+ line([-3,-41,-3,-31],4);if(lit)pane49(-3,-36,3,8);line([-15,-19,-9,-19,-9,-15,-5,-15],1.15)
  });
  path('M-14 0L-13 -17Q-12 -26 0 -31Q12 -25 12 -18L12 0Z',1.8,ink);
  path('M-19 0V-19Q-17 -29 0 -36Q16 -30 18 -19V0M-33 -25H-27V-20H-23M27 -9H35M26 -27V-20',2)

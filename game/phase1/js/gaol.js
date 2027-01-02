@@ -15,7 +15,7 @@ function gaolRecord(v,c,at,options={}){
  // Allow arrival, descent and a full hearing before the verdict.
  if(path)c.due=Math.max(c.due,Math.ceil((inside+7.5)/8));
  const e={id,a:c.a,name:c.name,crime:c.crime,kind:c.kind,at:t,start,inside,path,due:c.due,
-  uid:options.uid,independent:options.independent,proof:options.proof,source:c.source,
+  uid:options.uid,agentUid:c.agentUid,independent:options.independent,proof:options.proof,source:c.source,
   ruler:leader(v.i).house,slot:0};
  while(g.list.some(x=>x.exit==null&&x.slot===e.slot))e.slot++;
  g.list.push(e);return e
@@ -57,7 +57,7 @@ function gaolVerdict(v,e,proved,overrule){
  }
  if(theft)theft.outcome=e.outcome;
  gaolEntry(v,e,'판결',e.outcome);
- const p=local&&kin(v,e.uid);
+ const p=local?kin(v,e.uid):e.agentUid&&kin(V(e.a),e.agentUid);
  if(p)noteLife(p,e.outcome,t)
 }
 // Captured saboteurs already caused the incident's diplomatic effects. Do
@@ -78,7 +78,7 @@ function detainBrawler(v){
  noteLife(p,'다툼이 커져 경비대에 연행됐다.',v.t)
 }
 function departGaol(v,e,t){
- const d=estates[v.i],local=e.uid!=null,p=local&&kin(v,e.uid);
+ const d=estates[v.i],local=e.uid!=null,p=local&&!e.transfer&&kin(v,e.uid);
  e.exit=t;
  e.back=footway(d,gaolDoor(v),p?doorOf(v,p):d.exit);
  e.end=t+limit(e.back.total/96,1.6,13);
@@ -92,11 +92,31 @@ function gaolTick(v){
  const g=v.gaol;if(!g?.list.length)return;
  const blocked=sealed(v)||!!v.occupation||!!v.rising||ruins.has(v);
  for(const e of g.list){
+  if(!e.done)escortDuty(v,e,now);
   const p=e.uid!=null&&kin(v,e.uid);
+  if(e.done)continue;
   if(e.exit!=null){
    if(now>=e.end){
     if(p&&p.custody===e.id){
-     delete p.custody;setFoot(p,tread(e.back,1));releaseCrew(v,p)
+     delete p.custody;
+     if(e.transfer){
+      delete p.rescue;noteLife(p,'순회 재판관에게 인계됐다.',now);leaveResident(v,p,'재판관 인계')
+     }else{
+      setFoot(p,tread(e.back,1));releaseCrew(v,p);
+      if(e.exile47){
+       const file=book47(v).files.find(x=>x.id===e.exile47);
+       const msg=banish42(v,p).replace(/^ · /,'')||'추방 감형 · 영지에 남았다.';
+       if(file){file.result=msg;report47(v,file,msg,'판결')}
+      }
+     }
+    }
+    if(e.agentUid){
+     const home=V(e.a),q=kin(home,e.agentUid);
+     if(e.transfer&&q?.mission==='prisoner'){
+      q.mission='';q.station=false;
+      noteLife(q,'순회 재판관에게 인계됐다.',now);
+      leaveResident(home,q,'재판관 인계')
+     }else returnResident(home,e.agentUid,'prisoner',villages[v.i]+'에서 풀려나 고향에 돌아왔다.')
     }
     e.done=true
    }
@@ -117,8 +137,9 @@ function gaolTick(v){
    e.reviewed=true;
    q.cases=q.cases.filter(c=>c.writ!==e.id);
    if(e.judged==null)gaolVerdict(v,e,false,'새 통치자의 재심 · 석방');
-   else {e.release=now+2;e.transfer=false;e.outcome='통치자 교체 · 사면';gaolEntry(v,e,'사면',e.outcome)}
+   else {delete e.exile47;e.release=now+2;e.transfer=false;e.outcome='통치자 교체 · 사면';gaolEntry(v,e,'사면',e.outcome)}
   }
+  if(e.charge&&e.judged==null&&current47(v)?.id!==e.charge)gaolVerdict(v,e,false,'심리 취소 · 석방');
   if(e.independent&&e.judged==null&&e.due<=st.t){
    gaolVerdict(v,e,!!e.proof||e.kind!=='theft'&&activeLaw(v,'court'))
   }

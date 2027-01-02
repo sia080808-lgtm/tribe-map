@@ -30,20 +30,20 @@ function courierArt(a,t){
      for(let j=0;j<3;j++){c.rotate(Math.PI/3);line([-7,0,7,0],1.55)}
     })
    });
-   indoorWalk(-55,3,.99,.9,t,true,()=>{civilian(h.host,1);line([4,-20,16,-10],2)})
+   tagFace(roleParty(V(h.home),a,0),-55,3);indoorWalk(-55,3,.99,.9,t,true,()=>{civilian(h.host,1);line([4,-20,16,-10],2)})
   }else{
    inkBeast(0,0,1,1,t,true,true,true);
    local(1,-20-2*sin(t*13),.95,()=>{
-    civilian(h.host,0);path('M-8 -24Q-13 -41 1 -39L11 -29L1 -31L-4 -21Z',1.8,ink);
+    tagFace(roleParty(V(h.home),a,0));civilian(h.host,0);path('M-8 -24Q-13 -41 1 -39L11 -29L1 -31L-4 -21Z',1.8,ink);
     line([4,-19,19,-14,36,-23],2);line([-2,-10,9,-4,5,8,11,8],2.5);
     contraband(-17,-1,'gold',.73)
    })
   }
  });
- if(h.exposed){
+ if(h.exposed&&enlisted(h.observer)){
   const gap=65-14*smooth(0,.8,t-h.inspect);
   local(x-dir*gap,y-51,.95,()=>{
-   indoorWalk(0,0,dir,1,t,false,()=>{civilian(h.enemy,1);line([1,-18,11,-30,6,-30],2.3)});
+   tagFace({person:enlisted(h.observer),role:"길목 경비",act:"보급대 감시 중"});indoorWalk(0,0,dir,1,t,false,()=>{civilian(h.enemy,1);line([1,-18,11,-30,6,-30],2.3)});
    for(let j=-1;j<=1;j++)line([j*6,-43,j*12,-52+Math.abs(j)*4],2.2,verm)
   })
  }
@@ -68,11 +68,13 @@ function hoistArt(d,layer,visible,t){
    dot(0,0,5.5);dot(0,0,3.6,paper);c.rotate(lift*13);
    line([-4,0,4,0],1.4);line([0,-4,0,4],1.4)
   });
-  indoorWalk(-37,-height,1,.94,t,false,()=>{
+  if(enlisted(h.handler))indoorWalk(-37,-height,1,.94,t,false,()=>{
+   tagFace({person:enlisted(h.handler),role:"보급대",act:"보급품 인계 중"});
    c.rotate(.07+pull*.1);civilian(h.home,1);line([1,-21,12,-26+pull*5,4,-16],2.2)
   });
   const px=50+approach*66+retreat*88;
-  indoorWalk(px,9,age>4.2?1:-1,.98,t,!!(approach||retreat),()=>{
+  if(enlisted(h.carrier))indoorWalk(px,9,age>4.2?1:-1,.98,t,!!(approach||retreat),()=>{
+   tagFace({person:enlisted(h.carrier),role:"보급대",act:"보급품 인계 중"});
    civilian(h.host,1);
    if(age<1.5)line([0,-19,15,-14,22,-16],2.4)
   });

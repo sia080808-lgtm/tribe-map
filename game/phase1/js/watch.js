@@ -60,7 +60,7 @@ function sleeping(p){
 function doorOf(v,p){
  const d=estates[v.i],k=staying(v,p);
  if(refugeKey(k))return tentSite(v,k);
- const base=k==='hall'?d.hall:d.sites[k];
+ const base=k==='hall'?d.hall:d.sites[k]||d.square;
  return offset(base,v.i===3?-22:-16,16)
 }
 function wakeAt(p){
@@ -80,6 +80,7 @@ function nightShift(p){
   walkTo(p,front(d,-23-(p.id%2)*14,(p.round%2?1:-1)*20));
   return true
  }
+ if(drawForHome(s,p))return true;
  p.job=15;p.phase=0;p.task='';
  walkTo(p,doorOf(s,p));return true
 }

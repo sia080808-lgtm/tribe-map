@@ -148,13 +148,13 @@ function emergencyFigure(p,t,act,q=0,face=p.dir){
    local(15,hy,1,()=>{c.rotate(-.48+swing*2.12);line([0,4,0,-15],2.4);path('M-7 -19H6V-13H-7Z',1.85,ink)});
    if(q>.44&&q<.61)path('M33 -13l7 -4M32 -7l8 2M29 -18l1 -6',1.9)
   }else{
-   const X=13+lift*6,Y=-12-17*lift+dip*6+step*2;
+   const X=13+lift*6+dip*5,Y=-18-13*lift-dip*11+step*1.3;
    line([-6,-21,-12,-15,4,-13,X,Y,6,-21],2);
    local(X,Y,1,()=>{
-    c.rotate(lift*2.13-step*.17);
+    c.rotate(lift*2.13-step*.17-dip*.36);
     path('M-7 7Q0 -7 7 7M-8 6H8L6 17H-6Z',1.95,paper);
     line([-5,13,5,13],1.4);
-    if(act==='carry'||act==='pour'&&q<.4||act==='dip'&&q>.45)line([-6,7,6,7],2.5)
+    if(act==='carry'||act==='pour'&&q<.4||act==='dip'&&q>.45)line([-6,7,6,7],2.5,'#5d8488')
    })
   }
  })
@@ -267,20 +267,20 @@ function publicScene(v,t){
 function incidentArt(d,layer,visible){
  const z=s.incident,t=clock()+acc,damage=Object.values(s.damage||{});
  graze(d,layer,visible,t);
- if(damage.some(f=>!f.out)&&visible(...d.square,45,65))layer(d.square[1],()=>local(...d.square,1,()=>wellMeeting(0,t,0)));
+ waterArt(d,layer,visible,t);
  for(const f of damage)builderStage(f,layer,visible,t);
  if(!z||z.kind==='kitchen')return;
  const [x,y,dir]=raiderAt(z,t);
- onStreet(layer,z,x,y,()=>covertActor(z,t));
+ if(z.actor)onStreet(layer,z,x,y,()=>covertActor(z,t));
  const guard=kin(s,z.guard),friend=kin(s,z.friend);
  if(guard)onStreet(layer,guard,guard.x,guard.y,()=>local(guard.x,guard.y,1.1,()=>{
-  c.scale(guard.dir||1,1);troop(0,0,false,false,0,t*14,armsOf(chosen),z.booked?'halt':'run');
+  c.scale(guard.dir||1,1);dutyFigure50(guard,t,!z.booked);
   if(z.booked)line([4,-21,(x-guard.x)*guard.dir/1.1,y-guard.y-14],2.6)
  }));
  if(friend)onStreet(layer,friend,friend.x,friend.y,()=>local(friend.x,friend.y,1,()=>{
   c.scale(-1,1);
-  if(z.kind==='gate')troop(0,0,false,false,0,0,armsOf(chosen),'halt');
-  else {civilian(chosen,friend.id);line([-4,-9,-5,0,3,-8,6,0],2.25)}
+  if(z.kind==='gate')dutyFigure50(friend,t,false);
+  else {dressResident(friend,true,false);line([-4,-9,-5,0,3,-8,6,0],2.25)}
   const give=smooth(z.contact,z.hit,t);line([5,-22,9+give*6,-18,14+give*4,-19],2.2);
   if(z.kind==='rumor')path('M11 -36l6 -3M13 -31l6 1',1.7);
   if(z.link&&t>=z.contact){
@@ -292,7 +292,7 @@ function incidentArt(d,layer,visible){
   const seek=t<z.hit?z.wagon:z.delivery;
   const f=t<z.hit?smooth(z.start,z.contact,t):smooth(z.hit+.65,z.hit+z.run+1.2,t);
   const [u,v,side]=tread(seek,f);
-  onStreet(layer,seek,u,v,()=>{drawCart({x:u,y:v,dir:side,s:f*seek.total});if(z.struck&&!z.booked)line([u-10,v-17,u+4,v-9],3)},{left:35,right:35,half:15})
+  if(world.roads[z.road]?.trip)onStreet(layer,seek,u,v,()=>{markTransit(world.roads[z.road],{x:u,y:v});drawCart({x:u,y:v,dir:side,s:f*seek.total});if(z.struck&&!z.booked)line([u-10,v-17,u+4,v-9],3)},{left:35,right:35,half:15})
  }
  if(z.kind==='cattle'&&z.struck){
   for(let j=0;j<z.cows+z.horses;j++){
@@ -350,11 +350,12 @@ function handover(q,seal=false){
  if(seal)local(x,y,1,()=>{path('M-9 -6H9V6H-9ZM-8 -5L0 1L8 -5',1.6,paper);dot(0,1,1.8,verm)});
  else coinBag(x,y)
 }
-function smallCourt(k,q,t,arm){
+function smallCourt(k,q,t,arm,face){
  const writing=['trial','oath','parley','measure'].includes(k);
  for(const side of [-1,1])local(side*25,0,1,()=>{
+  if(!face((side+1)/2))return;
   c.scale(-side,1);c.rotate(.05*sin(t*4+side));
-  {line([-4,-10,-6,0,3,-8,5,0],2.2);civilian(chosen,side+2)}
+  {line([-4,-10,-6,0,3,-8,5,0],2.2);dressResident(face.people[(side+1)/2],true,false)}
   if(k==='feast'){
    const h=(1-cos(q*8+side))*.5;
    line([6,-18,13,-13,14-h*6,-17-9*h],2.2);
@@ -366,29 +367,30 @@ function smallCourt(k,q,t,arm){
  });
  if(writing||['give','bribe','loot'].includes(k))handover(q,writing)
 }
-function otherAction(k,q,t,a,home,draw){
+function otherAction(k,q,t,a,home,draw,face){
  if(['parley','oath','give','bribe','trial','measure','loot','crown','feast','quarrel','murmur','preach'].includes(k))
-  draw(()=>smallCourt(k,q,t,home));
+  draw(()=>smallCourt(k,q,t,home,face));
  else if(['build','fell','dig','plough'].includes(k))draw(()=>{
   const job=({build:4,fell:1,dig:2,plough:0})[k];
-  for(const side of [-1,1])villager({x:side*33,y:0,phase:1,job,id:side+2,dir:-side,home:chosen,child:0});
+  for(const side of [-1,1])if(face((side+1)/2,side*33))villager({...face.people[(side+1)/2],x:side*33,y:0,phase:1,job,outwork:null,dir:-side});
   if(k==='build')for(let j=0;j<q*5;j++)line([-14,-4-j*6,14,-5-j*6],3.1)
  });
  else if(['muster','gather','cheer','yield','alarm'].includes(k))draw(()=>{
   for(let j=-1;j<=1;j++){
    const gap=32+(1-smooth(0,.7,q))*44;
    local(j*gap,j===0?4:0,1,()=>{
+    if(!face(j+1))return;
     c.scale(j===1?-1:1,1);
-    if(k==='muster'){troop(0,0,false,false,j+1,q<.7?t*10:0,home,q<.7?'march':'watch');return}
+    if(k==='muster'){dutyFigure50(face.people[j+1],t,q<.7);return}
     line([-4,-8,-5+sin(t*10)*2,0,4,-9,5,0],2.25);
-    c.rotate(k==='yield'?smooth(.24,.68,q)*.5:.03*sin(t*5+j));civilian(chosen,j+1);
+    c.rotate(k==='yield'?smooth(.24,.68,q)*.5:.03*sin(t*5+j));dressResident(face.people[j+1],true,false);
     for(const n of [-1,1])line([n*6,-21,n*13,-20,n*18,k==='yield'?-14:-33+sin(t*8+j)*6],2.2)
    })
   }
  });
  else if(['shut','gateopen'].includes(k))draw(()=>{
   const raise=(k==='shut'?1-smooth(.14,.79,q):smooth(.14,.79,q))*53;
-  for(const j of [-1,1]){line([j*36,0,j*36,-69],3.3);troop(j*49,0,j===1,false,1,t,home,'watch')}
+  for(const j of [-1,1]){line([j*36,0,j*36,-69],3.3);if(face((j+1)/2,j*49,0,"경비병"))local(j*49,0,1,()=>dutyFigure50(face.people[(j+1)/2],t,false,-j))}
   local(0,-raise,1,()=>{
    for(let i=-3;i<=3;i++)line([10*i,-51,10*i,-4,10*i+1,-1],2.45);
    for(const y of [-12,-38])line([-34,y,34,y],3)
@@ -404,12 +406,13 @@ function otherAction(k,q,t,a,home,draw){
  });
  else if(['scout','hide','ambush','patrol','charge','split','seize','sally','starve'].includes(k))draw(()=>{
   const strike=['ambush','charge','sally'].includes(k),u=smooth(.21,.79,q);
-  if(k==='seize')inkAgent({id:0,kind:'strike'},0,7,1,1,false);
+  if(k==='seize'&&face(2,0,7,'용의자'))inkAgent({id:0,kind:'strike'},0,7,1,1,false);
   for(const side of [-1,1]){
    const x=side*(23+(1-u)*(strike?117:49)+(k==='split'?u*110:0));
    local(x,2,1,()=>{
+    if(!face((side+1)/2,0,0,'병사'))return;
     if(k==='hide'||k==='ambush')c.scale(1,.64+u*.36);
-    troop(0,0,side===1,strike&&u>.82,0,t*12,side===1?a:home,u<.87?'run':'watch');
+    dutyFigure50(face.people[(side+1)/2],t,u<.87,-side,false,strike&&u>.82?t%.86:5);
     if(k==='seize'&&q>.65)line([0,-21,-side*20,-14],2.35)
    })
   }
@@ -418,7 +421,7 @@ function otherAction(k,q,t,a,home,draw){
  else if(['drive','graze'].includes(k))draw(()=>{
   for(const j of [-1,1])inkBeast(j*37+q*66-33,0,.87,1,t+j,false,k==='drive',true,k==='graze'?.87:0)
  });
- else if(k==='sick')draw(()=>{restingBed(0,0,1,t,true);local(39,0,.91,()=>{c.rotate(-.18+.18*sin(4*t));civilian(chosen,1);line([-6,-21,-13,-15,-24,-19+sin(t*5)*4],2.1)})});
+ else if(k==='sick')draw(()=>{restingBed(0,0,1,t,face(0,0,0,'환자'));local(39,0,.91,()=>{if(!face(1,0,0,'간병인'))return;c.rotate(-.18+.18*sin(4*t));dressResident(face.people[1],true,false);line([-6,-21,-13,-15,-24,-19+sin(t*5)*4],2.1)})});
  else if(k==='launch')draw(()=>{ship(72*q-36,2*sin(q*7),.67);for(let i=0;i<3;i++)line([-43-i*7+q*35,i*4,-17+q*38,i*4],1.4)});
  else return false;
  return true
@@ -427,13 +430,16 @@ function spyGesture(z,x,y,t){
  const q=smooth(z.end-2.7,z.end,t);
  local(x,y,1,()=>{
   if(z.kind==='fund'){
-   local(51,0,1,()=>{c.scale(-1,1);civilian(chosen,z.party);line([-5,-10,-4,0,3,-10,5,0],2.1)});
+   if(enlisted(z.counterpart))local(51,0,1,()=>{tagFace({person:enlisted(z.counterpart),role:"연락책",act:"밀서 인수 중"});c.scale(-1,1);dressResident(enlisted(z.counterpart),true,false);line([-5,-10,-4,0,3,-10,5,0],2.1)});
    local(25,0,1,()=>handover(q,true))
   }else if(z.kind==='scout'){
    line([4,-23,13,-27,8,-32],2);
    local(14,-15,1,()=>{path('M-5 -5L10 -7L14 4L-1 6Z',1.55,paper);line([2,-1,7+sin(t*9)*3,-10],1.7)})
   }else{
-   troop(48-12*q,0,true,q>.42,1,t*10,armsOf(chosen),'watch');
+   if(enlisted(z.counterpart)){
+    tagFace({person:enlisted(z.counterpart),role:"경비병",act:"잠입자 저지 중"},48-12*q,0);
+    local(48-12*q,0,1,()=>dutyFigure50(enlisted(z.counterpart),t,false,-1,false,q>.42?t%.86:5))
+   }
    local(9,-19,1,()=>{c.rotate(q*1.9-.4);path('M-2 3L0 -21L3 0ZM-4 0H6',2,paper)})
   }
  })

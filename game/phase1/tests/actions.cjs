@@ -34,7 +34,9 @@ const {pathToFileURL}=require('node:url');
    const history=encodeGame(3,0,0);
    for(const k of 'measure alarm ambush build bribe charge cheer crown dig drive feast fell gateopen gather give graze hide launch loot muster oath parley patrol plough preach quarrel sally scout seize shut sick split starve trial volley yield'.split(' ')){
     const output=[];
-    inkAction(estate(),{beat:{k,at:'square'},q:.66,from:1},(y,f)=>output.push(f),estate().square,1,1);
+    const part={beat:{k,at:'square'},q:.66,from:1},layer=(y,f)=>output.push(f);
+    const face=sceneRoster(part,layer);
+    inkAction(estate(),part,layer,estate().square,1,1,face);
     if(!output.length)throw Error(k);
     output.forEach(f=>f())
    }

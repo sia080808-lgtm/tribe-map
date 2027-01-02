@@ -30,8 +30,12 @@ function innFacade(v,t,small=false){
  local(0,top,1,()=>{
   path('M26 -11V-27H33V-8M24 -28H35V-25H24Z',1.8,paper);
   path('M-44 2L-23 -26L20 -27L42 -3L0 1L-23 -26L-4 1Z',1.95,paper);
-  for(let j=0;j<8;j++)line([-17+5*j,-24,2+5*j,-3],1.12,'#927d60');
+  path('M-23 -26L20 -27L42 -3L0 1Z',1.85,tint54(v.i,upper?3:2));
+  for(let j=0;j<8;j++)line([-17+5*j,-24,2+5*j,-3],1.12,paper);
   path('M-37 0L-24 -24L-6 0M-23 -22V-2M-34 -4H-9',1.7);
+  if(v.i===3)line([-29,-32,-17,-19],2.5);
+  if(v.i===1||v.i===6)path('M-34 -5h11v-6h5v-6',1.9);
+  if(v.i===5)line([-2,5,41,1],2.3);
   if(upper){
    path('M-38 18L36 15M-7 0V17M14 -1V16M-37 1L-26 18L-14 1M16 0L33 14M15 14L34 -1',1.6);
    path('M-4 3H10V13H-4ZM3 3V13M-4 8H10',1.55,paper)
@@ -85,6 +89,7 @@ function tapLife(t){
 function tapInterior(f,t){
  const rooms=pubStage(s)===4;
  path('M10 208H431M27 207V70L103 18H336L412 70V208ZM10 74L102 14H338L430 74ZM28 73H414M105 17L196 73L330 17M223 19V73',2.15,paper);
+ roomAccent54(chosen,rooms?3:2);
  for(let x=120;x<=310;x+=19)line([x,21,x+12,31],1.1,'#ad9779');
  for(const x of [34,406])line([x,74,x,207],2.1);
  line([36,75,71,105],2);line([405,75,370,105],2);
@@ -97,7 +102,7 @@ function tapInterior(f,t){
   for(const [j,x] of [165,337].entries()){
    const g=f.visitors.find(h=>h.slot===j),now=g?.pause||t;
    const arrival=g?smooth(g.at,g.at+1.9,now):0,departure=g?smooth(g.leave-1.9,g.leave,now):0;
-   restingBed(x,132,1.25,t,!!g&&arrival===1&&departure===0);
+   restingBed(x,132,1.25,t,!!g&&arrival===1&&departure===0&&kin(V(g.from),g.uid));
    if(g&&(arrival<1||departure>0)){
     const p=kin(V(g.from),g.uid),q=arrival-departure;
     if(p){

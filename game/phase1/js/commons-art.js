@@ -16,7 +16,8 @@ function civilMotion(p,k,t,moving,load=false){
    path('M-8 -22Q-13 -13 1 -7Q19 -1 19 -14L12 -24L15 -29L6 -28L7 -23Z',1.9,paper);
    path('M5 -23L13 -24M-5 -18L5 -10L14 -13M14 -9L16 -13',2)
   }else if(k==='patrol'){
-   line([4,-17,13,-14,14,-19,14,-35],2);smallFlame(14,-34,.42,t)
+   line([4,-17,12,-15,16,-21],2);
+   if(watchLamp(t))handLantern(16,-21,t,moving?sin(t*10):0);else line([16,-5,16,-35],2)
   }else if(moving){
    line([4,-19,9,-14,10+beat*6,-10,-1,-15],1.8)
   }else if(k==='wood'||k==='works'||k==='field'){
@@ -48,7 +49,7 @@ function civilMotion(p,k,t,moving,load=false){
  })
 }
 function commonsArt(layer,t){
- tapSiteArt(layer,t);
+ tapSiteArt(layer,t);fairStreet55(layer,t);
  for(const p of s.people){
   const a=p.errand;if(!a||atAlehouse(p,t))continue;
   if(a.guideFor&&kin(s,a.guideFor)?.errand?.guide===p.uid)continue;
@@ -62,7 +63,9 @@ function commonsArt(layer,t){
   if(a.back&&a.cups>=2){
    onStreet(layer,p,q.x,q.y,()=>tipsyWalk(q,a,t),{left:a.guide&&q.dir>0?34:17,right:a.guide&&q.dir<0?34:17});continue
   }
-  onStreet(layer,p,q.x,q.y,()=>civilMotion(q,a.kind,t,t<a.at,a.back&&['dock','alms'].includes(a.kind)),{left:q.dir<0?26:12,right:q.dir>0?26:12})
+  const load=a.back&&['dock','alms'].includes(a.kind);
+  const pedestrian=!load&&a.kind!=='patrol'&&!a.guide&&civilian562(q);
+  onStreet(layer,p,q.x,q.y,()=>civilMotion(q,a.kind,t,t<a.at,load),{pedestrian,striding:pedestrian&&t<a.at,left:q.dir<0?26:12,right:q.dir>0?26:12})
  }
 }
 function dutyMotion(p,t){
@@ -127,7 +130,7 @@ function tipsyWalk(p,a,t){
   c.scale(dir,1);
   const sway=sin(phase*.5)*(guide?.1:a.cups>=3?.3:.145)*(1-sit);
   if(guide)indoorWalk(-19,-1,1,1,t,true,()=>{
-   dressResident(guide,true);line([-6,-17,3,-21,20,-16,25,-18],2.35)
+   tagFace({person:guide,role:'동행인',act:'귀가 돕는 중'});dressResident(guide,true);line([-6,-17,3,-21,20,-16,25,-18],2.35)
   });
   for(const sign of [-1,1]){
    const step=sign*sin(phase)*(1-sit),x=sign*5+step*5+sit*11,y=-3*Math.max(0,step);

@@ -1,12 +1,17 @@
 // Only actual participants can earn deeds. Rank of birth and reputation stay separate.
-function commend(v,p,k,other){
+function commend(v,p,k,other,place=v.i){
  if(!p)return;
+ if(k==='wins'||k==='works'||k==='care')trainCraft(p,k==='wins'?7:k==='works'?9:8,5,v.t);
  const a=p.deeds??={arms:0,wins:0,care:0,works:0};
- a[k]++;
+ a[k]=(a[k]||0)+1;
+ if(a[k]===1&&['orders','arms','wins'].includes(k)){
+  const first=a.first??={};
+  first[k]={at:v.t,place}
+ }
  if(other&&other!==p)a.witness=other.uid;
- if(k!=='wins')p.renown=Math.min(40,p.renown+(k==='works'?1:3));
- if(!a.hero&&p.renown>=12&&a.arms+a.wins+a.care+a.works>=4){
-  a.hero=v.t;noteLife(p,'이웃들이 마을의 영웅이라 부르기 시작했다.',v.t);
+ if(k!=='wins')p.renown=Math.min(40,p.renown+(k==='works'?1:k==='orders'?2:3));
+ if(a.hero==null&&p.renown>=12&&a.arms+a.wins+a.care+a.works+(a.orders||0)>=4){
+  a.hero=v.t;a.heroHome=v.i;noteLife(p,'이웃들이 마을의 영웅이라 부르기 시작했다.',v.t);
   atVillage(v.i,()=>add(p.name+' · 마을의 영웅으로 이름을 알렸다.','명예'))
  }
 }
@@ -26,7 +31,7 @@ function honourSeason(v){
   return
  }
  const ready=p=>able(p)&&!p.flight&&!p.custody&&ageOf(p,v.t)>=18&&canEnlist(v,p);
- const list=v.people.filter(ready).sort((p,q)=>q.renown-p.renown);
+ const list=v.people.filter(ready).sort((p,q)=>q.renown-p.renown||aptitude(q,7,v.t)-aptitude(p,7,v.t));
  const leaders=list.filter(p=>p.deeds?.knight&&p.deeds.hero);
  const teams=[],taken=new Set();
  if(rank>=3)for(const captain of leaders){

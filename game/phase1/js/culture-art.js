@@ -25,9 +25,11 @@ function culturePlate(e,t){
  const figure=(x,y,z,i,dir,act)=>local(x,y,z,()=>{
   const lead=k===2?x===199:k===0||k===4?x===90:true;
   const j=lead?0:++pupil;
-  tagFace({person:e?.uids&&kin(s,e.uids[j]),name:lead?e?.artist:e?.people[j-1],role:lead?'활동 담당자':'참가자',act:pursuits[k]+' · 활동 기록'});
+  const uid=e?.uids?.[j],person=uid&&world.v.map(v=>kin(v,uid)).find(Boolean);
+  if(!uid||!person&&!world.v.some(v=>v.past?.some(q=>q.uid===uid)))return;
+  tagFace({person,pastUid:uid,name:lead?e?.artist:e?.people[j-1],role:lead?'활동 담당자':'참가자',act:pursuits[k]+' · 활동 기록'});
   c.scale(dir,1);line([-4,-10,-5,0,-2,0],2);line([4,-10,6,0,9,0],2);
-  c.rotate(.026*sin(t*2+i));civilian(chosen,i);act()
+  c.rotate(.026*sin(t*2+i));if(person)dressResident(person,true,false);else civilian(chosen,i);act()
  });
  if(k===3){
   line([13,192,426,192],2.3);

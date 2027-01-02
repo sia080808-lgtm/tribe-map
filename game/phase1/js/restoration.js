@@ -15,13 +15,18 @@ function prepareProvince(z,old){
  const v=V(z.b),l=leader(z.b),p=st.prov[z.b];
  if(l.house===old.house||ruins.has(v))return;
  const prior=v.marchland?.exile;
+ if(v.marchland)dismissAll(v.marchland.posts);
+ const keep=old.seat!==v.i||st.lords.some(x=>x.alive&&x.house===old.house&&x.seat!==v.i);
+ if(!keep||prior?.house===l.house)detachCourt(prior);
+ endParade(v);
  const occupier=SIM.top(st,l),home=z.b,t=clock();
  const g=v.marchland={home,war:z.id,house:l.house,arm:nameOfRuler(occupier),seat:occupier.seat,
   at:t,post:2+Number(!!working(v,'tower'))+Number(v.council.guards>=2),anger:25,next:t+16,cool:t+43,round:0};
+ setGarrison(g,g.post);
  g.patrol=footway(estates[home],front(estates[home],-42),estates[home].square);
  borderNote(v,'주둔',villages[g.seat]+' 깃발을 세우고 '+g.post+'명을 배치했다.',z.a);
  // A landholder who still has another seat goes there, not into exile.
- if(old.seat!==home||st.lords.some(x=>x.alive&&x.house===old.house&&x.seat!==home)){
+ if(keep){
   if(prior&&prior.house!==l.house){g.exile=prior;prior.enemy=z.a}
   return
  }
@@ -30,9 +35,10 @@ function prepareProvince(z,old){
  st.exiles=st.exiles.filter(x=>x.home!==home||x.house!==old.house);
  const e=g.exile={...old,home,enemy:z.a,stage:'wait',at:t,tries:[],index:0,here:home,ready:t+1,
   guards:2,kin:old.heir?2:1};
+ enrolCourt(v,e);
  e.friends=e.friends.filter(x=>x.ally||x.liking>=0);
  if(v.occupation?.lord?.fate==='escape')e.hide=v.occupation.lord.route.nodes.at(-1);
- borderNote(v,'망명',old.title+' 일가가 호위병 두 명과 피신할 곳을 찾는다.');
+ borderNote(v,'망명',old.title+' 일가가 피신할 곳을 찾는다. 호위병 '+e.guards+'명');
  tally('exiles')
 }
 function legalHost(g,e,i){
@@ -61,6 +67,7 @@ function seekCourt(v,t){
  borderNote(v,'망명','피난처를 얻지 못해 변방에서 지지자를 모은다.')
 }
 function courtVerdict(v,e,t){
+ sendHome(e.reception);delete e.reception;
  const g=v.marchland,i=e.here,h=V(i),l=leader(i),foe=leader(g.seat),pick=e.candidate;
  const risk=Math.min(45,Math.round(14*SIM.est(st,l,foe)/Math.max(1,SIM.force(st,l))))+Number(bonded(treaty(l.id,foe.id)||{}))*23;
  const tie=(pick.ally?24:0)+Math.round(pick.liking*.45)+l.v.in*2;
@@ -91,7 +98,7 @@ function diasporaTick(v,g,t){
   e.here=e.trip.b;e.stage='arrive';delete e.trip;
   const dest=estates[e.here];familyWalk(e,dest.exit,offset(dest.hall,0,32),t,76);return
  }
- if(e.stage==='arrive'&&t>=e.until){e.stage='hearing';e.until=t+3.4;return}
+ if(e.stage==='arrive'&&t>=e.until){e.reception=volunteers(V(e.here),1,'envoy',v.i)[0];e.stage='hearing';e.until=t+3.4;return}
  if(e.stage==='hearing'&&t>=e.until){courtVerdict(v,e,t);return}
  if(e.stage==='denied'&&t>=e.until){seekCourt(v,t);return}
  if(e.stage==='shelter'&&(!legalHost(g,e,e.host)||leader(e.host).house!==e.hostHouse)){
@@ -100,7 +107,7 @@ function diasporaTick(v,g,t){
  }
  if(e.stage==='muster'&&t>=e.until){
   e.stage='returning';e.trip=envoyRoad(e.here,v.i,g.seat,t,5.4);
-  if(!e.trip){e.stage='camp';e.ready=t+32;return}
+  if(!e.trip){standDown(e);e.stage='camp';e.ready=t+32;return}
  }
  if(e.stage==='returning'&&t>=e.trip.end&&!busyTown(v)){
   delete e.trip;e.stage='fight';startRising(v,true,t)
@@ -112,8 +119,10 @@ function busyTown(v){
 function provinceMonth(v,g,t){
  const p=st.prov[v.i],base=V(g.seat),q=v.council;
  const provision=base.food>=g.post+3&&base.gold>=2;
- if(provision){base.food-=g.post;base.gold--;g.post=Math.min(4,g.post+1)}
- else g.post=Math.max(1,g.post-1);
+ setGarrison(g,provision?Math.min(4,g.post+1):Math.max(0,g.post-1));
+ if(provision&&g.post){base.food-=g.post;base.gold--;
+  const paid=g.posts[Math.floor(t/24)%g.post];enlisted(paid).coins++
+ }
  const link=q.links.find(x=>x.until>st.t&&leader(x.a)!==leader(v.i));
  const want=Number(v.food<count(v))+Number(!!v.hunger);
  const anger=Math.round(Math.max(...q.anger)/24);
@@ -126,8 +135,9 @@ function prepareReturn(v,g,e,t){
  const host=e.host>=0?V(e.host):null;
  if(host&&(busyTown(host)||host.food<5||host.gold<3))return false;
  if(e.here!==v.i&&!borderRoad(e.here,v.i,g.seat))return false;
+ if(!equipReturn(v,e,2+(host?2:0)+Number(g.anger>72)))return false;
  if(host){host.food-=5;host.gold-=3;SIM.grudge(st,leader(g.seat),leader(e.host).id,18,'탈환군을 지원했다')}
- e.troops=2+(host?2:0)+Number(g.anger>72);e.stage='muster';
+ e.stage='muster';
  const d=estates[e.here];
  familyWalk(e,e.road.nodes.at(-1),d.exit,t,83);
  if(e.here===v.i){e.stage='fight';startRising(v,true,t)}
@@ -139,7 +149,7 @@ function borderTick(v,t){
  if(ruler.house!==g.house&&top.seat===g.seat&&ruler!==top&&ruler.house!==g.exile?.house)g.house=ruler.house;
  if(ruler.house!==g.house||top.seat!==g.seat||ruins.has(v)){
   if(v.rising)endRising(v,false,t,true);
-  delete v.marchland;return
+  dismissAll(g.posts);detachCourt(g.exile);delete v.marchland;return
  }
  if(v.rising){tickRising(v,t);return}
  diasporaTick(v,g,t);
@@ -163,17 +173,19 @@ function startRising(v,restore,t){
   line:{units:[],shots:[],loss:[0,0],started:t},field:{wall:0,start:t,advance:t,sortie:0,strikes:[],hits:0,engine:'foot'}};
  const troops=z.line.units;
  for(const [j,p] of locals.entries()){
-  p.rescue='주민 봉기';p.job=9;p.phase=0;p.path=[];
+  cancelTask(v,p);p.rescue='주민 봉기';p.job=9;p.phase=0;p.path=[];
   const u=hiredUnit(v.i,p.uid,true,j,[p.x,p.y],'rebel',t,12);
   u.goal=nav.snap(offset(d.square,23,j*17-28));troops.push(u)
  }
  if(restore)for(let j=0;j<e.troops;j++){
-  const u=hiredUnit(e.arm,id+'/a'+j,true,j,formationSite(d,dist(d.exit,d.gate)-j*18,0),'return',t,16);
+  const member=e.army[j];
+  const u=hiredUnit(member.i,member.uid,true,j,formationSite(d,dist(d.exit,d.gate)-j*18,0),'return',t,16);
   u.goal=nav.snap(offset(d.square,-29,20*j-42));troops.push(u)
  }
  for(let j=0;j<g.post;j++){
   const pt=tread(g.patrol,((j+.5)/g.post)).slice(0,2);
-  const u=hiredUnit(g.arm,id+'/g'+j,false,j,pt,'post',t,18+Number(g.paid)*2);
+  const member=g.posts[j];
+  const u=hiredUnit(member.i,member.uid,false,j,pt,'post',t,18+Number(g.paid)*2);
   u.goal=nav.snap(offset(d.square,-10,j*22-38));troops.push(u)
  }
  beginAlarm(v,z);
@@ -189,11 +201,13 @@ function tickRising(v,t){
  if(!a||!b||t>=z.end)endRising(v,a>b,t,false)
 }
 function endRising(v,won,t,cancelled){
- const z=v.rising,g=v.marchland,e=z.restore&&g.exile;
+ const z=v.rising,g=v.marchland,e=z.restore?g.exile:null;
  liftAlarm(v);delete v.rising;
- for(const u of z.line.units)if(u.special==='rebel'){
+ if(!cancelled)for(const u of z.line.units)creditDuty(z,u,u.attack===won);
+ if(e)standDown(e);
+ for(const u of z.line.units)if(u.special==='rebel'&&u.hp){
   const p=kin(v,u.uid);if(!p)continue;
-  setFoot(p,[...u.pt,u.face]);if(!u.hp)p.wounds=(p.wounds||0)+1;
+  setFoot(p,[...u.pt,u.face]);
   noteLife(p,won?'봉기에 참여해 주둔군을 몰아냈다.':'주둔군과 싸운 뒤 돌아왔다.',t);
   releaseCrew(v,p)
  }
@@ -212,14 +226,15 @@ function endRising(v,won,t,cancelled){
   }
   SIM.lostLand(st,prior,p,l,null);p.held=0;p.unrest=23;
   SIM.grudge(st,prior,l.id,23,'주둔군을 몰아냈다');
+  const party=welcomeHome(v,g,e);
   calm(v,18);delete v.marchland;
-  v.returnParade={t,at:v.i,rulerId:l.id,kin:e?e.kin:0,heir:e?e.heir:null,arm:nameOfRuler(l),path:footway(estates[v.i],estates[v.i].square,offset(estates[v.i].hall,0,24))};
+  v.returnParade={...party,t,at:v.i,rulerId:l.id,kin:e?e.kin:0,heir:e?e.heir:null,arm:nameOfRuler(l),path:footway(estates[v.i],estates[v.i].square,offset(estates[v.i].hall,0,24))};
   v.returnParade.end=t+2+v.returnParade.path.total/59;
   transferOffice(v);
   SIM.log(st,'rise',e?e.title+' 가문이 고향을 되찾았다.':villages[v.i]+' 주민이 새 영주를 세웠다.',{prov:v.i,lords:[l.id,prior.id],big:1,sub:e?'return':'revolt'});
   readEvents();tally(e?'restored':'independent')
  }else{
-  g.post=Math.max(1,z.line.units.filter(u=>!u.attack&&u.hp).length);g.anger=21;g.cool=t+96;calm(v,-7);
+  g.post=g.posts.length;g.anger=21;g.cool=t+96;calm(v,-7);
   if(e){e.stage=e.host>=0?'shelter':'camp';e.ready=t+144;e.road=footway(estates[e.here],estates[e.here].exit,estates[e.here].shrine);e.start=t;e.walkEnd=e.until=t+e.road.total/78+1.58}
  }
  v.lastRising={won,restore:z.restore,locals:z.local,tries:g.exile?.tries.slice(),at:t,leader:SIM.nm(leader(v.i))};

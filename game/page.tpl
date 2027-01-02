@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang=ko><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1, maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>트라이브 맵 · 일곱 부족</title><style>
+<!DOCTYPE html><html lang=ko><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1, maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>밀밭과 왕관</title><style>
 @font-face{font-family:Book;src:url(data:font/woff;base64,FONTDATA)}
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 html,body,main{margin:0;overflow:hidden;background:#fcf8f0;color:#27231e;font-family:Book,serif}

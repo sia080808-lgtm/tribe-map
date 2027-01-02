@@ -28,12 +28,14 @@ function advanceMonth(){
     p.district=projectArea(v);p.strain=v.borough?.fatigue||0;
     p.reserves=v.food/count(v);
    }
+   p.meetingsBanned45=barred45(v);
    SIM.sync(st,v.i,villageInput(v))
   }
   const previous=st.prov.map(p=>p.feast||0);
   SIM.step(st);
   politicsMonth();
   reckonWrongs();
+  if(st.t%3===0)holyWar46();
   if(st.m===2)applyClimate(); // even normal years have a new local yield
   readEvents();realmGrants(previous);
 }
@@ -57,6 +59,7 @@ function refreshLimits(){
   return snapshot;
 }
 function readEvents(){
+  for(const l of st.lords)if(l.resident42&&!residentLord42(l))retire42(l,l.alive);
   const snapshot=refreshLimits(),changes=new Set();
   for(const e of SIM.feed(st,0,world.lastId)){
     applyFx(e);scheduleRaid(e);
@@ -160,6 +163,16 @@ function decodeGame(raw){
    const z=r.war,b=V(z.b).b,wall=z.plan?.walls===0?0:b.wall?2:b.fence?1:0;
    z.field={wall,engine:'foot',price:[0,0,0],start:z.reach-6,end:z.end,
     advance:z.end-15,camp:false,sortie:0,strikes:[],hits:0,breach:0,supplied:true}
+  }
+  restoreAbilities();upgradeRosters();for(const v of world.v){prepareWater(v);foundChurch(v,true);if(v.b.market&&!v.fair55)openFair55(v,true)}beginFaith45();
+  // Existing lots keep their recorded improvements. The old congregation
+  // spire was derived at draw time, so carry it over once, on import.
+  if(!world.works56){
+   for(const v of world.v){
+    gatheringWorks56(v,0);
+    if(v.spire56)v.spire56.months=48
+   }
+   world.works56=1
   }
   return data;
 }

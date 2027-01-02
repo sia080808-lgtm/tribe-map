@@ -15,6 +15,11 @@ for(const kind of ['food','gold']){
  const n=appeal().amount;assert.equal(appeal().kind,kind);assert.equal(appeal().stage,'cargo');
  assert.equal(V(3)[kind],amount-n);assert(!SIM.hostile(st,0,3));
  assert(!siege().line.units.some(u=>u.special==='relief'));
+ // Set up one unseen passage and one leaked route independently of
+ // previous AI rolls, while still running the real convoy inspection.
+ advanceTo(24.9);
+ if(kind==='food')world.politics.rng=1830;
+ assert(enlisted(appeal().carrier));
  repeatTo(26);
  assert.equal(appeal().exposed,kind==='gold');
  if(kind==='gold'){
@@ -51,23 +56,29 @@ for(const mode of ['army','large']){
  assert.equal(x.by,leader(0).house);assert.equal(x.against,leader(3).house);
  console.log('PASS',mode,'automatic entry, diplomacy, peace, grievance + save')
 }
-// Unmodified play, including the AI's own war plan and a second expedition.
-createWorld(14);advanceTo(2900);
-const source=world.roads.find(r=>r.war?.id===25).war;
-assert.equal(source.appeal.host,6);assert.equal(source.appeal.kind,'gold');assert(source.appeal.exposed);
-// This world also sees two regular deployments against the same house.
-advanceTo(3800);
-const claim=()=>world.wrongs.find(q=>q.id===28);
+// Exercise the same retaliation decision as the UI, independent of the id
+// and absolute time of unrelated wars in a particular population history.
+createWorld(14);advanceTo(8);inviteReprisal();V(3).food=80;
+for(const id of [998,999])recordIntervention({a:0,id},{host:3,home:4,kind:'army'},31);
+const claim=()=>world.wrongs.find(q=>q.id===998);
 assert.equal(claim().kind,'army');assert.equal(claim().count,2);
-const hostile=()=>SIM.hostile(st,leader(3).id,leader(5).id);
+const hostile=()=>SIM.hostile(st,leader(0).id,leader(3).id);
 assert(!claim().war&&!hostile());
-const pact=SIM.tr(st,leader(3).id,leader(5).id),end=pact.truce;
-pact.truce=st.t+17;assert.match(vendettaReason(claim(),leader(3),leader(5)),/휴전/);pact.truce=end;
-repeatTo(3944);
+const x=claim();x.last=st.t-52;x.at=x.last-1;x.ready=x.last+9;
+sovereign(0).cd.war=0;sovereign(3).awayUntil=st.t+2;
+const pact=SIM.tr(st,leader(0).id,leader(3).id),end=pact.truce;
+pact.truce=st.t+17;assert.match(vendettaReason(x,leader(0),leader(3)),/휴전/);pact.truce=end;
+reckonWrongs();readEvents();dispatchPending();
 const revengeId=claim().war,w=liveWar(revengeId);
-assert.equal(w.a,leader(3).id);assert.equal(w.d,leader(5).id);assert.equal(claim().started-claim().last,52);
+assert(w,claim().reason);assert.equal(w.a,leader(0).id);assert.equal(w.d,leader(3).id);
+assert.equal(claim().started-claim().last,52);
 assert.equal(w.reprisal,claim().id);assert.match(claim().window,/타국 원정/);
-repeatTo(3978);assert(world.roads.find(r=>r.war?.id===revengeId).war.line.units.some(u=>u.hp<u.max));
-repeatTo(4024);assert(claim().closed);assert(!hostile());
-console.log('PASS autonomous reprisal after 52 months, battle, peace + save');
+const revengeRoad=()=>world.roads.find(r=>r.war?.id===revengeId)?.war;
+const beforeWar=saveNow();
+while(revengeRoad()&&!revengeRoad().line?.units.some(u=>u.hp<u.max))worldTick();
+assert(revengeRoad()?.line?.units.some(u=>u.hp<u.max));
+const contact=clock(),after=saveNow();assert(decodeGame(beforeWar));advanceTo(contact);
+assert(saveNow()===after);
+repeatTo(revengeRoad().end+9);assert(claim().closed);assert(!hostile());
+console.log('PASS reprisal decision, battle, peace + save');
 `)(assert)

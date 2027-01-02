@@ -48,7 +48,7 @@ function meddle(home,enemy,ballot,caseFile){
   q.links=q.links.filter(o=>o!==link);
   q.alarm=st.t+8;
   caseFile.spy=name+' 내통 적발 · 밀서 회수';
-  bookLocal(v,home,'treason',name+' 연락책','밀서 내통',null,{proof:true});
+  arrestContact(v,link);
   tally('unmasked')
  }else{
   if(ballot.votes[link.party])ballot.yes-=ballot.seats[link.party];
@@ -74,6 +74,7 @@ function callForHelp(z,t){
  tally('appeals')
 }
 function closeAppeal(h,text){
+ reliefSettle(h);releaseSupport(h);
  h.stage='done';h.reason=text;h.closed=clock();delete h.trip;
  V(h.home).lastAppeal=h;
  embassyNote(V(h.home),text,h.host??-1)
@@ -84,6 +85,7 @@ function sendLetter(z,h,t){
  h.neutral=!pick.ally;h.host=pick.i;h.hostHouse=pick.house;
  h.trip=envoyRoad(h.home,h.host,h.enemy,t,2.3);
  if(!h.trip)return sendLetter(z,h,t);
+ if(!appointCourier(h))return closeAppeal(h,'사절을 보낼 수 없어 구원 요청을 중단했다.');
  h.stage='letter';h.due=h.trip.end;h.reason='밀사 출발 · 전후 금화 '+h.offer+'닢 약속';
  embassyNote(V(h.home),villages[h.host]+'에 밀사를 보냈다. 전후 금화 '+h.offer+'닢을 제안했다.',h.host)
 }
@@ -108,14 +110,17 @@ function weighRequest(h,z){
  return reply
 }
 function hiredUnit(i,uid,attack,j,pt,kind,t,health=16){
+ health+=combatBonus(kin(V(i),uid),t);
  return {uid,i,attack,j,special:kind,armour:kind==='rebel'?0:1,max:health,hp:health,
   pt,prev:pt,stand:pt,goal:pt,enter:t,next:t+.7,face:attack?-1:1,mounted:false,ranged:false}
 }
 function joinRelief(z,h,t){
  const d=estates[z.b],l=z.line;
- const count=h.leak?1:h.troops;
+ const count=Math.min(h.roster?.length||0,h.leak?1:h.troops);
  for(let j=0;j<count;j++){
-  const u=hiredUnit(h.host,'aid/'+z.id+'/'+j,false,6+j,formationSite(d,dist(d.gate,d.exit)-12,17*j),'relief',t,19);
+  const u=hiredUnit(h.host,h.roster[j],false,6+j,formationSite(d,dist(d.gate,d.exit)-12,17*j),'relief',t,19);
+  const member=kin(V(h.host),u.uid);
+  if(member)noteLife(member,villages[z.b]+' 수비대에 합류했다.',t);
   u.stand=formationSite(d,75,35-j*22);u.goal=formationSite(d,41,22-j*29);
   if(z.inner){
    u.through=true;u.phase='inner';u.goal=offset(z.inner.rally,j*19,15);
@@ -125,6 +130,7 @@ function joinRelief(z,h,t){
  }
  z.extra+=count;
  if(V(z.b).raid)V(z.b).raid.extra=z.extra;
+ sendHome(h.ambusher);delete h.ambusher;
  h.stage='joined';h.joined=t;delete h.trip;
  h.reason=villages[h.host]+' 구원군 '+count+'명 도착'+(h.leak?' · 내통으로 매복 피해':'');
  embassyNote(V(h.home),h.reason,h.host);
@@ -137,14 +143,16 @@ function appealTick(z){
  const h=z.appeal;
  if(!h)return;
  if(h.enlisted==null&&['march','joined'].includes(h.stage)&&leader(h.host).house===h.hostHouse)enlistAid(z,h);
+ if(h.stage==='delivered'&&t>=h.lift+5.7)releaseSupport(h);
  if(['done','joined','delivered'].includes(h.stage))return;
  if(h.stage==='cargo'||h.stage==='lift'){
   if(leader(h.host).house!==h.hostHouse||leader(h.home).house!==h.house||leader(h.enemy).house!==h.opponent){
-   restoreCargo(h);h.stage='done';delete h.trip;return
+   restoreCargo(h);releaseSupport(h);h.stage='done';delete h.trip;return
   }
   return supplyTick(z,h,t)
  }
  if(h.trip?.ambush&&t>=h.trip.ambush&&!h.intercepted){
+  h.ambusher=volunteers(V(h.enemy),1,'intercept',h.home)[0];
   h.intercepted=true;h.reason='진군로가 새어 구원군이 매복에 걸렸어요.';
   embassyNote(V(h.home),h.reason,h.host)
  }
@@ -171,13 +179,13 @@ function appealTick(z){
   }
   return postAid(h,z,r,t)
  }
- if(h.stage==='retry'){delete h.counter;h.offer=h.answers[0].offer;return sendLetter(z,h,t)}
+ if(h.stage==='retry'){sendHome(h.messenger);delete h.messenger;delete h.counter;h.offer=h.answers[0].offer;return sendLetter(z,h,t)}
  if(h.stage==='march')joinRelief(z,h,t)
 }
 function settleAppeal(z){
  const h=z.appeal;if(!h)return;
  const v=V(h.home);
- endIntervention(z);
+ releaseSupport(h);endIntervention(z);reliefSettle(h,z);
  if((h.joined||h.delivered)&&!h.promised){
   h.promised=true;
   (world.dues??=[]).push({from:h.home,to:h.host,debtor:h.house,creditor:h.hostHouse,amount:h.offer,due:clock()+24,war:h.war});

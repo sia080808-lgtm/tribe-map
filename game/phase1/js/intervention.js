@@ -34,8 +34,11 @@ function chooseCargo(h,z,r){
 }
 function postAid(h,z,r,t){
  const v=V(h.host),w=liveWar(z.id),ally=sovereign(h.host);
+ sendHome(h.messenger);delete h.messenger;
  h.kind=r.kind||'army';h.leak=!!(h.leak||r.leak);h.sent=t;
  if(h.kind!=='army'){
+  h.carrier=volunteers(v,1,'supply',h.home)[0];
+  if(!h.carrier)return closeAppeal(h,'보급품을 옮길 주민이 없어 지원을 중단했다.');
   h.amount=r.amount;v[h.kind]-=h.amount;
   h.trip=oppositeRoad(h.trip,t,5);h.stage='cargo';h.due=h.trip.end;
   h.inspect=t+(h.due-t)*.58;
@@ -45,7 +48,10 @@ function postAid(h,z,r,t){
  }
  if(!w||SIM.warSide(st,w,ally)===1||SIM.hostile(st,ally.id,st.lords[w.d].id))return closeAppeal(h,'전선이 바뀌어 파병을 중단했다.');
  const big=v.council.drill>=6&&r.trust>=24&&v.food>count(v)+14&&v.gold>=6&&z.size>13;
- h.troops=big?4:2+Number(v.council.drill>=5);
+ const recruits=servicePool(v,'relief').slice(0,big?4:2+Number(v.council.drill>=5));
+ if(!recruits.length)return closeAppeal(h,'파병할 수 있는 주민이 없어 출병을 중단했다.');
+ h.roster=recruits.map(p=>enlistResident(v,p,'relief',h.home,'원군'));
+ h.troops=h.roster.length;
  const grain=big?9:5,gold=big?4:2;
  v.food-=grain;v.gold-=gold;
  h.trip=oppositeRoad(h.trip,t,3.2);h.due=h.trip.end+(h.leak?3:0);
@@ -76,6 +82,7 @@ function examineConvoy(z,h){
  h.exposure=exposure;h.checked=true;
  h.exposed=h.leak||!!sourceLink(h.enemy,h.host)||rollCourt()*100<exposure;
  if(!h.exposed){h.reason='검문을 피해 '+villages[h.home]+' 성벽에 접근해요.';return}
+ h.observer=volunteers(enemy,1,'lookout',h.home)[0];
  h.reason='짐을 들켰어요. '+villages[h.enemy]+' 측이 '+villages[h.host]+'에 항의했어요.';
  minute(h.enemy,'외교 항의',villages[h.host]+'의 '+supportTitle[h.kind]+' 밀송을 확인했다.',h.host,true);
  recordIntervention(z,h,h.kind==='gold'?17:10);tally('uncovered');
@@ -104,10 +111,14 @@ function supplyTick(z,h,t){
  if(!h.checked&&t>=h.inspect)examineConvoy(z,h);
  if(t<h.due)return;
  if(h.stage==='cargo'){
+  sendHome(h.observer);delete h.observer;
+  h.handler=volunteers(V(h.home),1,'winch',h.home,true)[0];
   h.stage='lift';delete h.trip;h.drop=winchPlace(estates[z.b]);h.lift=t;h.due=t+4.2;
   h.reason='성벽 위에서 밧줄로 '+(h.kind==='food'?'곡식 포대를':'금화 궤짝을')+' 끌어올려요.';return
  }
  const v=V(h.home);
+ const porter=enlisted(h.carrier);
+ if(porter)noteLife(porter,villages[h.home]+'에 '+supportTitle[h.kind]+' 지원 물자를 전달했다.',t);
  v[h.kind]+=h.amount;h.delivered=t;h.stage='delivered';
  h.reason=supportTitle[h.kind]+' '+h.amount+(h.kind==='gold'?'닢':'포대')+' 인수 · '+(h.exposed?'지원국 발각':'비밀 유지');
  SIM.like(leader(h.home),leader(h.host).id,5);

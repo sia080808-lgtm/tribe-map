@@ -3,7 +3,7 @@ let ready=false,paused=false,panelName='',view=1,bare=false,speed=1,acc=0,flash=
 let lastSave=0;
 function save(){
  if(!world)return;
- try{localStorage.setItem(saveKey,encodeGame(director.origin?.chosen??chosen,director.origin?.view??view,atlasMode,paused));lastSave=performance.now()}
+ try{localStorage.setItem(saveKey,encodeGame(director.origin?.chosen??chosen,director.origin?.view??view,atlasMode,paused));lastSave=performance.now();return true}
  catch{flash='저장 공간이 부족합니다.';flashUntil=performance.now()+3600}
 }
 function init(){
@@ -20,13 +20,21 @@ function date(t){
 const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 function notice(x){flash=x;flashUntil=performance.now()+3200;hud()}
 function hide(){if(main.classList.contains('reading'))cx=W/2;readingPane('');director.last=performance.now();panelName='';$('pane').hidden=true;focus=-1;save();hud();render()}
-function duty(p){if(p.mission==='lodging')return villages[p.route]+' · 여관 방문';if(!p.rescue&&p.headache>s.t&&p.job<=3)return '숙취 · '+jobs[p.job];if(packingSalt(p))return '소금 창고 · 포대에 담기';if(p.rescue)return p.rescue;if(p.job===4)return workInk.duty(p);if(p.outwork&&p.job===p.outwork.job)return workInk.duty(p);if(postOf(p))return atPost(p)?jobs[p.job]:'출근 중';if(inChapel(p))return '예배 중';if(p.job===7&&p.phase===0)return '예배당 가는 길';if(s.damage?.[p.house]&&p.job===15)return returned(p)?sleeping(p)?'취침 중':'피난 중':'대피 중';return indoors(s,p)?roomDuty(s,p,s.t):p.job===8&&darkAt(clock())?'야간 순찰':jobs[p.job]}
+function duty(p){
+ if(p.mission==='fair55')return villages[p.route]+' · '+fairStatus55(V(p.route));
+ if(p.mission==='pilgrim')return villages[p.route]+' · 순례 중';
+ const seat=civicOf(s,p);if(seat)return civicNames[seat];
+ if(deploymentNames[p.mission])return villages[p.route]+' · '+deploymentNames[p.mission];
+ if(p.mission==='covert')return villages[p.route]+' · '+(agentTitles[world.politics.agents.find(a=>a.uid===p.uid)?.kind]||'밀명');
+ if(p.mission==='prisoner')return villages[p.route]+' · 구금 중';
+ if(p.mission==='relief')return villages[p.route]+' · 원군';
+ if(p.mission==='lodging')return villages[p.route]+' · 여관 방문';if(!p.rescue&&p.headache>s.t&&p.job<=3)return '숙취 · '+jobs[p.job];if(packingSalt(p))return '소금 창고 · 포대에 담기';if(p.rescue)return p.rescue;if(p.job===4)return workInk.duty(p);if(p.outwork&&p.job===p.outwork.job)return workInk.duty(p);if(postOf(p))return atPost(p)?jobs[p.job]:'출근 중';if(inChapel(p))return '예배 중';if(p.job===7&&p.phase===0)return '예배당 가는 길';if(s.damage?.[p.house]&&p.job===15)return returned(p)?sleeping(p)?'취침 중':'피난 중':'대피 중';return indoors(s,p)?roomDuty(s,p,s.t):p.job===8&&darkAt(clock())?'야간 순찰':jobs[p.job]}
 function hud(){
  lightHUD();
  $('doors').hidden=!!view;
  const repairing=!view&&recoveryShot(s);
  $('battleView').hidden=!!view||(!s.rising&&!s.occupation&&!repairing&&!conflict(chosen)?.war?.field);
- $('battleView').textContent=s.rising?s.rising.restore?'탈환':'봉기':s.occupation?'점령':repairing?'복구':'전장';
+ $('battleView').textContent=s.rising?s.rising.civil?'내전':s.rising.restore?'탈환':'봉기':s.occupation?'점령':repairing?'복구':'전장';
  $('event').classList.toggle('quietTown',!view);
  const care=!view&&!s.alarm?.inner&&nearbyCare();
  const flight=!view&&s.alarm&&!care&&s.people.some(p=>p.flight);
@@ -41,24 +49,27 @@ function hud(){
  $('stats').innerHTML=controls.map(([id,ico,title])=>button(id,ic(ico)+'<span></span>').replace('<button','<button aria-label="'+title+'"')).join('')+button('eye',ic('eye'));$('eye').setAttribute('aria-label','지도만 보기');
  $('tools').innerHTML=view?button('atlasList',ic('map')+'영지')+button('prayer',ic('pray')+'기도')+button('network',ic('book')+'기록')+button('affairs',ic('crown')+'정무'):button('continent',ic('map')+'세계')+button('home',ic('home')+'마을')+button('prayer',ic('pray')+'기도')+button('log',ic('book')+'기록')
  }
- const title=$('crest').querySelector('strong'),label=view?'웨일스 변경':villages[chosen];
+ const title=$('crest').querySelector('strong'),label=view?'밀밭과 왕관':villages[chosen];
  if(title.textContent!==label)title.textContent=label;
  const crest=$('crest'),arm=view?-1:armsOf(chosen);
  if(crest.dataset.mark!==String(arm)){
-  if(!crest.dataset.compass)crest.dataset.compass=crest.querySelector('svg').outerHTML;
-  crest.querySelector('svg').outerHTML=view?crest.dataset.compass:crestMark(arm);
+  crest.firstElementChild.outerHTML=view?'<i class="royalMark" aria-hidden="true"></i>':crestMark(arm);
+  crest.title=view?'일곱 영지':'마을 정보';
   crest.dataset.mark=String(arm)
  }
- const sub=crest.querySelector('.regionName');sub.textContent=view?'':ruinLabel(s)||estate().name;
+ const sub=crest.querySelector('.regionName');sub.textContent=view?'웨일스 변경':ruinLabel(s)||estate().name;
  crest.classList.toggle('ruined',!view&&ruins.has(s));
  
  for(let [k,v] of (view?[['people',world.v.reduce((n,v)=>n+count(v),0)],['sales',world.roads.filter(r=>r.trip).length],['wars',world.roads.filter(r=>r.war).length+world.pending.length]]:[['people',pop()],['food',s.food],['coin',s.gold]]))$(k).lastElementChild.textContent=v;
- $('prayer').className=(view?world.v.some(v=>v.pray):s.pray)?'mark':'';
+ const pending45=view?world.v.reduce((n,v)=>n+requestCount45(v),0):requestCount45(s);
+ $('prayer').className=pending45?'mark':'';
+ $('prayer').dataset.count=pending45;
+ $('prayer').setAttribute('aria-label','기도 '+pending45+'건');
  $('speed').textContent=speed+'×';$('pause').innerHTML=ic((paused||panelName&&!activeRoom())?'play':'pause');
  let detail=focus>=0?s.people.find(p=>p.id===focus):null;
  let war=conflict(chosen)?.war;
  let latest=world.news.find(o=>o.major&&clock()-o.t<7)||world.news.find(o=>o.kind!=='교역'&&clock()-o.t<7)||world.news[0];
- let msg=detail?detail.name+' · '+duty(detail)+'　'+(detail.flight?'':atPost(detail)?roomNames[postOf(detail)]:inChapel(detail)?'예배당':indoors(s,detail)?placeName(staying(s,detail)):detail.mission?villages[world.roads[detail.route].war?.b??partner(world.roads[detail.route],chosen)]+' 방면':detail.phase===2?'돌아오는 길':detail.phase===1||detail.phase===3?'일하는 중':'이동 중'):performance.now()<flashUntil?flash:view?(latest?.text||'수레나 군대를 누르면 목적지로 이동합니다.'):s.raid?villages[s.raid.from]+' · '+(tactics[s.raid.plan?.a]||'침공')+'　수비 '+defense()+' / 공격 '+s.raid.size:war?villages[war.a]+' 군대 · '+campaignLabel(war):s.log[0]?.text;
+ let msg=detail?detail.name+' · '+duty(detail)+'　'+(detail.flight||detail.station?'':atPost(detail)?roomNames[postOf(detail)]:inChapel(detail)?'예배당':indoors(s,detail)?placeName(staying(s,detail)):detail.mission?villages[world.roads[detail.route].war?.b??partner(world.roads[detail.route],chosen)]+' 방면':detail.phase===2?'돌아오는 길':detail.phase===1||detail.phase===3?'일하는 중':'이동 중'):performance.now()<flashUntil?flash:view?(latest?.text||'수레나 군대를 누르면 목적지로 이동합니다.'):s.raid?villages[s.raid.from]+' · '+(tactics[s.raid.plan?.a]||'침공')+'　수비 '+defense()+' / 공격 '+s.raid.size:war?villages[war.a]+' 군대 · '+campaignLabel(war):s.log[0]?.text;
  if(!view&&!detail&&s.alarm)msg=flightSummary();
  if(!$('latest'))$('event').innerHTML=button('latest','');$('latest').textContent=msg
 }
@@ -88,11 +99,14 @@ function planDetails(z){
   (p.env.length?'<br>'+p.env.map(k=>conditions[k]).join(' '):'')+'</p>';
 }
 function openPane(k,extra=''){
- readingPane(k);panelName=k;
- $('pane').classList.toggle('book',['room','bio','fashion','folks','inspect','fieldBio'].includes(k)||k==='home'&&extra==='hall');$('pane').hidden=false;$('pane').scrollTop=0;
+ readingPane(k);panelName=k;$('pane').classList.toggle('faith45',k==='pray'||k==='prayers');
+ $('pane').classList.toggle('book',['room','bio','fashion','folks','inspect','fieldBio'].includes(k)||k.startsWith('succession')||k==='home'&&extra==='hall');$('pane').hidden=false;$('pane').scrollTop=0;
  let t='',name='',b=s.b;
  if(k==='room'||k==='home'&&extra==='hall')[name,t]=roomShelf(extra);
+ else if(k.startsWith('succession'))[name,t]=charter42(+k.slice(-1));
+ else if(k==='updatePage'){name='업데이트 확인';t=updatePage()}
  else if(k==='clinic'){name='치료와 요양';t=medicalPage(s)}
+ else if(k==='water'){name=villages[s.i]+' · '+waterPlaces[s.i][1];t=supplyPage(s)}
  else if(k==='commons'){name='살림과 구휼';t=commonsPage(s)}
  else if(k==='intervention'){name='군사 지원과 보복전';t=aidLedger()}
  else if(k==='frontier'){name='망명 · 구원 · 봉기';t=frontierPanel()}
@@ -118,7 +132,7 @@ function openPane(k,extra=''){
  name='일곱 마을 소식';
  t='<small>교역 '+world.trades+'회 · 동맹 '+world.pacts+'회 · 끝난 싸움 '+world.fights+'회 · 싸우지 않고 돌아온 횟수 '+(world.standoffs||0)+'회</small>';
  t+='<p>'+esc(SIM.WX[st.wx.type].n)+' · 수레나 군대를 누르면 목적지로 이동합니다.</p>';
- t+=wide('intervention','군사 지원과 보복전')+wide('frontier','망명 · 구원 · 봉기')+warMenu()+wide('fieldSample','공성전 미리 보기');
+ t+=updateEntry()+wide('intervention','군사 지원과 보복전')+wide('frontier','망명 · 구원 · 봉기')+warMenu()+wide('fieldSample','공성전 미리 보기');
  for(const e of world.pending)t+=row(e.route.map(i=>villages[i]).join(' → '),(e.plan?.battle===false?'들판 습격':'출정 준비')+'　›','enter'+e.target);
  for(const r of world.roads.filter(r=>r.war||r.trip)){
   const z=r.war||r.trip,heading=(z.route||[z.a,z.b]).map(i=>villages[i]).join(' → ');
@@ -136,16 +150,16 @@ function openPane(k,extra=''){
   const l=leader(v.i),top=SIM.top(st,l);
   t+=row(villages[v.i],esc(l.nm)+(l.regent?' · 대신 다스리는 중':top!==l?' · '+esc(top.nm)+'에게 충성':' · 독립')+'　›','enter'+v.i);
  }
- t+='<h3>연대기</h3>'+chronicle(world.news,70)
- }else if(k==='prayers'){
- name='일곱 마을의 기도';let a=world.v.filter(v=>v.pray);t=a.length?a.map(v=>row(villages[v.i],esc(v.pray.voice)+' · '+favors[v.pray.ask]+'　›','hear'+v.i)).join(''):'<p>여름과 겨울에 마을마다 예배당에 모입니다.</p>'
+ t+='<h3>기록</h3>'+chronicle(world.news,70)
+ }else if(k==='prayers'||k==='pray'){
+  [name,t]=faithPage45(extra)
  }else if(k==='home'){
  name=villages[chosen]+(ruins.has(s)?' · '+ruinLabel(s):'');let next=s.build?.key||s.goal;
  const h=houses[chosen],lord=houses[armsOf(chosen)];
  t='<small>'+h.en+'　·　'+estate().name+'　·　'+esc(s.weather)+'　·　평온 '+s.order+'</small>';
  t+='<div class="roll"><canvas width="354" height="152" data-plate="'+chosen+'"></canvas><span>'+lord.device+' 문장<small>'+h.dress+'</small><small>통치자 · 주민 · 수비대</small></span></div>';
  if(s.ale)t+=wide('room'+publicRoom(s),pubName(s)+'　›');
- t+=wide('commons','살림과 구휼 · 에일집')+wide('clinic','치료와 요양 · '+careHouse(s))+alarmPanel()+townReport(s)+fortReport(s);
+ t+=row('물 공급원',waterPlaces[s.i][1]+'　›','water')+wide('commons','살림과 구휼 · 에일집')+wide('clinic','치료와 요양 · '+careHouse(s))+alarmPanel()+townReport(s)+fortReport(s);
  if(s.marchland||s.lastRising||s.lastAppeal||pleaAt(s))t+=wide('frontier','망명 · 구원 · 봉기');
  const wounds=(world.aid||[]).filter(e=>e.home===chosen);
  if(wounds.length||s.fallen){
@@ -161,7 +175,7 @@ function openPane(k,extra=''){
  t+=row('생산과 목장','작업 · 말 따라보기　›','husbandry');
  t+=row('집과 살림',s.relief?'피난처와 수리비　›':'잠자리와 공사비　›','roomhousing');
  t+=row('성 안 보기','주인과 무기고　›','roomhall')+row('구금과 재판',gaolName(s)+'　›','roomgaol')+row('옷과 장신구','유행 살펴보기　›','fashion');
- t+=row('영지 정무','평의회 · 경비 · 첩보　›','rule'+chosen);
+ t+=row('영지 정무','평의회 · 경비 · 첩보　›','rule'+chosen)+link42(s);
  t+='<p>'+(ruins.has(s)?'마을이 불탔어요. 남은 사람들이 함께 버티고 있어요.':h.story)+'</p>';
  const ruler=leader(chosen);
  t+=row(esc(SIM.nm(ruler)),ruler.gen+'대 · '+ruler.age+'세'+(ruler.regent?' · 대신 다스리는 중':''));
@@ -185,34 +199,77 @@ function openPane(k,extra=''){
  if(s.b.book)t+=wide('roombook','서기 보러 가기');
  t+=techs.map(([v,n,d])=>'<div class=log>'+n+'　'+(s.lore>=v?'습득':s.lore+' / '+v)+'<small>'+d+'</small></div>').join('')+'<h3>해마다 남긴 기록</h3>'+(s.years.map(y=>'<p>'+esc(y)+'</p>').join('')||'<p>첫 겨울을 기다리고 있습니다.</p>')+s.records.map(([a,u])=>'<div class=log><small>'+date(a)+'</small>'+esc(u)+'</div>').join('')
  }else if(k==='log'){
- name='마을 연대기';t=wide('archive','기록 보관소　·　지식 '+s.lore)+chronicle(s.log)
- }else if(k==='pray'){
- name='예배당';let a=s.pray;
- t=wide('roomchapel','예배당 안 보기')+'<small>신앙 '+s.faith+'　·　여름과 겨울에 예배당에 모입니다.</small>';
- if(a){t+='<h3>'+esc(a.voice)+'의 기도</h3><p>“'+prayers[a.ask]+'”</p><small>응답에 신앙 1을 씁니다. 지켜보기만 해도 됩니다.</small>'+wide('favor'+a.ask,favors[a.ask],'dark')+'<p>'+({food:'식량을 최대 '+pop()*2+'만큼 보냅니다.',rain:'물을 대어 가뭄 피해를 줄이고 이삭을 늘립니다. 여름 동안 파종량도 늘어납니다.',peace:'다툼을 끝내고 평온을 27 높입니다.',shield:'115초 동안 수비력이 9 오릅니다.'})[a.ask]+'</p>'+wide('dismiss','조용히 지켜보기')}
- else t+='<p>지금은 예배당이 고요합니다. 주민들이 예배를 드리면 이곳에서 기도를 들을 수 있습니다.</p>';
- if(s.until>s.t)t+='<p>'+favors[s.bless]+' 효과가 남아 있습니다.</p>';
- t+=s.log.filter(e=>['예배','응답'].includes(e.kind)).slice(0,8).map(e=>'<div class=log><small>'+date(e.t)+'</small>'+esc(e.text)+'</div>').join('')
- }else if(k==='new'){name='새 세계 시작';t='<p>현재 일곱 마을의 주민과 연대기가 모두 사라집니다. 처음부터 시작할까요?</p>'+wide('reset','새로 시작','dark')+wide('home','돌아가기')}
+ name='마을 기록';t=updateEntry()+wide('archive','기록 보관소　·　지식 '+s.lore)+chronicle(s.log)
+ }else if(k==='new'){name='새 세계 시작';t='<p>현재 일곱 마을의 주민과 기록이 모두 사라집니다. 처음부터 시작할까요?</p>'+wide('reset','새로 시작','dark')+wide('home','돌아가기')}
  else if(k==='place'){name=extra==='farm'?'밀밭':extra==='bridge'?estate().entrance:buildings[extra][0];t='<p>'+(extra==='farm'?'봄과 여름에 씨를 뿌리고 가을에 거둡니다. 밭의 이삭 '+s.crops+' · 올해 수확 '+s.harvest:extra==='bridge'?'교역 수레와 원정대가 드나드는 길목입니다. 침입자가 보이면 주민들이 이곳에 모입니다. 방어 성공 '+s.def+'회.':extra[0]==='h'?'한 집에 네 명이 삽니다. 봄에는 아기가 태어나고 가을에는 새 주민을 맞습니다.':s.damage?.[extra]?'수리가 끝나면 다시 쓸 수 있어요.':effects[extra])+'</p>'+wide('home','마을 살펴보기')}
  const visiting=k==='room'||k==='home'&&extra==='hall';
  $('pane').classList.toggle('visiting',visiting);
+ $('pane').dataset.page=k;
  $('content').innerHTML='<h2>'+name+(visiting?roomControls():'')+'</h2>'+t;
+ const head=$('content').querySelector('h2');
+ if(!visiting){
+  const origin=k==='fieldBio'||k==='inspect'?inspection.list[inspection.index].i:chosen;
+  if(['home','bio','fieldBio','inspect','folks','fashion','water','clinic','commons'].includes(k)){
+   head.insertAdjacentHTML('afterbegin',crestMark(armsOf(origin)));head.classList.add('signed40')
+  }
+ }
+ if($('pane').classList.contains('book'))head.insertAdjacentHTML('beforeend',flourish40);
  if(k==='fieldBio')atVillage(inspection.list[inspection.index].i,paintRegister);
  else paintRegister();
+ if(k==='water')sketch($('wellPlate'),()=>local(53,78,1.27,()=>{drawSource(s.i,s.t);supply54(s.i,s.wards54?.well||1)}));
  if(k==='inspect')paintFace();
+ if($('stars50'))paintStars50();
+ if($('chapel51'))paintParish51(V(leaf45.i));
+ if($('sect45'))paintMeeting45(V(leaf45.i));
+ if(k.startsWith('succession'))audience42(+k.slice(-1));
  for(const el of $('content').querySelectorAll('[data-plate]'))insigniaCanvas(el,Number(el.dataset.plate));
  hud();render()
 }
 function watch(id){
  const p=s.people.find(q=>q.id===id);
+ if(p?.mission==='fair55'){
+  const v=V(p.route),h=v.fair55?.guest;
+  if(h?.uid===p.uid){
+   setView(false,v.i,false);if(merchant55(v))return openPane('room','market');
+   [cx,cy]=guestPosition55(h,v.t);zoom=2.8;bound();hud();render();return
+  }
+ }
+ if(p?.mission==='pilgrim'){
+  const rite=world.grace.book.ways.find(q=>q.uid===p.uid&&still48(q,clock()));
+  if(rite){setView(false,rite.to,false);return openPane('room','chapel')}
+  setView(true,s.i,false);return openPane('prayers',{i:s.i,tab:4,uid:p.uid})}
+ const seat=civicOf(s,p);if(seat)return openPane('room',civicRoom(seat));
+ if(p?.mission==='sovereign')return openPane('room','hall');
+ if(p?.mission==='claimant')return openPane('succession'+chosen);
+ if(s.rising?.civil&&s.rising.line.units.some(u=>u.uid===p?.uid&&u.hp))return trackBorder(chosen,p.uid);
+ if(deploymentNames[p?.mission]){
+  const i=p.route,z=conflict(i)?.war;
+  if(z?.line?.units.some(u=>u.uid===p.uid&&u.hp))return watchAction(z,null,p.uid);
+  if(['raider','stranger'].includes(p.mission))return command('justice'+i);
+  if(p.mission==='contact'||p.mission==='lookout'){const a=world.politics.agents.find(q=>q.counterpart?.uid===p.uid);if(a)return command('tail'+a.id)}
+  if(p.mission==='assistant'&&z)return watchAction(z);
+  return trackBorder(p.mission==='appeal'?s.i:i,p.uid)
+ }
+ if(p?.mission==='covert'){
+  const a=world.politics.agents.find(q=>q.uid===p.uid);
+  if(a)return command((clock()<a.arrive?'relay':'tail')+a.id)
+ }
+ if(p?.mission==='prisoner'){setView(false,p.route,false);return openPane('room','gaol')}
+ if(p?.mission==='relief'){
+  const z=conflict(p.route)?.war;
+  if(z?.line?.units.some(u=>u.uid===p.uid&&u.hp))return watchAction(z,null,p.uid);
+  return trackBorder(p.route,p.uid)
+ }
  if(p?.mission==='lodging'){
   const v=V(p.route),g=v.ale?.visitors?.find(g=>g.uid===p.uid);
   if(g){setView(false,v.i,false);if(g.paid&&!g.end)return openPane('room','inn');
    const t=g.pause||v.t;[cx,cy]=g.end?tread(g.back,(t-g.leave)/(g.end-g.leave)):tread(g.route,(t-g.start)/(g.at-g.start));zoom=2.8;bound();hud();render();return}
  }
  hide();focus=id;zoom=1.85;follow();hud()}
-function follow(){let p=s.people.find(p=>p.id===focus);if(p&&atAlehouse(p,s.t)){focus=-1;return openPane('room',publicRoom(s))}if(p&&packingSalt(p)){focus=-1;return openPane('room','salt')}if(p?.custody){focus=-1;return openPane('room','gaol')}if(p&&atPost(p)){[cx,cy]=shopSite(s,postOf(p));cy-=44;bound();return}if(p&&inChapel(p)){[cx,cy]=estate().shrine;cy-=44;bound();return}if(p&&indoors(s,p)){[cx,cy]=doorOf(s,p);cy-=44;bound();return}if(p)p=shownResident(p);if(p?.station){focus=-1;setView(true);return}if(p){cx=p.x;cy=p.y-42;bound()}else focus=-1}
+function follow(){let p=s.people.find(p=>p.id===focus);
+ const hearing=p&&current47(s)?.actors.find(a=>a.uid===p.uid&&p.rescue===a.role&&a.arrive<=s.t);
+ if(hearing&&hearing.role!=='성문 탄원'){focus=-1;return openPane('room',hearing.role==='가족 면회'?'gaol':'hall')}
+ if(p&&civicOf(s,p)){focus=-1;return openPane('room',civicRoom(civicOf(s,p)))}if(p&&atAlehouse(p,s.t)){focus=-1;return openPane('room',publicRoom(s))}if(p&&packingSalt(p)){focus=-1;return openPane('room','salt')}if(p?.custody){focus=-1;return openPane('room','gaol')}if(p&&atPost(p)){[cx,cy]=shopSite(s,postOf(p));cy-=44;bound();return}if(p&&inChapel(p)){[cx,cy]=estate().shrine;cy-=44;bound();return}if(p&&indoors(s,p)){[cx,cy]=doorOf(s,p);cy-=44;bound();return}if(p)p=shownResident(p);if(p?.station){focus=-1;setView(true);return}if(p){cx=p.x;cy=p.y-42;bound()}else focus=-1}
 function tap(x,y,hits){
  if(panelName){hide();return}
  if(bare)return;
@@ -221,7 +278,7 @@ function tap(x,y,hits){
  // Keep a tappable roof above people gathered by the door.
  if(first&&(!first.person||first.z||first.trip||first.care||first.docket||first.person.call||first.person.job===8||
      Math.abs(x-first.X)<=first.rw+1&&Math.abs(y-first.Y)<=first.rh+1)&&inspectFaces(hits))return;
- let pt=[cx+(x-w/2)/sc/zoom,cy+(y-h/2)/sc/zoom],near=s.people.filter(p=>!atAlehouse(p,s.t)&&!packingSalt(p)&&!p.station&&!p.custody&&!p.flight?.inside&&!atPost(p)&&!inChapel(p)&&!indoors(s,p)).map(p=>shownResident(p)).map(p=>[p.id,dist(pt,[p.x,p.y-16])]).sort((a,b)=>a[1]-b[1])[0];
+ let pt=[cx+(x-w/2)/sc/zoom,cy+(y-h/2)/sc/zoom],near=s.people.filter(p=>!civicOf(s,p)&&!p.rescue&&!atAlehouse(p,s.t)&&!packingSalt(p)&&!p.station&&!p.custody&&!p.flight?.inside&&!atPost(p)&&!inChapel(p)&&!indoors(s,p)).map(p=>shownResident(p)).map(p=>[p.id,dist(pt,[p.x,p.y-16])]).sort((a,b)=>a[1]-b[1])[0];
  const d=estate();
  const patient=world.aid?.find(e=>tendingIn(e,clock())===chosen&&dist(pt,streetPoint(e,...aidSite(aidLayout(e),clock())))<42);
  if(patient)return watchAction(null,patient);
@@ -233,27 +290,40 @@ function tap(x,y,hits){
   if(hit)return watchAction(z,null,hit.uid);
   if(dist(pt,d.gate)<72)return command('battleView')
  }
+ const [wx,wy]=waterSite(d);
+ if(Math.abs(pt[0]-wx)<=29&&pt[1]>=wy-54&&pt[1]<=wy+6)return openPane('water');
  for(const k of camps(s))if(dist(pt,offset(tentSite(s,k),0,-16))<32)return openPane('room',k);
  if(near&&near[1]<23&&s.people.find(p=>p.id===near[0])?.job===8)return openPane('bio',s.people.find(p=>p.id===near[0]));
  if(ownPub(s)){
   const [x,y]=innLots[s.i];if(Math.abs(pt[0]-x)<47&&pt[1]<y+7&&pt[1]>y-(pubStage(s)===4?72:56))return openPane('room','inn')
  }
- if(dist(pt,offset(d.hall,0,-54))<70)return openPane('home','hall');
+ if(hallHit53(d,pt))return openPane('home','hall');
  if(dwellingKey(s.build?.key)&&!s.b[s.build.key]&&dist(pt,[s.build.x,s.build.y-24])<40)return openPane('room','housing');
+ const meeting=meeting45(s);
  for(const k of homeKeys(s)){
   const h=homeProfile(s,k),[x,y]=site(k);
+  if(meeting?.key===k&&meeting.tier&&Math.abs(pt[0]-x)<38*h.scale*h.wide&&pt[1]<y-h.cap*h.scale&&pt[1]>=y-(h.cap+56)*h.scale)return openPane('room',k);
   if(Math.abs(pt[0]-x)<40*h.scale*h.wide&&pt[1]<=y+5&&pt[1]>=y-h.cap*h.scale-3)return openPane('room',k)
  }
- if(dist(pt,offset(d.shrine,0,-30))<48)return openPane('room','chapel');
+ if(churchHit51(s,d,pt))return openPane('room','chapel');
  const shop=shopHit(pt);if(shop)return openPane('room',shop);
  if(inspectFaces(hits))return
- if(dist(pt,offset(d.hall,0,-54))<74)return openPane('home','hall');
  if(dist(pt,d.touch)<48||dist(pt,d.gate)<34)return openPane('place','bridge');
  if(d.fields.some(f=>dist(pt,f)<63))return openPane('place','farm')
  for(const k of ['wall','fence'])if(s.b[k]&&dist(pt,offset(site(k),0,-25))<38)return openPane('place',k);
  focus=-1;zoom=1;bound();hud()
 }
 function command(k){
+ if(k.startsWith('key50:'))return favoriteCommand50(k);
+ if(k.startsWith('q47:'))return trialCommand47(k);
+ if(k.startsWith('v46:'))return bookCommand46(k);
+ if(k.startsWith('soul:')||k.startsWith('f45:'))return faithCommand45(k);
+ if(/^succession[0-6]$/.test(k))return openPane(k);
+ if(/^seeChurch[0-6]$/.test(k)){setView(false,+k.slice(-1),false);return openPane('room','chapel')}
+ if(k==='updates')return checkUpdate41();
+ if(k==='downloadAPK')return download41();
+ if(k==='updateBack')return openPane(view?'network':'log');
+ if(/^(?:tab|sort|trade|detail|stat|compare)40-/.test(k))return read40(k);
  if(k.startsWith('pick-'))return pickCommand(k.slice(5));
  if(panelName==='fieldBio'&&!['close','pause','speed','eye','back'].includes(k)){
   const origin=inspection.list[inspection.index].i;
@@ -298,6 +368,10 @@ function command(k){
   const e=world.aid?.find(e=>'care'+e.war+'/'+e.uid===k);
   return e?watchAction(null,e):hide()
  }
+ if($('pan41')&&['hall','gaol'].includes(activeRoom()?.dataset.key)&&['roomhall','roomgaol','upHall','downGaol'].includes(k)){
+  const down=k==='roomgaol'||k==='downGaol',area=$('pan41');
+  return move41((area.scrollWidth-area.clientWidth)/2-area.scrollLeft,down?area.scrollHeight:court41(area,activeRoom())-area.scrollTop,down?'gaol':'hall')
+ }
  if(k==='nextRoom'||k==='previousRoom')return flipRoom(k==='nextRoom'?1:-1);
  if(k==='roomPause'||k==='roomTempo'){
   if(k==='roomPause'){paused=!paused;save()}
@@ -327,11 +401,13 @@ function command(k){
   if(panelName)hide();
   return
  }
- if(k==='eye'||k==='back'){const fitted=!view&&zoom<=townFit()+.001;bare=!bare;$('hud').hidden=bare;$('return').hidden=!bare;if(fitted)zoom=townFit();bound();render();return}
+ if(k==='eye'||k==='back'){bare=!bare;$('hud').hidden=bare;$('return').hidden=!bare;bound();render();return}
  if(k==='close'||k==='dismiss')return hide()
  if(/^relay\d+$|^wagon\d+$/.test(k)){
   hide();const home=chosen;setView(true,home,false);mountWatch=k;render();return
  }
+ if(k==='food'&&!view)return openPane('room','barn');
+ if(k==='findWater'){hide();[cx,cy]=waterSite(estate());cy-=20;zoom=2.8;bound();hud();render();return}
  if(k==='pasture'){hide();[cx,cy]=pasture(estate());cy-=14;zoom=2.3;bound();hud();render();return}
  if(k.startsWith('trail')){watch(+k.slice(5));zoom=2.55;follow();hud();render();return}
  if(k.startsWith('watch'))return watch(+k.slice(5));
@@ -343,7 +419,11 @@ function command(k){
  if(view&&['crest','people'].includes(k))return openPane('atlasList');
  if(view&&['wars','sales','latest'].includes(k))return openPane('network');
  if(view&&k==='prayer')return openPane('prayers');
- if(k.startsWith('favor')){answer(k.slice(5));save();hide();return}
+ if(k.startsWith('favor')){
+  const i=leaf45.i;
+  if(atVillage(i,()=>answer(k.slice(5)))){if(view||chosen!==i)setView(false,i,false);hide();notice(villages[i]+' · '+favors[k.slice(5)])}
+  return
+ }
  if(k==='speed')speed=speed===1?3:speed===3?8:1;
  else if(k==='pause'){paused=!paused;save()}
  else if(k==='plus'||k==='minus'){magnify(k==='plus')}
@@ -352,7 +432,7 @@ function command(k){
 }
 function wire(){
  $("hud").insertAdjacentHTML('beforeend','<i class="margin top"></i><i class="margin bottom"></i>');
- $('tools').innerHTML=button('home',ic('home')+'마을')+button('prayer',ic('pray')+'기도')+button('log',ic('book')+'연대기');
+ $('tools').innerHTML=button('home',ic('home')+'마을')+button('prayer',ic('pray')+'기도')+button('log',ic('book')+'기록');
  Object.assign(iconPaths,{
   crossed:'M6 25L26 3L25 10L11 26M4 18L14 28M4 28L8 24M28 28L24 24M28 18L18 28M26 24L6 3L6 9L22 26',
   cart:'M2 20L4 13Q7 1 17 6L23 19M3 19L26 19L31 15M3 13H20M9 11Q9 5 15 5M6 24a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M18 24a4 4 0 1 0 8 0a4 4 0 1 0 -8 0'
@@ -366,12 +446,12 @@ function wire(){
   pressRoom=e.target.id==='roomPlate'?{el:e.target,x:e.clientX,y:e.clientY,hits:roomHit(e.target,e)}:null},true);
  // Some mobile WebViews suppress the first synthetic click after a drag.
  main.addEventListener('pointerup',e=>{
-  if(pressRoom&&e.target===pressRoom.el&&activeRoom()===pressRoom.el&&Math.hypot(e.clientX-pressRoom.x,e.clientY-pressRoom.y)<8){
+  if(pressRoom&&!pressRoom.el.moved41&&e.target===pressRoom.el&&activeRoom()===pressRoom.el&&Math.hypot(e.clientX-pressRoom.x,e.clientY-pressRoom.y)<8){
    inspectFaces(pressRoom.hits,pressRoom.el.dataset.key);pressRoom=null;return
   }
-  if(e.pointerType!=='touch'||!pressed||!['minus','plus'].includes(pressed.id))return;
+  if(e.pointerType!=='touch'||!pressed||(!['minus','plus'].includes(pressed.id)&&!['downGaol','upHall','updates','downloadAPK','updateBack'].includes(pressed.dataset.do)))return;
   const b=pressed;pressed=null;
-  if(document.elementFromPoint(e.clientX,e.clientY)?.closest('button')===b)command(b.id)
+  if(document.elementFromPoint(e.clientX,e.clientY)?.closest('button')===b)command(b.dataset.do||b.id)
  },true);
  main.onclick=e=>{
   const b=e.target.closest('button');
@@ -383,28 +463,81 @@ function wire(){
  window.onresize=resize;window.onpagehide=save;document.onvisibilitychange=()=>{save();now=performance.now()};window.onkeydown=e=>{if(e.key==='Escape'){if(fieldWatch)return leaveField();if(panelName)hide();else if(!view)setView(true)}}
 }
 function loop(t){
- let elapsed=Math.min(.25,(t-now)/1000);if(elapsed<(view?.029:.039)){requestAnimationFrame(loop);return}
+ try{drawFrame(t)}
+ finally{requestAnimationFrame(loop)}
+}
+function drawFrame(t){
+ let elapsed=Math.min(.25,(t-now)/1000);if(elapsed<(view?.029:.039)){return}
  now=t;let prev=s.t;
- if(fieldWatch?.demo){drawField(elapsed);requestAnimationFrame(loop);return}
+ if(fieldWatch?.demo){drawField(elapsed);return}
  const room=activeRoom();
  if(!paused&&(!panelName||room)&&!document.hidden){
  acc+=elapsed*speed;while(acc>=.1){animateTick();acc-=.1}
  if(t-lastSave>4200&&prev!==s.t)save();
  }
- if(fieldWatch){drawField();requestAnimationFrame(loop);return}
+ if(fieldWatch){drawField();return}
  if(room){
   director.last=t;
   if(!document.hidden)refreshRoom(room);
-  requestAnimationFrame(loop);return
+  return
  }
  if(!panelName&&view&&mountWatch)followArrival();
  if(!panelName&&focus>=0)follow();
  if(mapWatch)panWar();else if(covertWatch)trackVisitor();else directorUpdate(t);
  if(Math.floor(prev*2)!==Math.floor(s.t*2)||main.classList.contains('moonlit')!==(darkness(clock()+acc)>.78))hud()
  if(!panelName||trans||t<500)render();
+}
+// The app's first frame uses the same print. Only the loading caption changes.
+window.fitInsets=(left,right,top,bottom)=>{
+ const root=document.documentElement.style;
+ const px=n=>Math.max(0,n)/devicePixelRatio+'px';
+ root.setProperty('--cutLeft',px(left));root.setProperty('--cutRight',px(right));
+ root.setProperty('--cutTop',px(top));root.setProperty('--cutBottom',px(bottom))
+};
+const painted44=()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+function openCover(){
+ const cover=document.createElement('div');
+ cover.id='openingLeaf';
+ cover.innerHTML='<div class="harvest" role="group" aria-label="밀밭과 왕관 · WHEAT &amp; CROWN"><div class="binder"><span role="status">기록을 펼치는 중</span><i class="thread"><b></b></i></div></div>';
+ const leaf=cover.firstElementChild,caption=cover.querySelector('span'),thread=cover.querySelector('b');
+ const fit=()=>{
+  const x=Math.min(w/1254,h/580);
+  leaf.style.transform='scale('+x+')';
+  leaf.style.bottom=Math.min(0,(h-627*x)/2)+'px'
+ };
+ main.append(cover);fit();
+ window.addEventListener('resize',fit);
+ function stage(name,percent){
+  caption.textContent=name+'　'+percent+'%';
+  thread.style.width=percent+'%';
+  cover.dataset.progress=String(percent)
+ }
+ stage('기록을 펼치는 중',0);
+ return {stage,finish(){window.removeEventListener('resize',fit);cover.remove()}}
+}
+async function enterWorld44(){
+ const cover=window.TribeUpdates?openCover():null;
+ window.onresize=resize;
+ const fonts=Promise.all([document.fonts.load('400 20px Book','잠자리'),document.fonts.load('700 20px Book','잠자리')]).catch(()=>{});
+ if(cover){
+  await new Promise(requestAnimationFrame);
+  try{window.TribeUpdates.coverReady?.()}catch{}
+ }
+ await fonts;
+ if(cover){cover.stage('글꼴 준비 완료',20);await new Promise(requestAnimationFrame)}
+ init();resize();
+ if(cover){cover.stage('영지 기록 복원',55);await new Promise(requestAnimationFrame)}
+ if(!view)makeGround();
+ wire();hud();
+ if(cover){cover.stage('지도 준비',80);await new Promise(requestAnimationFrame)}
+ render();
+ if(cover){
+  cover.stage('준비 완료',100);
+  // Yield only for the first composited frame. No artificial hold or tap gate.
+  await painted44();cover.finish()
+ }
+ ready=true;now=performance.now();director.last=now;
+ if(flash)flashUntil=now+5400;
  requestAnimationFrame(loop)
 }
-Promise.all([document.fonts.load('400 20px Book','잠자리'),document.fonts.load('700 20px Book','잠자리')]).catch(()=>{}).then(()=>{
- init();resize();if(!view)makeGround();wire();hud();render();
- ready=true;now=performance.now();requestAnimationFrame(loop)
-})
+resize();enterWorld44()

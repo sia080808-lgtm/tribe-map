@@ -109,7 +109,7 @@ const council = (st, l, own) => {
   if (st.t > (l.cd.pact || 0) && rnd(st) < .3 + C.trade * .4) { l.cd.pact = st.t + 12; const o = ns.find(o => !tr(st, l.id, o.id).pact && l.op[o.id] > 22 && o.op[l.id] > 22 && !SIM.hostile(st, l.id, o.id)); if (o) { tr(st, l.id, o.id).pact = true; log(st, 'trade', `${nm(l)}과(와) ${nm(o)}이(가) 서로의 장사꾼에게 길을 열어 주기로 했다.`, { lords: [l.id, o.id] }); } }
   for (const o of ns) { const T = tr(st, l.id, o.id); if (!T.embargo && l.op[o.id] < -35 && l.v.ji >= 6 && C.trade >= .4) { T.embargo = true; T.embargoBy = l.id; T.pact = false; log(st, 'trade', `${nm(l)}이(가) ${nm(o)}(으)로 가는 장삿길을 막았다.`, { lords: [l.id, o.id] }); } else if (T.embargo && T.embargoBy == l.id && l.op[o.id] > 0) T.embargo = false; }
   // 4. 싸울 것인가. 상책은 꾀를 치고, 다음은 동맹을 치고, 다음은 군대를 치고, 성을 치는 것이 가장 아래다
-  if (st.ext && st.world==="seven"){const seat=st.prov[l.seat];if(seat&&(seat.strain>=21||seat.reserves<.72||seat.xPeople<9&&seat.strain>4))return}
+  if (st.ext && st.world==="seven"){const seat=st.prov[l.seat];if(seat&&(seat.strain>=21||seat.reserves<.72||seat.xPeople<9&&seat.strain>4))return}   // 화면 쪽(Codex)이 넣은 조건: 지치거나 굶는 마을의 영주는 싸움을 걸지 않는다
   if (st.t < (l.cd.war || 0) || l.wex > 35 || (l.tre < l.upk * 2 && l.raidy < .4)) return;
   let best = null;
   for (const n of ns) { if ((SIM.allied(st, l.id, n.id) || SIM.truce(st, l.id, n.id)) && (l.v.sin >= 4 || rnd(st) > .12)) continue; const T = tr(st, l.id, n.id), nC = D.CULTURE[n.cul];

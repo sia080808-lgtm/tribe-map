@@ -3,7 +3,7 @@
 const saltBerths=[[1220,350,1355],[1254,438,1375],[1120,596,1275]];
 const landing=[saltBerths[0][0],saltBerths[0][1]];
 const poorLaws={auto:'영주에게 맡김',alms:'곡물 구휼',works:'품삯을 주는 공사',patrol:'순찰 강화'};
-const civilLabels={peace:'에일집 난동 제지',tab:'밀린 술값 정산',brew:'에일 빚기',host:'에일 따르기',ale:'에일집에 들르기',dock:'부두 하역',rest:'빈둥거리기',leisure:'장터 나들이',shop:'좌판 장사',loan:'생활비 빌리기',pay:'빚 갚기',pledge:'살림 도구 팔기',alms:'구호 곡식 받기',works:'길 보수',patrol:'야경 순찰',care:'이웃 돌봄',sick:'몸조리'};
+const civilLabels={buy55:'외지 좌판에서 장보기',peace:'에일집 난동 제지',tab:'밀린 술값 정산',brew:'에일 빚기',host:'에일 따르기',ale:'에일집에 들르기',dock:'부두 하역',rest:'빈둥거리기',leisure:'장터 나들이',shop:'좌판 장사',loan:'생활비 빌리기',pay:'빚 갚기',pledge:'살림 도구 팔기',alms:'구호 곡식 받기',works:'길 보수',patrol:'야경 순찰',care:'이웃 돌봄',sick:'몸조리'};
 function wayOfLife(p){
  if(p.trait===5&&p.charm%3===0)return '한량';
  return ['이웃 돌봄','자경 활동','씀씀이가 큼','부지런함','장사에 열심','느긋한 일꾼'][p.trait]
@@ -36,6 +36,7 @@ function localCredit(v,p){
 function settleErrand(v,p,a){
  const b=commonFund(v),t=v.t,k=a.kind;
  const record=txt=>noteLife(p,txt,t);
+ if(k==='buy55')sellFair55(v,p,a);
  if(k==='tab')settleTab(v,p);
  if(k==='loan'&&!p.debt){
   const lender=v.people.filter(q=>q!==p&&ageOf(q,t)>=18&&!q.debt&&!q.custody&&q.coins>=6).sort((a,b)=>b.coins-a.coins)[0];
@@ -76,7 +77,7 @@ function sendErrand(v,p,kind,other){
  const ale=['brew','ale','host'].includes(kind);
  const target=kind==='tab'?(v.i===p.tab.town&&v.ale?.owner===p.tab.from?tapDoor(v):market):ale||kind==='peace'?tapDoor(v):{dock:landing,alms:offset(working(v,'barn')?d.barn:d.hall,0,27),
   works:offset(d.square,39,11),rest:offset(d.square,-56,22),patrol:front(d,-39),
-  care:other&&doorOf(v,other),sick:doorOf(v,p)}[kind]||market;
+  care:kind==='care'&&other&&doorOf(v,other),sick:kind==='sick'&&doorOf(v,p)}[kind]||market;
  const route=footway(d,[p.x,p.y],target);
  if(route.nodes.length<2||dist(route.nodes.at(-1),target)>95)return;
  cancelTask(v,p);p.job=9;p.phase=0;p.task='';p.path=[];p.rescue=civilLabels[kind];
@@ -133,7 +134,7 @@ function commonsTick(v){
  const needyKin=v.people.find(p=>p.coins===0&&p!==q&&ageOf(p,t)>=18);
  if((v.hunger||ageOf(q,t)>64)&&burghRoll(v)<.3)return sendErrand(v,q,'sick');
  if(q.trait===0&&needyKin&&q.coins>=3)return sendErrand(v,q,'care',needyKin);
- if(q.trait===4&&working(v,'market')&&(q.stall||q.coins>=3))return sendErrand(v,q,'shop');
+ if((q.trait===4||q.shopOrigin55!=null)&&working(v,'market')&&(q.stall||q.coins>=3))return sendErrand(v,q,'shop');
  if(q.trait===2&&q.coins)return sendErrand(v,q,'leisure');
  if(q.trait===5)return sendErrand(v,q,wayOfLife(q)==='한량'?'rest':'leisure')
 }
@@ -150,7 +151,7 @@ function aleTick(v){
   const score=p=>(p.trait===4?5:p.trait===2?4:0)+(p.sex==='여'?2:0);
   const p=pool.sort((a,b)=>score(b)-score(a))[0];
   if(!p)return;
-  v.ale={owner:p.uid,key:p.house,mugs:0,sales:0,tax:0,cost:0,batches:0};
+  v.ale={since56:v.t,owner:p.uid,key:p.house,mugs:0,sales:0,tax:0,cost:0,batches:0};
   noteLife(p,'집 앞에 가지를 내걸고 에일을 팔기 시작했다.',t);
   minute(v.i,'장사',p.name+'의 집에서 에일을 빚기 시작했다.',-1,true)
  }

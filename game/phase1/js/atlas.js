@@ -41,7 +41,7 @@ function townAt(x,y,must=false){
  });return k
 }
 function worldPoint(x,y){return [(x-w/2)/(sc*W/aw)+aw/2,(y-h/2)/(sc*H/ah)+ah/2]}
-function atlasRender(progress=0){
+function atlasRender(progress=0){prayerPins45.length=0;
  mapFaces=[];
  let p=progress,z=1+p*p*3.65,[x,y]=towns[chosen];
  c=ctx;c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle=paper;c.fillRect(0,0,w,h);
@@ -58,7 +58,7 @@ function atlasRender(progress=0){
   const [px,py]=chase?journeyPoint(chase):roadMark(watch.trip,clock()+acc);
   c.translate(aw/2,ah/2);c.scale(2.38,2.38);c.translate(-limit(px,365,aw-365),-limit(py-30,201,ah-201))
  }
- c.lineCap=c.lineJoin='round';drawLand();atlasStock(clock()+acc);drawTravelers();frontierAtlas(clock()+acc);
+ c.lineCap=c.lineJoin='round';drawLand();atlasStock(clock()+acc);drawTravelers();frontierAtlas(clock()+acc);pilgrimsInk46(clock()+acc);
  for(const agent of world.politics.agents)if(clock()<agent.arrive){
   const [x,y]=agentPoint(agent);tagFace({agent},x,y,agent.horse?61:48,32);
   if(agent.horse)workInk.courier(agent,...agentPoint(agent));else inkAgent(agent,...agentPoint(agent),1.12)
@@ -89,6 +89,10 @@ function render(){
  if(view)atlasRender();else localRender(1)
 }
 function spotTap(x,y,hits){
+ if(!panelName&&!bare){
+  const pin=prayerPins45.find(q=>Math.hypot(x-q.x,y-q.y)<13);
+  if(pin)return command((pin.trial?'q47:open:':'hear')+pin.i)
+ }
  if(!panelName&&!bare&&inspectFaces(hits??hitFaces(mapFaces,x,y)))return;
  if(mountWatch){mountWatch='';render();return}
  if(panelName)return hide();
@@ -115,7 +119,7 @@ function magnify(up,point=null){
  if(view){if(up)setView(false,point?townAt(...worldPoint(...point)):chosen);return}
  if(!up&&zoom<=townFit()+.001)return setView(true);
  focus=-1;const prev=zoom;
- zoom=up&&zoom<1?1:!up&&zoom>1?Math.max(1,zoom-.45):limit(zoom+(up?.45:-.45),townFit(),2.8);
+ zoom=limit(zoom+(up?.45:-.45),townFit(),2.8);
  if(point){cx+=(point[0]-w/2)/sc*(1/prev-1/zoom);cy+=(point[1]-h/2)/sc*(1/prev-1/zoom)}
  bound();render()
 }
@@ -136,7 +140,7 @@ function gestures(){
  if(pts.size===2&&pinch&&!panelName){
  let r=dist(...pts.values())/pinch.start;
  if(view){if(r>1.19){lock=true;setView(false,townAt(...worldPoint(...pinch.pt)))}}
- // Only a fresh, deliberate pinch from the fitted sheet can leave it.
+ // Only a fresh, deliberate pinch from the entry scale can leave it.
  else if(pinch.zoom<=townFit()+.001&&r<.78){lock=true;setView(true)}
  else{focus=-1;zoom=limit(r*pinch.zoom,townFit(),2.8);cx=pinch.cx+(pinch.pt[0]-w/2)/sc*(1/pinch.zoom-1/zoom);cy=pinch.cy+(pinch.pt[1]-h/2)/sc*(1/pinch.zoom-1/zoom);bound()}
  return
@@ -233,7 +237,7 @@ function drawAtlasBattle(z,marks){
  for(const {x,y,unit:u,dir,action} of marks.sort((a,b)=>a.y-b.y)){
   local(x,y,u.mounted?.52:.65,()=>{
    tagFace({z,u},0,0,u.mounted?59:41);
-   if(z.plan?.a==='ruse'&&u.attack&&t<field.advance){c.scale(dir,1);civilian(u.i,u.j);return}
+   if(z.plan?.a==='ruse'&&u.attack&&t<field.advance){c.scale(dir,1);disguise50(u);return}
    fieldSoldier(u.i,u.attack,t,u.j,u.walking,action<.86,u.attack?dir>0:dir<0,u.ranged,u.mounted,u.armour>0,action)
   })
  }
@@ -294,8 +298,8 @@ function drawTravelers(){
     const [x,y]=path.at(u),dir=Math.sign(path.at(u+4)[0]-path.at(u-4)[0])||m.dir;
     inkBeast(x,y+4*openLane(x,y),.59,dir,clock()+acc+j,true,!r.trip.held)
    });
-   if(r.trip?.ambush){
-    const p=units[0];tagFace({role:"습격자",act:"수레 습격 중",action:"justice"+r.trip.b,i:r.trip.b},p.x-p.dir*31,p.y+8);inkAgent({kind:'strike',id:2},p.x-p.dir*31,p.y+8,p.dir,1.08);
+   if(r.trip?.ambush&&V(r.trip.b).incident?.actor){
+    const p=units[0];tagFace({person:kin(V(V(r.trip.b).incident.actor.i),V(r.trip.b).incident.actor.uid),role:"습격자",act:"수레 습격 중",action:"justice"+r.trip.b,i:r.trip.b},p.x-p.dir*31,p.y+8);inkAgent({kind:'strike',id:2},p.x-p.dir*31,p.y+8,p.dir,1.08);
    }
   }
   else{
@@ -304,9 +308,11 @@ function drawTravelers(){
     const p=units[1];markTransit(r,{x:p.x,y:p.y});local(p.x,p.y,.9,()=>inkTent(0,0,smooth(f.start+7,f.start+12,clock()+acc)));
     continue
    }
-   for(const m of units)markTransit(r,m);
-   for(const {x,y,dir,s,i} of units)local(x,y,.88,()=>{
-    c.scale(dir,1);troop(0,0,false,false,i,s*.27,armsOf(r.war.a));
+   const soldiers=V(r.war.a).people.filter(p=>p.mission==="army"&&p.route===r.id);
+   const group=units.filter(m=>m.i<soldiers.length);
+   for(const m of group)markTransit(r,m);
+   for(const {x,y,dir,s,i} of group)local(x,y,.88,()=>{
+    dutyFigure50(soldiers[i],clock()+acc,true,dir);
    });
   }
  }

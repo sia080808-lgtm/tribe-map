@@ -62,19 +62,41 @@ function aidRoad(d,from,goal,hazards){
  }
  return {nodes,length,total:length.at(-1)}
 }
+// Keep both ends of a stretcher on the street. Move it sideways first,
+// then foreshorten it in narrow alleys. The ledger and ink use the same span.
+function litterLane48(d,x,y){
+ const {blocks}=rampartShape(d);
+ let left=66,right=66;
+ function edge(a,u,dy){
+  if(dy>33)return;
+  const pad=Math.max(0,dy)*2;
+  if(x<=a)right=Math.min(right,Math.max(0,a-x-1)+pad);
+  if(x>=u)left=Math.min(left,Math.max(0,x-u-1)+pad)
+ }
+ for(const [a,b,u,v] of blocks)edge(a,u,Math.max(b-y,y-v));
+ if(d.i===0)edge(1175,1295,19-Math.abs(y-520));
+ if(d.i===4)edge(coastline(y)-5,Infinity,0);
+ if(d.i===5)for(const [u,v,w] of wetChannels){
+  const bank=streamX(u,y);
+  edge(bank-w-4,bank+w+4,18-Math.abs(y-v))
+ }
+ const half=Math.min(33,(left+right)*.5),shift=limit(0,half-left,right-half);
+ return [x+shift,half/33]
+}
 function handSite(e,m,t){
  if(m.outward&&t<m.left)return {i:e.home,pt:tread(m.outward,(t-e.sent)/(m.left-e.sent))};
  if(t<m.enter)return null;
  if(t<e.lift)return {i:e.b,pt:tread(m.road,(t-m.enter)/(m.ready-m.enter))};
- if(e.attack&&t>=e.leave&&t<e.leave+3)return null;
+ if(e.b!==e.home&&t>=e.leave&&t<e.leave+3)return null;
  const [x,y,dir]=aidSite(e,t);
- return {i:t<e.leave?e.b:e.home,pt:[x+m.sign*33,y,dir]}
+ const i=t<e.leave?e.b:e.home,[center,scale]=litterLane48(estates[i],x,y);
+ return {i,pt:[center+m.sign*33*scale,y,dir]}
 }
 function handleTransport(e,v,t){
  // A pre-0.32 save can have a litter in motion without assigned residents.
  if(!e.waiting&&!e.crew&&t<e.arrive){
   e.pt=aidSite(e,t).slice(0,2);
-  if(e.attack&&t>=e.leave){e.attack=false;e.b=e.home;e.back=null}
+  if(e.b!==e.home&&t>=e.leave){e.attack=false;e.b=e.home;e.back=null}
   e.waiting=true
  }
  if(e.waiting){

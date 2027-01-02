@@ -10,6 +10,9 @@ function onMapArmy(d,z,layer,visible){
  const paint=(pt,w,fn,depth=0)=>{
   if(visible(...pt,w,w+30))layer(pt[1]+depth,()=>local(...pt.slice(0,2),1,fn))
  };
+ const crew=j=>enlisted(z.assistants?.[j]);
+ const support=(j,name)=>tagFace({person:crew(j),role:'공성 지원',act:name,z});
+ const decoy=z.plan?.a==='ruse'&&b.charge<3;
  const attack=l.units.filter(u=>u.hp&&u.attack);
  if(f.camp&&b.age>5){
   for(const [j,pt] of l.camps.entries()){
@@ -18,7 +21,7 @@ function onMapArmy(d,z,layer,visible){
    paint(pt,78,()=>{
     inkTent(0,0,limit(build/7,0,1));
     if(build>5&&j===0)standard(z.a,7,-35,.88,t,true);
-    if(build<6)local(22,1,.83,()=>{c.rotate(-.33+.29*sin(t*6));civilian(z.a,j);line([-2,-12,-6,0,3,-10,7,0],1.9);line([-7,-22,-17,-11+sin(t*6)*7],2)})
+    if(build<6&&crew(j)&&(j||!decoy))local(22,1,.83,()=>{support(j,"야영지 설치 중");c.rotate(-.33+.29*sin(t*6));dressResident(crew(j),true,false);line([-2,-12,-6,0,3,-10,7,0],1.9);line([-7,-22,-17,-11+sin(t*6)*7],2)})
    })
   }
   if(b.age>10)paint(l.fire,47,()=>{
@@ -35,8 +38,8 @@ function onMapArmy(d,z,layer,visible){
   paint(pos,86,()=>{
    c.scale(orient,1);
    local(0,0,.62,()=>ram?batteringRam(b):throwingArm(t,b));
-   if(!z.inner&&attack.length&&travel===1)local(39,5,.81,()=>{
-    c.rotate(-.2+.18*sin(t*3));civilian(z.a,0);
+   if(!z.inner&&attack.length&&travel===1&&crew(0)&&!decoy&&(!f.camp||b.age>=11))local(39,5,.81,()=>{support(0,"공성 장비 운용 중");
+    c.rotate(-.2+.18*sin(t*3));dressResident(crew(0),true,false);
     line([-3,-12,-6,0,3,-10,7,0],2);line([-6,-21,-14,-17,-23,-23+sin(t*3)*5],2)
    })
   });
@@ -55,9 +58,9 @@ function onMapArmy(d,z,layer,visible){
    }
   }
  }
- if(z.plan?.a==='ruse'&&b.charge<3){
+ if(decoy&&crew(0)){
   const wagon=front(d,Math.max(48,dist(d.exit,d.gate)*(1-smooth(0,8,b.age))));
-  paint(wagon,78,()=>hayWagon(-(d.out[0]||1),Math.min(8,b.age)*27))
+  paint(wagon,78,()=>{support(0,"위장 수레 운전 중");hayWagon(-(d.out[0]||1),Math.min(8,b.age)*27)})
  }
  for(const u of l.units){
   if(!u.hp||t<u.enter)continue;
@@ -67,15 +70,15 @@ function onMapArmy(d,z,layer,visible){
    tagFace({u,z},0,0,u.mounted?60:42);
    if(turn)c.scale(1-turn,1);
    if(z.plan?.a==='ruse'&&u.attack&&b.charge<0){
-    c.scale(u.face,1);civilian(u.i,u.j);
+    c.scale(u.face,1);disguise50(u);
     const step=u.walking?sin(t*11+u.j):0;
     for(const side of [-1,1])line([3*side,-12,side*(5+4*step),0],2);
     return
    }
    if(dodge<.38)c.rotate(-u.face*.27*sin(Math.PI*dodge/.38));
    if(u.special==='relief'&&u.j===6)standard(armsOf(u.i),-u.face*11,-17,.93,t,true);
-   if(u.special==='return'&&!u.j)standard(u.i,-u.face*11,-16,.9,t,true);
-   if(u.special==='post'&&!u.j)standard(u.i,-u.face*11,-16,.86,t,true);
+   if(u.special==='return'&&!u.j)standard(s.marchland?.exile?.arm??u.i,-u.face*11,-16,.9,t,true);
+   if(u.special==='post'&&!u.j)standard(s.marchland?.arm??u.i,-u.face*11,-16,.86,t,true);
    if(u.special==='rebel')rebelArt(u,t,action);else fieldSoldier(u.i,u.attack,t,u.j,u.walking,action<.86,u.attack?u.face>0:u.face<0,u.ranged,u.mounted,u.armour>0,action);
    if(z.inner||u.special)wardClash(u,t);
    if(dodge<.35){
@@ -155,7 +158,7 @@ function tender(e,t){
   local(28,-1,1,()=>{
    c.scale(-1,1);line([-7,0,2,-8,10,-1],2.4);
    c.rotate(.17+.29*dip);
-   dressResident(kin(s,e.helper));
+   tagFace({person:kin(s,e.helper),role:'간병인',act:'부상자 돌보기'});dressResident(kin(s,e.helper));
    line([1,-20,10,-15,18,-10+5*dip],2.3);
    path('M13 -13L21 -14L21 -8L14 -7Z',1.25,paper)
   })
@@ -165,8 +168,8 @@ function tender(e,t){
  }
 }
 function tendingIn(e,t){
- if(e.attack&&t<e.leave)return e.b;
- return e.attack&&t<e.leave+3?-1:e.home
+ if(e.b!==e.home&&t<e.leave)return e.b;
+ return e.b!==e.home&&t<e.leave+3?-1:e.home
 }
 function mournFigure(p,x,y,t,walking,prayer){
  if(limitedWork(p))return survivorInk(p,x,y,t,walking,p.dir||1,.96);
@@ -200,7 +203,7 @@ function aftermath(d,layer,visible){
   onStreet(layer,r,x,y,()=>local(x,y,1,()=>{
    if(turn)c.scale(1-turn,1);
    tagFace({person:kin(V(r.i),r.uid),i:r.i,role:"귀환병",act:"귀환 중",military:true});
-   fieldSoldier(r.i,true,t,r.j,true,false,dir>0,false,r.mounted);
+   dutyFigure50(kin(V(r.i),r.uid),t,true,dir);
    if(r.cargo)lootSack(-dir*11,-25,1,t)
   }),{left:r.mounted?34:12,right:r.mounted?34:12})
  }
@@ -218,14 +221,16 @@ function aftermath(d,layer,visible){
    }),{priority:-1,join})
   }
   if(tendingIn(e,t)!==chosen)continue;
-  const layout=aidLayout(e),[u,v]=aidSite(layout,t),age=t-e.t;
+  const layout=aidLayout(e),[raw,v]=aidSite(layout,t),age=t-e.t;
+  const [u,width48]=!e.walkHome&&e.crew&&t<e.arrive?litterLane48(d,raw,v):[raw,1];
   const [X,Y,angle=0]=e.walkHome?wallPose(d,u,v,14,14):portalPose(d,u,v,51,51,40,8,true);
   const settle=!e.walkHome&&bedFits(d,[u,v])?1-smooth(0,30,dist([u,v],layout.bed)):0;
   const x=tween(X,u,settle),y=tween(Y,v,settle);
   const turn=angle*(1-settle);
-  for(const g of grips){g.dx=g.sign*33*cos(-turn*Math.PI/2);g.dy=g.sign*30*sin(-turn*Math.PI/2)}
-  const span=e.walkHome?11:49-33*turn;
+  for(const g of grips){g.dx=g.sign*33*width48*cos(-turn*Math.PI/2);g.dy=g.sign*30*sin(-turn*Math.PI/2)}
+  const span=e.walkHome?11:(49-33*turn)*width48;
   onStreet(layer,e,x,y,()=>local(x,y,1,()=>{
+   if(width48<1)c.scale(width48,1);
    tagFace({care:e},0,0,e.walkHome?40:23,e.walkHome?24:43);
    if(age<.8){
     const k=smooth(0,.8,age);
