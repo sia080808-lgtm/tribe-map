@@ -1,11 +1,14 @@
 // Read the ledger even when there is no story. Never remove a driver or soldier in transit.
 function depart(v,n,caravan=[]){
-  const wanted=Math.max(0,Math.min(n,count(v)-6));
+  // 한 집씩 함께 떠난다. 남은 자리에 맞는 집이 없으면 그만둔다(js/hardship.js).
+  const wanted=Math.max(0,Math.min(n,count(v)-hungerFloor));
   let moved=0;
-  for(let i=count(v)-1;i>=0&&moved<wanted;i--){
-    if(v.people[i].mission||v.people[i].rescue)continue;
-    caravan.push(leaveResident(v,v.people[i],"이주"));
-    moved++;
+  while(moved<wanted){
+    const group=leavingHousehold(v,wanted-moved);
+    if(!group)break;
+    const gone=leaveTogether(v,group);
+    if(!gone.length)break;
+    caravan.push(...gone);moved+=gone.length;
   }
   return moved;
 }
@@ -15,7 +18,8 @@ function settlePeople(i,n,from=-1){
   const available=[...homeKeys(dest),...(dest.lodging?['hall']:[])].reduce((n,k)=>n+Math.max(0,freeBeds(dest,k)),0);
   n=Math.max(0,Math.min(n,capacity(dest)-count(dest),available));
   const caravan=[];if(from>=0)n=depart(V(from),n,caravan);
-  atVillage(i,()=>{for(let j=0;j<n;j++)person(false,caravan[j])});
+  if(from>=0)arriveTogether(i,caravan.slice(0,n));
+  else atVillage(i,()=>{for(let j=0;j<n;j++)person(false)});
 }
 function applyFx(e){
   for(const f of e.fx){

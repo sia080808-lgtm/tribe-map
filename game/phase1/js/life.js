@@ -227,7 +227,7 @@ function turn(){
  farmReserve(s,f);
  let cost=rationCost(n,f===0,salt),missing=settleRations(s,cost);
  if(f===1&&s.food>n*2)s.food-=Math.ceil((s.food-2*n)*.25);s.order+=missing?-19:2;
- if(missing){s.hunger++;add(sealed(s)?'포위로 식량 '+missing+'이 모자랐다. 평온이 떨어졌다.':'끼니가 모자라 사냥꾼을 더 보낸다.',sealed(s)?'식량 부족':'흉년');if(s.hunger>=2&&pop()>6&&s.people.some(q=>!q.mission&&!q.rescue)){let p=s.people.findLast(q=>!q.mission&&!q.rescue);leaveResident(s,p,"이주");add(p.name+' 주민이 먹을 것을 찾아 떠났다.','이주')}}
+ if(missing){s.hunger++;add(sealed(s)?'포위로 식량 '+missing+'이 모자랐다. 평온이 떨어졌다.':'끼니가 모자라 사냥꾼을 더 보낸다.',sealed(s)?'식량 부족':'흉년');hungerExodus(s)}
  else s.hunger=0;
  if(f===0){
  let lack=Math.max(0,Math.ceil(n/3)-s.wood);s.wood=Math.max(0,s.wood-Math.ceil(n/3));s.order-=lack*(s.t>=192?2:3);

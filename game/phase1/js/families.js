@@ -306,7 +306,7 @@ function seasonsOfLife(v,f){
    if(p.rescue||p.mission||ageOf(p,v.t)<p.lifespan)continue;
    leaveResident(v,p,'별세');v.deaths++;
    if(count(v)<6&&!freeHome(v)&&!v.lodging&&freeBeds(v,'hall')>0)v.lodging=true;
-   if(freeHome(v)&&(count(v)<6||v.people.filter(q=>ageOf(q,v.t)>=18).length<4)){
+   if(freeHome(v)&&(count(v)<6||workingHands(v)<4)){
     const helper=person();add(helper.name+' · 빈 일자리를 찾아 이사 왔다.','이주')
    }
    storyBeat(v,'farewell',p,null,p.name+'이(가) '+ageOf(p,v.t)+'세로 세상을 떠났다.','church')
@@ -314,6 +314,7 @@ function seasonsOfLife(v,f){
   seasonalStyle(v)
  }
  if(ruins.has(v))return;
+ refillVillage(v);
  settleBranch(v);
  maintainHouses(v);
  if(f===0)dwellingYear(v);
@@ -328,7 +329,8 @@ function seasonsOfLife(v,f){
   // land limit, food check and parents' address still apply.
   else if(f===1&&!v.relief&&!v.alarm&&!v.hunger&&v.food>=count(v)*1.5)cradle(v,true)
  }
- if(f===2&&(fed||adults<5)){
+ // 일손이 다섯 아래면 넉넉하지 않은 해에도 새 이웃이 온다. 몸이 불편한 어른은 일손으로 세지 않는다.
+ if(f===2&&(fed||workingHands(v)<5)){
   const newcomer=person();add(newcomer.name+' · 새 이웃이 이사 왔다.','인구')
  }
 }

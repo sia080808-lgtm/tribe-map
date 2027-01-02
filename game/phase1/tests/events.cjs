@@ -25,7 +25,8 @@ assert(decodeGame(saved));readEvents();
 assert.equal(saved===encodeGame(0,1,0),true);
 const src=V(0),dest=V(1);
 landLimits.set(dest,11);
-src.people.forEach((p,i)=>p.mission=i?'army':'');
+// Households move together and the steward's line stays, so the one free resident is a single commoner.
+src.people.forEach((p,i)=>p.mission=i<count(src)-1?'army':'');
 applyFx({fx:[{k:'people',at:1,n:4*st.scale,from:0}]});
 assert.deepEqual([count(src),count(dest),houseCount(dest),capacity(dest)],[9,11,3,11]);
 assert(src.people.every(p=>p.mission));
